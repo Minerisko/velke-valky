@@ -66,6 +66,7 @@
       // Chyby, které jsou jasné už tady, se ohlásí hned bez čekání na odpověď.
       let error = null;
       if (o.type === 'place') error = this.placeError(o.building, o.x, o.y, p);
+      if (o.type === 'wall') error = this.wallError(o.x, o.y, o.x2, o.y2, p);
       if (o.type === 'train') { const b = this.byId.get(o.id); error = b ? this.trainError(b, o.unit) : null; }
       if (o.type === 'study') error = this.studyError(p, o.skill);
       if (error) return { error };
@@ -142,6 +143,8 @@
     applyBuilding([id, type, owner, x, y, hp, progress, queue, rally]) {
       let b = this.byId.get(id);
       const fresh = !b;
+      // Brána postavená místo hradby: stará hradba se nezřítila, jen ji vystřídala.
+      if (fresh && VV.BUILDINGS[BUILDING[type]].gate) this.corpses = this.corpses.filter((c) => !(c.building && c.t === 0 && c.x === x && c.y === y));
       if (fresh) { this.nextId = id; b = this.addBuilding(BUILDING[type], owner, x, y); b.hp = hp; }
       if (!fresh && b.progress < 1 && progress >= 1) this.events.push({ type: 'built', owner, building: b });
       b.progress = progress;

@@ -97,8 +97,9 @@
   };
 
   // Průchodnost políčka: 0 volno, SOLID neprůchozí (voda, budova, zlato, keř), FOREST strom, kolem kterého se dá pomalu projít.
-  const SOLID = VV.SOLID = 1, FOREST = VV.FOREST = 2;
-  const SLOW = 1 / VV.FOREST_SPEED;
+  // BREACH je nepřátelská budova, když se hledá, kudy se probourat: projít se dá, ale draho.
+  const SOLID = VV.SOLID = 1, FOREST = VV.FOREST = 2, BREACH = VV.BREACH = 3;
+  const SLOW = 1 / VV.FOREST_SPEED, COST = [1, 1, SLOW, 13];
   // Kmeny stojí uprostřed políček, proto se lesem chodí po jejich rozích.
   const spotIn = (blocked, i) => { const o = blocked[i] === FOREST ? 0.08 : 0.5; return { x: (i % N) + o, y: ((i / N) | 0) + o }; };
   VV.hitsTrunk = (x, y) => Math.hypot(x - Math.floor(x) - 0.5, y - Math.floor(y) - 0.5) < 0.3;
@@ -151,7 +152,7 @@
         if (blocked[j] === SOLID || closed[j] === stamp) continue;
         const wood2 = blocked[j] === FOREST;
         if (dx && dy && (wood || wood2 || blocked[y * N + nx] || blocked[ny * N + x])) continue;
-        const g = gCost[i] + c * ((wood ? SLOW : 1) + (wood2 ? SLOW : 1)) / 2;
+        const g = gCost[i] + c * (COST[blocked[i]] + COST[blocked[j]]) / 2;
         if (mark[j] === stamp && g >= gCost[j]) continue;
         mark[j] = stamp; gCost[j] = g; from[j] = i;
         push(j, g + h(j));
@@ -179,10 +180,18 @@
     for (let i = 1; i <= steps; i++) {
       const x = a.x + ((b.x - a.x) * i) / steps, y = a.y + ((b.y - a.y) * i) / steps;
       if (blocked[Math.floor(y + oy) * N + Math.floor(x + ox)] === SOLID || blocked[Math.floor(y - oy) * N + Math.floor(x - ox)] === SOLID) return false;
+      if (blocked[Math.floor(y) * N + Math.floor(x)] === BREACH) return false;
       if (blocked[Math.floor(y) * N + Math.floor(x)] === FOREST) { if (VV.hitsTrunk(x, y)) return false; wood++; }
     }
     return !wood || d * (1 + (wood / steps) * (SLOW - 1)) <= budget + 0.01;
   }
+
+  // Políčka na čáře mezi dvěma body; šikmo jdou přes roh, tím se projít nedá.
+  VV.lineTiles = function (x0, y0, x1, y1) {
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)), out = [];
+    for (let i = 0; i <= n; i++) out.push({ x: Math.round(x0 + ((x1 - x0) * i) / (n || 1)), y: Math.round(y0 + ((y1 - y0) * i) / (n || 1)) });
+    return out;
+  };
 
   VV.createMap = function (seed) {
     for (let t = 0; ; t++) {
