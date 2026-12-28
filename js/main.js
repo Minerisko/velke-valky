@@ -4,24 +4,32 @@
   const $ = (id) => document.getElementById(id);
   const SNAP = 0.1; // jak často zakladatel posílá stav (s)
   const HOLD = 3, GIVE_UP = 30; // po kolika sekundách ticha se hra zastaví a kdy se vzdá čekání
-  let game = null, ui = null, renderer = null, me = 0, paused = false, over = false, speed = 1, last = 0, chosen = 'cz';
+  let game = null, ui = null, renderer = null, me = 0, paused = false, over = false, speed = 1, last = 0, chosen = 'cz', solo = true;
   let net = null; // síťová hra: { link, role, id, room, snapshot, inRoom, stopTimer, ... }
 
-  function menu() {
-    $('countries').innerHTML = Object.entries(VV.COUNTRIES).map(([k, c]) => `
+  // Karty zemí s 3D náhledem: před hrou proti počítači (countries) i v lobby (l-countries).
+  function cards(id, pick) {
+    const box = $(id);
+    box.innerHTML = Object.entries(VV.COUNTRIES).map(([k, c]) => `
       <label class="card" style="--c:${c.color};--d:${c.dark}">
-        <input type="radio" name="country" value="${k}" ${k === chosen ? 'checked' : ''}>
+        <input type="radio" name="${id}" value="${k}">
         <canvas class="town" width="600" height="600"></canvas>
         <div class="who"><canvas class="shield" width="120" height="132"></canvas><h2>${c.name}</h2></div>
         <p class="motto">${c.motto}</p>
         <ul><li>${c.bonus}</li><li>Zvláštní jednotka: <b>${VV.UNITS[c.unique].name}</b>. ${VV.UNITS[c.unique].desc}</li></ul>
       </label>`).join('');
-    for (const el of $('countries').children) {
+    for (const el of box.children) {
       const k = el.querySelector('input').value;
       VV.portrait(el.querySelector('.town'), 'b', 'town', k);
       VV.drawShield(el.querySelector('.shield').getContext('2d'), k, 60, 63, 118);
     }
-    $('countries').onchange = (e) => { chosen = e.target.value; };
+    box.onchange = (e) => { chosen = e.target.value; pick(chosen); };
+  }
+  // Úvodní stránka má jen tlačítka (home), země se vybírá až po kliknutí na hru proti počítači (pick).
+  function show(part) {
+    for (const id of ['home', 'pick']) $(id).hidden = id !== part;
+    $('menu').scrollTop = 0;
+    if (part === 'pick') { const on = $('countries').querySelector(`[value=${chosen}]`); on.checked = true; on.focus({ preventScroll: true }); }
   }
 
   const randomSeed = () => Math.floor(Math.random() * 1e6);
@@ -44,6 +52,7 @@
     paused = over = false; speed = 1; $('b-speed').textContent = '1×'; $('b-speed').hidden = !!net;
     $('b-quit').textContent = net ? 'Vzdát se' : 'Ukončit hru';
     $('b-again').textContent = net ? 'Zpět do lobby' : 'Hrát znovu'; $('b-again').disabled = $('b-again').hidden = false;
+    solo = !net; $('b-menu').textContent = solo ? 'Vybrat jinou zemi' : 'Hlavní nabídka';
     renderer = new VV.Renderer($('view'), game, me);
     ui = new VV.UI(game, renderer, me, { paused: () => paused || over, togglePause: () => togglePause(), end });
     const s = VV.STARTS[me]; renderer.centerOn(s.x + 2.5, s.y + 2.5);
@@ -77,8 +86,8 @@
     $('end').hidden = false; (left ? $('b-menu') : $('b-again')).focus();
   }
 
-  function toMenu() {
-    leaveNet(); closeGame(); $('lobby').hidden = true;
+  function toMenu(part) {
+    leaveNet(); closeGame(); $('lobby').hidden = true; show(part);
   }
   function closeGame() {
     if (ui) ui.destroy();
@@ -180,13 +189,10 @@
       } else line('Čeká se na kamaráda…');
       el.append(text); return el;
     }));
-    $('l-countries').replaceChildren(...LANDS.map((k) => {
-      const b = document.createElement('button'); b.textContent = VV.COUNTRIES[k].name; b.style.setProperty('--c', VV.COUNTRIES[k].color);
-      b.setAttribute('aria-pressed', k === self.country); b.disabled = !!foe && foe.country === k; if (b.disabled) b.title = 'Tuhle zemi už má soupeř.';
-      b.onclick = () => { chosen = k; change({ country: k }); };
-      return b;
-    }));
-    const c = VV.COUNTRIES[self.country]; $('l-bonus').textContent = `${c.bonus}. Zvláštní jednotka: ${VV.UNITS[c.unique].name}.`;
+    for (const el of $('l-countries').children) {
+      const input = el.querySelector('input'), taken = !!foe && foe.country === input.value;
+      input.checked = input.value === self.country; input.disabled = taken; el.title = taken ? 'Tuhle zemi už má soupeř.' : '';
+    }
     $('i-wealth').value = String(wealth); $('i-wealth').disabled = !host;
     $('b-go').textContent = host ? 'Začít hru' : self.ready ? 'Ještě počkat' : 'Jsem připraven';
     $('b-go').disabled = host && !(foe && foe.ready);
@@ -255,18 +261,21 @@
     ui.update(dt);
     return dt;
   }
-  // V menu se vybrané město pomalu otáčí.
+  // Na kartách se vybrané město pomalu otáčí.
   const still = matchMedia('(prefers-reduced-motion: reduce)');
-  let spinT = 0, spinAt = 0, spinning = '';
+  let spinT = 0, spinAt = 0, spinning = null;
   function spin(now) {
-    if (still.matches || $('menu').hidden || !$('lobby').hidden || now - spinT < 33) return;
+    if (still.matches || now - spinT < 33) return;
+    const box = !$('lobby').hidden ? !$('l-room').hidden && 'l-countries' : !$('pick').hidden && 'countries';
+    const on = box && $(box).querySelector('input:checked'); if (!on) return;
+    const c = on.parentElement.querySelector('.town');
     const dt = Math.min(0.1, (now - spinT) / 1000); spinT = now;
-    if (spinning !== chosen) { // předchozí karta se vrátí do základního pohledu
-      const old = spinning && document.querySelector(`#countries input[value=${spinning}] ~ .town`); if (old) VV.portrait(old, 'b', 'town', spinning);
-      spinning = chosen; spinAt = 0;
+    if (!spinning || spinning.c !== c) { // předchozí karta se vrátí do základního pohledu
+      if (spinning) VV.portrait(spinning.c, 'b', 'town', spinning.country);
+      spinning = { c, country: on.value }; spinAt = 0;
     }
     spinAt += dt * 0.35;
-    const c = document.querySelector(`#countries input[value=${chosen}] ~ .town`); if (c) VV.portrait(c, 'b', 'town', chosen, spinAt);
+    VV.portrait(c, 'b', 'town', on.value, spinAt);
   }
 
   function frame(now) {
@@ -290,11 +299,13 @@
     }, 100);
   }, true);
 
-  try { menu(); } catch (e) { // bez WebGL se 3D nedá kreslit
+  try { cards('countries', () => {}); cards('l-countries', (k) => change({ country: k })); } catch (e) { // bez WebGL se 3D nedá kreslit
     console.error(e);
     $('menu').innerHTML = '<h1>Velké války</h1><p class="lead">Hra potřebuje 3D grafiku (WebGL) a tvůj prohlížeč ji nemá zapnutou. V nastavení prohlížeče zapni hardwarovou akceleraci, nebo hru otevři v jiném prohlížeči.</p>';
     return;
   }
+  $('b-solo').onclick = () => show('pick');
+  $('b-home').onclick = () => { show('home'); $('b-solo').focus(); };
   $('b-start').onclick = () => start();
   $('b-net').onclick = openLobby;
   $('b-host').onclick = hostGame;
@@ -304,10 +315,11 @@
   $('b-go').onclick = go;
   $('b-copy').onclick = (e) => copy(e.currentTarget, net.code);
   $('b-copy-link').onclick = (e) => copy(e.currentTarget, `${location.href.split('#')[0]}#hra=${net.code}`);
-  $('b-lobby-back').onclick = toMenu;
+  $('b-lobby-back').onclick = () => toMenu('home');
   $('b-pause').onclick = () => togglePause();
   $('b-resume').onclick = () => togglePause(false);
-  $('b-quit').onclick = $('b-menu').onclick = toMenu;
+  $('b-quit').onclick = () => toMenu('home');
+  $('b-menu').onclick = () => toMenu(solo ? 'pick' : 'home');
   $('b-again').onclick = () => (net ? backToRoom() : start());
   $('b-speed').onclick = () => { speed = speed === 1 ? 2 : 1; $('b-speed').textContent = speed + '×'; };
   document.addEventListener('visibilitychange', () => { if (document.hidden && game && !over && !net) togglePause(true); });

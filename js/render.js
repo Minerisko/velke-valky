@@ -155,7 +155,7 @@
       let best = null, bd = 1;
       for (const u of g.units) {
         if (!this.shown(u)) continue;
-        const p = this.upos(u), [ux, uy] = this.world(p.x, p.y), d = Math.hypot((wx - ux) / (10 + slack), (wy - uy + 15) / (20 + slack));
+        const p = this.upos(u), [ux, uy] = this.world(p.x, p.y), big = u.def.mounted ? 6 : 0, d = Math.hypot((wx - ux) / (10 + big + slack), (wy - uy + 15 + big) / (20 + big + slack));
         if (d < bd) { bd = d; best = u; }
       }
       if (best) return best;
@@ -303,7 +303,7 @@
         f.root.position.set(p.x, 0, p.y); f.root.rotation.y = -f.face;
         const worker = u.def.worker, tool = worker && u.act === 'work' ? u.order.res || '' : '', cargo = worker && u.carry && u.carry.n > 3 && (u.act === 'walk' || u.act === 'stand') ? u.carry.res : '';
         let t = (u.actT * 0.28 + u.id * 0.37) % 1;
-        if (u.act === 'walk') t = (u.actT * 1.6 + u.id * 0.13) % 1;
+        if (u.act === 'walk') t = (u.actT * (u.def.mounted ? 2.1 : 1.6) + u.id * 0.13) % 1;
         else if (u.act === 'attack') { t = Math.min(0.999, u.actT / Math.min(1.2, u.def.reload)); if (!u.def.range) t = (t + 0.62) % 1; } else if (u.act !== 'stand') t = (u.actT * 0.9 + u.id * 0.17) % 1; // úder dopadne ve chvíli zásahu
         const hit = (u.act === 'work' && tool !== 'food') || u.act === 'build';
         if (hit && f.t < 0.68 && t >= 0.68) this.chips(p, f.face, tool);
@@ -326,7 +326,8 @@
         let f = this.figures.get(k.id); if (!vis) { if (f) f.root.visible = false; continue; }
         if (!f) f = this.figure(k, k.type === 'vesnican' ? k.id % 4 : 0);
         const a = Math.min(1, k.t * 2.6) ** 2, side = k.id % 2 ? 1 : -1; f.root.visible = true;
-        f.pose({ act: 'stand', t: 0, time: 9, tool: '', cargo: '', reload: 1 }); f.root.rotation.set(side * a * 0.35, -f.face, a * 1.5, 'YXZ'); f.root.position.set(k.x, 0.1 * a - Math.max(0, k.t - 6) * 0.16, k.y);
+        f.pose({ act: 'stand', t: 0, time: 9, tool: '', cargo: '', reload: 1 }); const horse = VV.UNITS[k.type].mounted; // kůň padne na bok
+        f.root.rotation.set(side * a * (horse ? 1.42 : 0.35), -f.face, horse ? 0 : a * 1.5, 'YXZ'); f.root.position.set(k.x, 0.1 * a - Math.max(0, k.t - 6) * 0.16, k.y);
       }
       for (const [key, h] of this.wrecks) if (!live.has(key)) { this.dropHome(h); this.wrecks.delete(key); }
     }
@@ -376,7 +377,7 @@
       const line = (x0, z0, x1, z1, color, gap, lift = 0.03) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / gap)), a = -Math.atan2(z1 - z0, x1 - x0); for (let i = 0; i < n; i++) { const k = (i + 0.5) / n; this.dashB.add(place(x0 + (x1 - x0) * k, lift, z0 + (z1 - z0) * k, a, gap < 0.2 ? (len / n) * 6.4 : 1, 1, 1), C.set(color)); } };
       for (const e of sel) {
         if (!this.shown(e)) continue;
-        if (e.kind === 'unit') { const p = this.upos(e); this.ringB.add(place(p.x, 0.03, p.y, 0, 0.29), C.set(e.owner === this.me ? '#ffffff' : foe)); continue; }
+        if (e.kind === 'unit') { const p = this.upos(e); this.ringB.add(place(p.x, 0.03, p.y, 0, e.def.mounted ? 0.44 : 0.29), C.set(e.owner === this.me ? '#ffffff' : foe)); continue; }
         const color = e.kind === 'resource' ? '#fff3b0' : e.owner === this.me ? '#ffffff' : foe, a = e.x - 0.04, b = e.y - 0.04, w = e.w + 0.08;
         for (const q of [[a, b, a + w, b], [a + w, b, a + w, b + w], [a + w, b + w, a, b + w], [a, b + w, a, b]]) { const len = w, m = place((q[0] + q[2]) / 2, 0.04, (q[1] + q[3]) / 2, -Math.atan2(q[3] - q[1], q[2] - q[0]), len * 6.25 + 0.25, 1, 1); this.dashB.add(m, C.set(color)); }
         if (e.kind === 'building' && e.rally && e.owner === this.me) { line(e.x + e.w / 2, e.y + e.w / 2, e.rally.x, e.rally.y, '#ffffff', 0.34); this.poleB.add(place(e.rally.x, 0, e.rally.y)); this.rally.visible = true; this.rally.position.set(e.rally.x, 0.74, e.rally.y); this.rally.rotation.y = 0.6; }
@@ -404,7 +405,7 @@
       const bar = (x, y, w, f, owner) => { g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(x - w / 2 - 1, y - 1, w + 2, 5.5); g.fillStyle = owner === this.me ? (f > 0.5 ? '#58c83c' : f > 0.25 ? '#e6b52c' : '#e0452c') : '#e0452c'; g.fillRect(x - w / 2, y, w * Math.max(0, f), 3.5); };
       for (const e of [...game.units, ...game.buildings]) {
         if (!(selected.has(e) || (e.hitT !== undefined && game.time - e.hitT < 3)) || !this.shown(e)) continue;
-        if (e.kind === 'unit') { const p = this.upos(e), [x, y] = this.toScreen(p.x, p.y); bar(x, y - 45 * z, 20 * Math.max(0.8, z), e.hp / e.maxHp, e.owner); } else { const [x, y] = this.toScreen(e.x + e.w / 2, e.y + e.w / 2), h = VV.buildingModel(e.type, game.players[e.owner].country).h; bar(x, Math.max(48, y - (1 + (h * 0.72 - 1) * e.progress) * VV.RISE * z), (24 + e.w * 14) * z, e.hp / e.maxHp, e.owner); }
+        if (e.kind === 'unit') { const p = this.upos(e), [x, y] = this.toScreen(p.x, p.y); bar(x, y - (e.def.mounted ? 58 : 45) * z, 20 * Math.max(0.8, z), e.hp / e.maxHp, e.owner); } else { const [x, y] = this.toScreen(e.x + e.w / 2, e.y + e.w / 2), h = VV.buildingModel(e.type, game.players[e.owner].country).h; bar(x, Math.max(48, y - (1 + (h * 0.72 - 1) * e.progress) * VV.RISE * z), (24 + e.w * 14) * z, e.hp / e.maxHp, e.owner); }
       }
     }
 

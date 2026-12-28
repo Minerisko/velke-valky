@@ -123,6 +123,25 @@ test('každá země cvičí v kasárnách svou zvláštní jednotku', () => {
   }
 });
 
+test('každá země cvičí svého jezdce, který je rychlejší a slabší než pěšák', () => {
+  const foot = VV.UNITS.pesak, riders = Object.values(VV.COUNTRIES).map((c) => c.rider);
+  assert.equal(new Set(riders).size, 3);
+  for (const c of Object.keys(VV.COUNTRIES)) {
+    const type = VV.COUNTRIES[c].rider, def = VV.UNITS[type], g = make(5, [c, c === 'cz' ? 'fr' : 'cz']);
+    assert.ok(def.speed > foot.speed * 1.5 && def.attack < foot.attack && def.vision > foot.vision, type);
+    const spot = new VV.AI(g, 0).findSpot('barracks', g.center(g.buildings[0]));
+    const b = g.addBuilding('barracks', 0, spot.x, spot.y, true);
+    assert.ok(g.train(b, riders.find((r) => r !== type)).error, 'cizího jezdce cvičit nejde');
+    assert.ok(!g.train(b, type).error);
+    run(g, 15);
+    assert.equal(mine(g, type).length, 1);
+    // Souboj jeden na jednoho pěšák vyhraje
+    const h = make(5, [c, c === 'cz' ? 'fr' : 'cz']), rider = h.addUnit(type, 0, 36, 36), man = h.addUnit('pesak', 1, 36.8, 36);
+    h.attack(rider, man); h.attack(man, rider); run(h, 30);
+    assert.ok(rider.hp <= 0 && man.hp > 0, type);
+  }
+});
+
 test('vojáci zničí nepřátelské centrum a hra skončí vítězstvím', () => {
   const g = make(), t = g.buildings[1];
   const army = [];
