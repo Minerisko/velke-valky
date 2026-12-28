@@ -87,7 +87,7 @@ h3 { font-size: 18px; line-height: 1.2; }
 h1 { font-size: clamp(40px, 7vw, 74px); line-height: 1.05; font-weight: 700; color: var(--gold); text-shadow: 0 3px 0 #2a1605, 0 6px 18px rgba(0,0,0,.6); }
 .lead { font-size: 18px; margin: 6px 0 22px; }
 #home, #pick { display: flex; flex-direction: column; align-items: center; width: 100%; margin-bottom: auto; }
-.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; width: min(1060px, 100%); margin-bottom: 24px; }
+.cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; width: min(1280px, 100%); margin-bottom: 24px; }
 .card { position: relative; cursor: pointer; background: #eadbb7; color: #2f1d0c; border: 3px solid #1f1206; border-radius: 5px; overflow: hidden; padding-bottom: 14px; transition: transform .15s; }
 .card input { position: absolute; opacity: 0; }
 .card .town { display: block; width: 100%; aspect-ratio: 1.45; object-fit: contain; background: linear-gradient(#a9c3cf 0, #d5d9bd 52%, #8c9d58 53%, #6d8445 100%); border-bottom: 5px solid var(--c); }
@@ -123,6 +123,7 @@ h1 { font-size: clamp(40px, 7vw, 74px); line-height: 1.05; font-weight: 700; col
 #end-stats { display: flex; flex-wrap: wrap; gap: 22px; } #end-stats dt { color: var(--dim); } #end-stats dd { margin: 0; font-size: 24px; }
 .row { display: flex; gap: 12px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
 
+@media (max-width: 1100px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 760px; } .card .town { aspect-ratio: 2; } }
 @media (max-width: 860px) {
   :root { --panel: 206px; }
   #panel { grid-template-columns: 1fr auto; grid-template-rows: 82px 1fr; gap: 6px; padding: 6px; }
@@ -131,11 +132,11 @@ h1 { font-size: clamp(40px, 7vw, 74px); line-height: 1.05; font-weight: 700; col
   #minimap { width: 150px; height: 75px; }
   .face { display: none; } #selection { padding: 6px 8px; font-size: 14px; }
   #top { gap: 4px; padding: 0 4px; } #my-shield, #clock, .res small { display: none; } .res { min-width: 0; padding: 0 5px; gap: 3px; }
-  .cards { grid-template-columns: 1fr; } .card .town { aspect-ratio: 2; }
 }
 @media (max-width: 860px) {
   #b-skills span { display: none; } #top button { min-width: 34px; padding: 0 6px; }
 }
+@media (max-width: 560px) { .cards { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { #branches { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .card { transition: none; } }
 @media (max-height: 480px) and (min-width: 600px) {

@@ -11,13 +11,14 @@ Stáhni repozitář a otevři `index.html` v prohlížeči.
 - **3D grafika**: budovy, lidé, stromy i krajina jsou 3D modely se stíny, pohled zůstává shora.
 - Náhodná mapa s lesy a jezery, mlha války a minimapa.
 - Lesem se dá projít mezi stromy, ale jen poloviční rychlostí. Stavět se v něm nedá.
-- **Tři země**, každá má vlastní vzhled budov, bonus a zvláštní jednotku:
+- **Čtyři země**, každá má vlastní vzhled budov, bonus a zvláštní jednotku:
 
   | Země | Bonus | Zvláštní jednotka | Jezdec |
   | --- | --- | --- | --- |
   | České království | zlato o 25 % rychleji | Cepník | Harcovník (víc vydrží) |
   | Francouzské království | jídlo o 25 % rychleji | Kušník | Jízdní zvěd (dál vidí) |
   | Osmanská říše | výcvik vojáků o 25 % rychleji | Janičář | Akindži (nejrychlejší) |
+  | Japonské císařství | dřevo o 25 % rychleji | Samuraj | Kibamuša (nejlevnější) |
 
 - **Budovy**: Městské centrum (vesničané, sklad surovin, obrana), Dům (+5 obyvatel), Kasárna (vojáci).
 - **Hradby a brána**: hradby se stavějí tažením po mapě a samy se napojí. Brána pouští jen vlastní lidi a dá se vsadit i do hotových hradeb. Vojáci v útočném pochodu hradby prorazí, jen když jim stojí v cestě.

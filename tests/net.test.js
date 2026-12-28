@@ -69,6 +69,17 @@ test('konec po ztrátě městského centra vyjde oběma hráčům stejně', () =
   }
 });
 
+test('hra s Japonskem vyjde oběma hráčům stejně', () => {
+  for (const lands of [['jp', 'fr'], ['cz', 'jp']]) {
+    const { host, guest, run } = pair(7, lands);
+    host.players[0].ai = new VV.AI(host, 0); host.players[1].ai = new VV.AI(host, 1, { wave: 9 });
+    const seen = new Set();
+    for (let i = 0; i < 16 && host.winner === null; i++) { run(30, () => { for (const u of guest.units) seen.add(u.type); }); same(host, guest); }
+    assert.ok(seen.has('samuraj'));
+    assert.equal(guest.winner, host.winner);
+  }
+});
+
 test('jezdci všech zemí se u připojeného hráče cvičí a jezdí stejně', () => {
   for (const c of Object.keys(VV.COUNTRIES)) {
     const { host, guest, run } = pair(5, [c === 'cz' ? 'fr' : 'cz', c]), type = VV.COUNTRIES[c].rider;
