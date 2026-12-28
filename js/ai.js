@@ -1,0 +1,133 @@
+// Počítačový protivník. Hraje podle stejných pravidel a se stejnými surovinami jako hráč.
+(function (VV) {
+  'use strict';
+
+  class AI {
+    constructor(game, id, opts = {}) {
+      this.game = game;
+      this.id = id;
+      this.foe = 1 - id;
+      this.timer = 0;
+      this.wave = opts.wave || 5;
+      this.nextAttack = opts.firstAttack || 270;
+      this.maxWorkers = opts.workers || 18;
+      this.attackers = new Set();
+    }
+
+    update(dt) {
+      this.timer -= dt;
+      if (this.timer > 0) return;
+      this.timer = 1;
+      const g = this.game, id = this.id;
+      const workers = g.units.filter((u) => u.owner === id && u.def.worker);
+      const army = g.units.filter((u) => u.owner === id && !u.def.worker);
+      const mine = g.buildings.filter((b) => b.owner === id);
+      const town = mine.find((b) => b.type === 'town' && b.progress >= 1);
+      const barracks = mine.filter((b) => b.type === 'barracks');
+      this.economy(workers, town, barracks);
+      this.construct(workers, mine, town, barracks);
+      this.recruit(workers, town, barracks);
+      this.fight(army, mine);
+    }
+
+    economy(workers, town, barracks) {
+      const g = this.game;
+      const want = barracks.length ? { food: 0.42, wood: 0.28, gold: 0.3 } : { food: 0.5, wood: 0.5, gold: 0 };
+      const have = { food: 0, wood: 0, gold: 0 };
+      for (const u of workers) if (u.order.type === 'gather') have[u.order.res]++;
+      const pick = () => Object.keys(want).filter((k) => want[k]).sort((a, b) => have[a] / want[a] - have[b] / want[b]);
+      const send = (u) => {
+        for (const res of pick()) {
+          const r = g.nearestResource(town ? g.center(town) : u, res);
+          if (r) { g.gather(u, r); have[res]++; return; }
+        }
+      };
+      for (const u of workers) if (u.order.type === 'idle') send(u);
+      // Když je některé suroviny málo, přesune po jednom dělníkovi.
+      const order = pick(), low = order[0], high = order[order.length - 1];
+      if (have[high] - want[high] * workers.length > 1.5) {
+        const u = workers.find((w) => w.order.type === 'gather' && w.order.res === high && !w.carry);
+        const r = u && g.nearestResource(town ? g.center(town) : u, low);
+        if (r) g.gather(u, r);
+      }
+    }
+
+    construct(workers, mine, town, barracks) {
+      const g = this.game, id = this.id;
+      if (!workers.length) return;
+      const site = mine.find((b) => b.progress < 1);
+      if (site) {
+        if (!workers.some((u) => u.order.type === 'build' && u.order.target === site.id)) g.build(this.closest(workers, site), site);
+        return;
+      }
+      const cap = g.popCap(id), pop = g.pop(id) + g.queued(id);
+      let type = null;
+      if (!town) type = 'town';
+      else if (cap - pop <= 2 && cap < VV.POP_MAX) type = 'house';
+      else if (!barracks.length && workers.length >= 7) type = 'barracks';
+      else if (barracks.length === 1 && workers.length >= 14) type = 'barracks';
+      if (!type || !g.canAfford(id, VV.BUILDINGS[type].cost)) return;
+      const spot = this.findSpot(type, g.center(town || mine[0] || workers[0]));
+      if (!spot) return;
+      const c = { x: spot.x + 1, y: spot.y + 1 };
+      const crew = [...workers].sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y)).slice(0, type === 'house' ? 1 : 2);
+      g.placeBuilding(type, spot.x, spot.y, id, crew);
+    }
+
+    closest(list, e) { return this.game.nearest(list, this.game.center(e), () => true); }
+
+    // Volné místo s jedním políčkem uličky kolem, aby si AI nezastavěla cestu.
+    findSpot(type, c) {
+      const g = this.game, w = VV.BUILDINGS[type].size, N = VV.MAP_SIZE;
+      let best = null, bd = Infinity;
+      for (let y = 2; y < N - w - 2; y++) for (let x = 2; x < N - w - 2; x++) {
+        const d = Math.abs(Math.hypot(x + w / 2 - c.x, y + w / 2 - c.y) - 6.5);
+        if (d >= bd || d > 9 || !g.canPlace(type, x, y, this.id)) continue;
+        let free = true;
+        for (let j = y - 1; j <= y + w && free; j++) for (let i = x - 1; i <= x + w; i++) if (g.blocked[j * N + i]) { free = false; break; }
+        if (free) { bd = d; best = { x, y }; }
+      }
+      return best;
+    }
+
+    recruit(workers, town, barracks) {
+      const g = this.game, p = g.players[this.id];
+      if (town && town.queue.length < 2 && workers.length + town.queue.length < this.maxWorkers) g.train(town, 'vesnican');
+      const saving = workers.length < 9 ? 50 : 0; // nejdřív hospodářství
+      for (const b of barracks) {
+        if (b.progress < 1 || b.queue.length >= 2 || p.res.food < saving) continue;
+        const unique = VV.COUNTRIES[p.country].unique;
+        if (Math.random() < 0.55) { if (g.train(b, unique).error) g.train(b, 'pesak'); } else g.train(b, 'pesak');
+      }
+    }
+
+    fight(army, mine) {
+      const g = this.game;
+      for (const id of this.attackers) if (!g.byId.has(id)) this.attackers.delete(id);
+      const threat = g.units.find((u) => u.owner === this.foe && mine.some((b) => g.dist(u, b) < 7));
+      const free = army.filter((u) => u.order.type === 'idle' || u.order.type === 'move');
+      if (threat) {
+        const ready = free.filter((u) => !this.attackers.has(u.id));
+        if (ready.length) g.move(ready, threat.x, threat.y, true);
+        return;
+      }
+      const home = army.filter((u) => !this.attackers.has(u.id));
+      if (g.time > this.nextAttack && home.length >= this.wave) {
+        for (const u of home) this.attackers.add(u.id);
+        this.wave = Math.min(this.wave + 3, 20);
+        this.nextAttack = g.time + 100;
+        this.march(home);
+      }
+      const idle = army.filter((u) => this.attackers.has(u.id) && u.order.type === 'idle');
+      if (idle.length) this.march(idle);
+    }
+
+    march(units) {
+      const g = this.game;
+      const t = g.nearest(g.buildings, units[0], (b) => b.owner === this.foe);
+      if (t) { const c = g.center(t); g.move(units, c.x, c.y, true); }
+    }
+  }
+
+  VV.AI = AI;
+})(globalThis.VV = globalThis.VV || {});

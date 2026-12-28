@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Velké války</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud" hidden>
+  <header id="top">
+    <canvas id="my-shield" width="60" height="66"></canvas>
+    <div class="res" title="Jídlo (malé číslo: kolik vesničanů ho sbírá)"><i class="i-food"></i><b id="r-food">0</b><small id="n-food">0</small></div>
+    <div class="res" title="Dřevo (malé číslo: kolik vesničanů ho sbírá)"><i class="i-wood"></i><b id="r-wood">0</b><small id="n-wood">0</small></div>
+    <div class="res" title="Zlato (malé číslo: kolik vesničanů ho sbírá)"><i class="i-gold"></i><b id="r-gold">0</b><small id="n-gold">0</small></div>
+    <div class="res" id="pop" title="Obyvatelé a jejich limit"><i class="i-pop"></i><b id="r-pop">0/0</b></div>
+    <span class="gap"></span>
+    <span id="clock">0:00</span>
+    <button id="b-speed" title="Rychlost hry">1×</button>
+    <button id="b-pause" title="Pauza (Esc)" aria-label="Pauza">❚❚</button>
+  </header>
+  <div id="toasts" role="status"></div>
+  <div id="tip" hidden></div>
+  <footer id="panel">
+    <div id="commands"></div>
+    <div id="selection"></div>
+    <div id="map">
+      <div class="quick">
+        <button id="b-idle" title="Další nečinný vesničan (I)">Nečinní <b id="idle-n">0</b></button>
+        <button id="b-army" title="Označit celé vojsko (M)">Vojsko</button>
+      </div>
+      <canvas id="minimap" width="440" height="220"></canvas>
+    </div>
+  </footer>
+  <div id="box" hidden></div>
+</div>
+
+<main id="menu" class="screen">
+  <h1>Velké války</h1>
+  <p class="lead">Vyber si zemi, vybuduj město a poraz soupeře.</p>
+  <div id="countries" role="radiogroup" aria-label="Země"></div>
+  <button id="b-start" class="big">Začít hru</button>
+</main>
+
+<div id="pause" class="screen veil" hidden>
+  <section class="sheet">
+    <h2>Pauza</h2>
+    <dl class="help">
+      <dt>Levé tlačítko</dt><dd>označit, tažením označit víc jednotek</dd>
+      <dt>Pravé tlačítko</dt><dd>jít, sbírat, stavět, útočit</dd>
+      <dt>Šipky, okraj obrazovky</dt><dd>posun mapy, kolečkem přiblížení</dd>
+      <dt>Q W E</dt><dd>stavba a výcvik podle panelu</dd>
+      <dt>A</dt><dd>útočný pochod</dd>
+      <dt>H, I, M</dt><dd>centrum, nečinný vesničan, vojsko</dd>
+      <dt>Shift + 1 až 9</dt><dd>uložit skupinu, číslem ji vyvolat</dd>
+      <dt>Dotyk</dt><dd>ťuknutím označit a poslat, tažením posun, dvěma prsty přiblížení</dd>
+    </dl>
+    <div class="row"><button id="b-resume" class="big">Pokračovat</button><button id="b-quit">Ukončit hru</button></div>
+  </section>
+</div>
+
+<div id="end" class="screen veil" hidden>
+  <section class="sheet">
+    <h2 id="end-title"></h2><p id="end-text"></p><dl id="end-stats"></dl>
+    <div class="row"><button id="b-again" class="big">Hrát znovu</button><button id="b-menu">Vybrat jinou zemi</button></div>
+  </section>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/map.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
