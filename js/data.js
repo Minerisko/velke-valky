@@ -1,0 +1,92 @@
+// Herní data: země, budovy, jednotky. Vyvážení hry se ladí tady.
+(function (VV) {
+  'use strict';
+
+  VV.MAP_SIZE = 72;
+  VV.POP_MAX = 60;
+  VV.CARRY_MAX = 10;
+  VV.START = { food: 200, wood: 200, gold: 100 };
+
+  VV.RES = {
+    food: { name: 'Jídlo', amount: 300, rate: 0.75 },
+    wood: { name: 'Dřevo', amount: 120, rate: 0.7 },
+    gold: { name: 'Zlato', amount: 500, rate: 0.6 },
+  };
+
+  VV.COUNTRIES = {
+    cz: {
+      name: 'České království',
+      motto: 'Stříbrné doly a husitské cepy',
+      color: '#c62f2b', dark: '#7f1715', light: '#ef6a5c',
+      unique: 'cepnik',
+      bonus: 'Těží zlato o 25 % rychleji',
+      gather: { gold: 1.25 }, trainSpeed: 1,
+    },
+    fr: {
+      name: 'Francouzské království',
+      motto: 'Úrodná země a kušníci',
+      color: '#2f5fc4', dark: '#1a3578', light: '#7ba2f0',
+      unique: 'kusnik',
+      bonus: 'Sbírá jídlo o 25 % rychleji',
+      gather: { food: 1.25 }, trainSpeed: 1,
+    },
+    os: {
+      name: 'Osmanská říše',
+      motto: 'Kázeň a střelný prach',
+      color: '#1f8f5a', dark: '#0f5233', light: '#64cf98',
+      unique: 'janicar',
+      bonus: 'Cvičí vojáky o 25 % rychleji',
+      gather: {}, trainSpeed: 1.25,
+    },
+  };
+
+  // size = strana v políčkách, time = sekundy práce jednoho vesničana
+  VV.BUILDINGS = {
+    town: {
+      name: 'Městské centrum', size: 4, hp: 2000, time: 80, pop: 5, vision: 9,
+      cost: { wood: 275, gold: 100 }, trains: ['vesnican'], dropoff: true,
+      attack: 6, range: 6, reload: 1.6,
+      desc: 'Cvičí vesničany, odnášejí se sem suroviny a střílí na nepřátele.',
+    },
+    house: {
+      name: 'Dům', size: 2, hp: 500, time: 14, pop: 5, vision: 4,
+      cost: { wood: 30 }, trains: [],
+      desc: 'Zvyšuje limit obyvatel o 5.',
+    },
+    barracks: {
+      name: 'Kasárna', size: 3, hp: 1100, time: 30, pop: 0, vision: 6,
+      cost: { wood: 150 }, trains: ['pesak', 'unique'],
+      desc: 'Cvičí pěšáky a zvláštní jednotku tvé země.',
+    },
+  };
+
+  VV.UNITS = {
+    vesnican: {
+      name: 'Vesničan', hp: 30, attack: 3, armor: 0, range: 0, reload: 1.5, speed: 1.9,
+      vision: 5, time: 12, cost: { food: 50 }, siege: 1, worker: true,
+      desc: 'Sbírá suroviny, staví a opravuje.',
+    },
+    pesak: {
+      name: 'Pěšák', hp: 55, attack: 7, armor: 1, range: 0, reload: 1.3, speed: 1.9,
+      vision: 6, time: 13, cost: { food: 60, gold: 20 }, siege: 1.6,
+      desc: 'Levný voják s mečem a štítem.',
+    },
+    cepnik: {
+      name: 'Cepník', hp: 70, attack: 10, armor: 1, range: 0, reload: 1.6, speed: 1.85,
+      vision: 6, time: 16, cost: { food: 60, gold: 40 }, siege: 2.4,
+      desc: 'Husita s okovaným cepem. Drtí i budovy.',
+    },
+    kusnik: {
+      name: 'Kušník', hp: 38, attack: 8, armor: 0, range: 5.5, reload: 2, speed: 1.8,
+      vision: 8, time: 16, cost: { wood: 40, gold: 40 }, siege: 0.6, shot: 'arrow',
+      desc: 'Střílí na velkou vzdálenost, zblízka je slabý.',
+    },
+    janicar: {
+      name: 'Janičář', hp: 45, attack: 13, armor: 0, range: 4.5, reload: 3, speed: 1.85,
+      vision: 7, time: 17, cost: { food: 50, gold: 45 }, siege: 0.7, shot: 'bullet',
+      desc: 'Střelec s ručnicí. Silná rána, pomalé nabíjení.',
+    },
+  };
+
+  VV.unitType = (country, t) => (t === 'unique' ? VV.COUNTRIES[country].unique : t);
+})(globalThis.VV = globalThis.VV || {});
