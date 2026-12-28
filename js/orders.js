@@ -23,7 +23,7 @@
       case 'rally': { const b = own(o.id, 'building'); if (b && spot(o)) b.rally = { x: o.x, y: o.y, target: Number.isInteger(o.target) ? o.target : 0 }; break; }
       case 'upgrade': { const b = own(o.id, 'building'); if (b) return this.upgrade(b); break; }
       case 'unupgrade': { const b = own(o.id, 'building'); if (b) this.cancelUpgrade(b); break; }
-      case 'leave': { const b = own(o.id, 'building'); if (b) this.leave(b); break; }
+      case 'leave': { const e = own(o.id); if (e) this.leave(e); break; }
       case 'study': if (Object.hasOwn(VV.SKILLS, o.skill)) return this.study(p, o.skill); break;
       case 'unstudy': this.cancelStudy(p); break;
       case 'demolish': { const e = own(o.id); if (e) this.demolish(e); break; }

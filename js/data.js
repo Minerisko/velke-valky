@@ -19,7 +19,7 @@
       name: 'České království',
       motto: 'Stříbrné doly a husitské cepy',
       color: '#c62f2b', dark: '#7f1715', light: '#ef6a5c',
-      unique: 'cepnik', rider: 'harcovnik',
+      unique: 'cepnik', rider: 'harcovnik', wagon: 'vagon',
       bonus: 'Těží zlato o 25 % rychleji',
       gather: { gold: 1.25 }, trainSpeed: 1,
     },
@@ -56,7 +56,7 @@
       cost: { wood: 275, gold: 100 }, trains: ['vesnican'], dropoff: true,
       attack: 6, range: 6, reload: 1.6,
       desc: 'Cvičí vesničany, odnášejí se sem suroviny a střílí na nepřátele. Kdo o něj přijde, prohrál.',
-      upgrade: { name: 'Vylepšit na 2. úroveň', time: 45, cost: { food: 300, wood: 200, gold: 150 }, desc: 'Odemkne stavbu odstřelovací věže.' },
+      upgrade: { name: 'Vylepšit na 2. úroveň', time: 45, cost: { food: 300, wood: 200, gold: 150 }, desc: 'Odemkne stavbu odstřelovací věže.', done: 'Můžeš stavět odstřelovací věže.' },
     },
     house: {
       name: 'Dům', size: 2, hp: 500, time: 14, pop: 5, vision: 4,
@@ -65,8 +65,10 @@
     },
     barracks: {
       name: 'Kasárna', size: 3, hp: 1100, time: 30, pop: 0, vision: 6,
-      cost: { wood: 150 }, trains: ['pesak', 'unique', 'rider'],
+      cost: { wood: 150 }, trains: ['pesak', 'unique', 'rider', 'wagon'],
       desc: 'Cvičí pěšáky, jezdce a zvláštní jednotku tvé země.',
+      // train = kolikrát rychleji cvičí kasárna na 2. úrovni
+      upgrade: { name: 'Vylepšit na 2. úroveň', time: 40, cost: { food: 200, wood: 150, gold: 100 }, train: 1.2, desc: 'Vojáci se tu cvičí o 20 % rychleji.', done: 'Vojáci se tu cvičí rychleji.' },
     },
     // post = dohled, když na věži někdo stojí; prázdná vidí jen kolem sebe
     lookout: {
@@ -128,6 +130,12 @@
     },
     harcovnik: { ...RIDER, name: 'Harcovník', hp: 60, desc: 'Lehký jezdec s kopím. Rychlý průzkumník, slabší v boji. Vydrží víc než jezdci jiných zemí.' },
     zved: { ...RIDER, name: 'Jízdní zvěd', vision: 11, desc: 'Lehký jezdec s mečem. Rychlý průzkumník, slabší v boji. Vidí dál než jezdci jiných zemí.' },
+    // crew = kolik lidí musí mít, aby jel; cover = krytí před střelbou: v okruhu range (políčka) ubírají střely jen `taken` zranění
+    vagon: {
+      name: 'Husitský vagón', hp: 300, attack: 0, armor: 2, range: 0, reload: 1, speed: 0.9,
+      vision: 6, time: 25, cost: { wood: 150, gold: 60 }, siege: 0, level: 2, crew: 2, cover: { range: 4, taken: 0.5 },
+      desc: 'Kryje vlastní lidi v okolí: střely jim ublíží jen napůl. Pojede, až k němu pošleš 2 vojáky nebo vesničany. Je pomalý, neútočí a neprojede lesem.',
+    },
     akindzi: { ...RIDER, name: 'Akindži', speed: 3.4, desc: 'Lehký jezdec se šavlí. Slabší v boji, zato nejrychlejší ze všech.' },
     samuraj: {
       name: 'Samuraj', hp: 60, attack: 8, armor: 1, range: 0, reload: 1, speed: 1.95,
@@ -179,6 +187,7 @@
     },
   };
 
-  // 'unique' a 'rider' znamenají jednotku podle země
-  VV.unitType = (country, t) => (t === 'unique' || t === 'rider' ? VV.COUNTRIES[country][t] : t);
+  // 'unique', 'rider' a 'wagon' znamenají jednotku podle země; undefined, když ji země nemá
+  VV.unitType = (country, t) => (t === 'unique' || t === 'rider' || t === 'wagon' ? VV.COUNTRIES[country][t] : t);
+  VV.trainsIn = (country, building) => VV.BUILDINGS[building].trains.map((t) => VV.unitType(country, t)).filter(Boolean);
 })(globalThis.VV = globalThis.VV || {});

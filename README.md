@@ -25,6 +25,8 @@ Stáhni repozitář a otevři `index.html` v prohlížeči.
 - **Hradby a brána**: hradby se stavějí tažením po mapě a samy se napojí. Brána pouští jen vlastní lidi a dá se vsadit i do hotových hradeb. Vojáci v útočném pochodu hradby prorazí, jen když jim stojí v cestě.
 - **Pozorovací věž**: pošli na ni pravým tlačítkem jednoho vojáka nebo vesničana a uvidíš daleko do okolí. Prázdná nevidí skoro nic. Hlídka je nahoře v bezpečí, dolů sleze tlačítkem nebo jakýmkoliv rozkazem.
 - **Druhá úroveň městského centra** (300 jídla, 200 dřeva, 150 zlata) odemkne **odstřelovací věž**, která sama střílí na nepřátele.
+- **Druhá úroveň kasáren** (200 jídla, 150 dřeva, 100 zlata): vojáci se v nich cvičí o 20 % rychleji. Českému království navíc odemkne Husitský vagón.
+- **Husitský vagón** (jen Česko): vlastním lidem do 4 políček kolem něj ublíží střely jen napůl. Aby jel, pošli k němu pravým tlačítkem 2 vojáky nebo vesničany. Je pomalý, neútočí a neprojede lesem. Kryje, i když stojí bez posádky. Počítačový protivník ho nepoužívá.
 - **Lehký jezdec** v kasárnách každé země: rychlý průzkumník, daleko vidí, v boji je slabší než pěšák.
 - Stavba po krocích: výkop, zdi v lešení, krov, krytina, každý kámen a taška zvlášť; u větších budov pracuje jeřáb.
 - Vesničané a vesničanky ve čtyřech podobách pro každou zemi, s nářadím a nákladem.
