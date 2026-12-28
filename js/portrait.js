@@ -18,6 +18,9 @@
       const m = VV.buildingModel(type, country), n = VV.BUILDINGS[type].size, pivot = new T.Group(), body = new T.Mesh(m.geo, VV.MAT.solid), pad = new T.Mesh(VV.padModel(n), VV.MAT.dirt);
       body.castShadow = body.receiveShadow = pad.receiveShadow = true; pivot.add(body, pad); pivot.position.set(-n / 2, 0, -n / 2); holder.add(pivot); holder.rotation.y = turn;
       el = Math.PI / 6; w = n * 1.5; h = n * 0.75 + m.h * Math.cos(el) * 0.98; mid = (m.h * 0.98 - (n * 0.02)) / 2; r = n * 1.3;
+    } else if (kind === 's') { // ikona vylepšení
+      const m = new T.Mesh(VV.skillModel(type, country), VV.MAT.solid); m.castShadow = m.receiveShadow = true; m.rotation.y = Math.PI / 4 - 0.3 + turn; holder.add(m);
+      el = 0.3; w = h = 1; mid = 0; r = 1;
     } else {
       const key = type + country, f = figures[key] || (figures[key] = new VV.Figure(type, country, 0));
       f.shade.visible = false; f.pose({ act: 'stand', t: 0.1, time: 9, tool: '', cargo: '', reload: 1 }); f.root.rotation.y = -Math.PI / 4 + 0.35 + turn; holder.add(f.root);

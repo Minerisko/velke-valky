@@ -24,6 +24,7 @@ Stáhni repozitář a otevři `index.html` v prohlížeči.
 - Stavba po krocích: výkop, zdi v lešení, krov, krytina, každý kámen a taška zvlášť; u větších budov pracuje jeřáb.
 - Vesničané a vesničanky ve čtyřech podobách pro každou zemi, s nářadím a nákladem.
 - Tři suroviny: jídlo, dřevo a zlato.
+- **Strom vylepšení** (tlačítko nahoře nebo T): větve Hospodářství, Vojsko a Město. První vylepšení větve odemkne další dvě. Zkoumá se v městském centru, vždy jedno najednou, a platí pro celou zemi.
 - **Hra dvou hráčů přes internet** s lobby: kód hry, jména, výběr země, suroviny na začátku.
 - Počítačový protivník, který hraje podle stejných pravidel. Vyhrává ten, kdo zničí všechny budovy soupeře.
 
@@ -48,6 +49,7 @@ Hru počítá prohlížeč zakladatele, druhý hráč posílá rozkazy a dostáv
 | Kolečko | přiblížení |
 | Q W E | tlačítka v panelu (stavba, výcvik) |
 | A / S | útočný pochod / zastavit |
+| T | strom vylepšení |
 | H / I / M | městské centrum / nečinný vesničan / celé vojsko |
 | Shift + 1 až 9 | uložit skupinu, samotné číslo ji vyvolá |
 | Esc | pauza a nápověda |
@@ -58,7 +60,7 @@ Na dotyku: ťuknutí označí a pošle, tažení posouvá mapu, dva prsty přibl
 
 | Soubor | Obsah |
 | --- | --- |
-| `js/data.js` | země, budovy, jednotky, ceny; tady se hra vyvažuje |
+| `js/data.js` | země, budovy, jednotky, vylepšení, ceny; tady se hra vyvažuje |
 | `js/map.js` | generování mapy a hledání cesty |
 | `js/sim.js` | pravidla hry, nezávislá na prohlížeči |
 | `js/orders.js` | rozkazy hráčů z myši i ze sítě |
@@ -70,6 +72,7 @@ Na dotyku: ťuknutí označí a pošle, tažení posouvá mapu, dva prsty přibl
 | `js/people.js` | modely lidí a koní a jejich pohyby |
 | `js/nature.js`, `js/terrain.js` | stromy, keře, zlato, půda a voda |
 | `js/render.js` | kamera a vykreslování světa |
+| `js/skills.js` | okno se stromem vylepšení a 3D ikony |
 | `js/portrait.js`, `js/shield.js` | obrázky modelů do menu a panelu, erby |
 | `js/ui.js`, `js/main.js` | ovládání, panel, menu, lobby |
 | `js/vendor/` | knihovny PeerJS a three.js (obě MIT) |
