@@ -15,6 +15,9 @@
       case 'place':
         if (!Object.hasOwn(VV.BUILDINGS, o.building) || !Number.isInteger(o.x) || !Number.isInteger(o.y)) break;
         return this.placeBuilding(o.building, o.x, o.y, p, units);
+      case 'wall':
+        if (![o.x, o.y, o.x2, o.y2].every((v) => Number.isInteger(v) && v >= 0 && v < N)) break;
+        return this.placeWall(o.x, o.y, o.x2, o.y2, p, units);
       case 'train': { const b = own(o.id, 'building'); if (b && Object.hasOwn(VV.UNITS, o.unit)) return this.train(b, o.unit); break; }
       case 'cancel': { const b = own(o.id, 'building'); if (b && Number.isInteger(o.index) && o.index >= 0) this.cancelTrain(b, o.index); break; }
       case 'rally': { const b = own(o.id, 'building'); if (b && spot(o)) b.rally = { x: o.x, y: o.y, target: Number.isInteger(o.target) ? o.target : 0 }; break; }

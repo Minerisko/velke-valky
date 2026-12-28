@@ -80,6 +80,74 @@ test('jednotky namačkané v lese se při odchodu nezablokují', () => {
   }
 });
 
+// Prázdná mapa přehrazená hradbou hráče 1 v řadě y = 36, na x = gate je brána.
+function walled(gate = null, from = 0, to = VV.MAP_SIZE) {
+  const g = belt(0);
+  for (let x = from; x < to; x++) g.addBuilding(x === gate ? 'gate' : 'wall', 1, x, 36, true);
+  return g;
+}
+const squad = (g, owner, n, x, y, type = 'pesak') => Array.from({ length: n }, (_, i) => g.addUnit(type, owner, x + (i % 4) * 0.6, y + Math.floor(i / 4) * 0.6));
+
+test('hradby zastaví všechny, brána pustí jen vlastní lidi', () => {
+  const g = walled(35), own = squad(g, 1, 12, 30.5, 40.5), foe = squad(g, 0, 6, 10.5, 40.5);
+  g.move(own, 34, 30); g.move(foe, 12, 30);
+  let through = 0;
+  for (let i = 0; i < 1200; i++) { g.tick(0.05); for (const u of foe) assert.ok(u.y > 36.9); for (const u of own) if (u.y > 36 && u.y < 37) { assert.equal(Math.floor(u.x), 35); through++; } }
+  assert.ok(through);
+  for (const u of own) assert.ok(u.y < 33 && u.order.type === 'idle', `${u.x} ${u.y}`);
+});
+
+test('šikmé hradby nemají mezi rohy škvíru', () => {
+  const g = belt(0), N = VV.MAP_SIZE;
+  for (let i = 0; i < N; i++) g.addBuilding('wall', 1, i, i, true);
+  const us = squad(g, 0, 12, 36.5, 34.2);
+  g.move(us, 30, 42); run(g, 40);
+  for (const u of us) assert.ok(u.x > u.y, `${u.x} ${u.y}`);
+});
+
+test('útočný pochod i útok na cíl za hradbami hradby prorazí, obyčejný pochod ne', () => {
+  for (const how of ['amove', 'attack', 'move']) {
+    const g = walled(), us = squad(g, 0, 8, 34.5, 45.5), house = g.addBuilding('house', 1, 35, 20, true);
+    if (how === 'attack') for (const u of us) g.attack(u, house); else g.move(us, 36, 21, how === 'amove');
+    run(g, 120);
+    const walls = g.buildings.filter((b) => b.type === 'wall').length;
+    if (how === 'move') { assert.equal(walls, 72); assert.ok(house.hp === house.maxHp); } else { assert.ok(walls < 72 && walls >= 69, `${how}: ${walls}`); assert.ok(house.hp <= 0, how); }
+  }
+});
+
+test('volnou cestou vojáci hradby obejdou a hlídka se do nich sama nepouští', () => {
+  const g = walled(null, 20, 50), house = g.addBuilding('house', 1, 35, 30, true), us = squad(g, 0, 6, 34.5, 45.5);
+  for (const u of us) g.attack(u, house); run(g, 90);
+  assert.ok(house.hp <= 0); assert.ok(g.buildings.every((b) => b.type !== 'wall' || b.hp === b.maxHp));
+  const h = walled(), guard = squad(h, 0, 3, 34.5, 39.5); squad(h, 1, 3, 34.5, 33.5); run(h, 30);
+  assert.ok(h.buildings.every((b) => b.type !== 'wall' || b.hp === b.maxHp)); assert.ok(guard.every((u) => u.hp > 0));
+});
+
+test('hradby se staví v čáře, stavitelé postaví všechny díly a brána jde vsadit dovnitř', () => {
+  const g = belt(0), p = g.players[0], t = g.buildings[0], us = mine(g);
+  p.res.wood = 100;
+  assert.equal(g.placeWall(t.x - 1, t.y + 7, t.x + 8, t.y + 7, 0, us).buildings.length, 10);
+  assert.equal(p.res.wood, 50);
+  run(g, 40);
+  assert.ok(g.buildings.every((b) => b.progress === 1)); assert.ok(us.every((u) => u.order.type === 'idle'));
+  assert.match(g.placeWall(t.x, t.y + 7, t.x + 3, t.y + 7, 0, us).error, /nedá/);
+  assert.ok(g.placeBuilding('house', t.x, t.y + 7, 0, us).error);
+  assert.ok(!g.placeBuilding('gate', t.x + 3, t.y + 7, 0, us).error);
+  assert.ok(g.placeBuilding('gate', t.x + 3, t.y + 7, 0, us).error, 'na bránu další brána nejde');
+  run(g, 20); assert.equal(g.buildings.filter((b) => b.type === 'wall').length, 9); assert.equal(g.occ[(t.y + 7) * VV.MAP_SIZE + t.x + 3], g.buildings.find((b) => b.type === 'gate').id);
+  p.res.wood = 12; assert.equal(g.placeWall(t.x, t.y + 9, t.x + 8, t.y + 9, 0, us).buildings.length, 2);
+  p.res.wood = 0; assert.match(g.placeWall(t.x, t.y + 10, t.x + 8, t.y + 10, 0, us).error, /surovin/);
+});
+
+test('počítač se probojuje i k hráči, který je celý za hradbami', () => {
+  const g = make(3, ['fr', 'cz']), t = g.buildings[0], a = [t.x - 4, t.y - 4], b = [t.x + 8, t.y + 8];
+  for (const [x0, y0, x1, y1] of [[a[0], a[1], b[0], a[1]], [b[0], a[1], b[0], b[1]], [b[0], b[1], a[0], b[1]], [a[0], b[1], a[0], a[1]]]) for (const q of VV.lineTiles(x0, y0, x1, y1)) if (!g.blocked[q.y * VV.MAP_SIZE + q.x]) g.addBuilding('wall', 0, q.x, q.y, true);
+  g.players[1].ai = new VV.AI(g, 1);
+  for (let i = 0; i < 35 && g.winner === null; i++) run(g, 60);
+  console.log('hradby padly v', Math.round(g.time), 's');
+  assert.equal(g.winner, 1);
+});
+
 test('stavba domu stojí dřevo, zvedne limit a dělník se vrátí ke sběru', () => {
   const g = make(), u = mine(g)[0];
   g.gather(u, g.nearestResource(u, 'food'));

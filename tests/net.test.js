@@ -33,6 +33,7 @@ function same(host, guest) {
   for (const b of host.buildings) assert.equal(guest.byId.get(b.id).level, b.level);
   for (const b of host.buildings) assert.ok(Math.abs(guest.byId.get(b.id).hp - b.hp) < 0.02, `budova ${b.id}`);
   assert.deepEqual(Array.from(guest.blocked), Array.from(host.blocked), 'průchodnost');
+  assert.deepEqual(guest.walk.map((w) => Array.from(w)), host.walk.map((w) => Array.from(w)), 'průchodnost bran');
   host.players.forEach((p, i) => assert.deepEqual([...guest.players[i].skills], [...p.skills], 'vylepšení'));
   for (const e of [...host.units, ...host.buildings]) assert.deepEqual([guest.byId.get(e.id).maxHp, guest.byId.get(e.id).def], [e.maxHp, e.def], 'vlastnosti');
   for (const k in host.players[1].res) assert.ok(Math.abs(host.players[1].res[k] - guest.players[1].res[k]) < 0.02, k);
@@ -118,6 +119,21 @@ test('vylepšení připojeného hráče počítá zakladatel a oba vidí totéž
   assert.ok(!guest.events.some((e) => e.type === 'hit'));
 });
 
+test('hradby a bránu připojeného hráče vidí oba stejně, i když brána vystřídá hradbu', () => {
+  const { host, guest, run } = pair(); host.players[1].res.wood = 1000; run(1);
+  const us = guest.units.filter((u) => u.owner === 1), t = guest.buildings.find((b) => b.owner === 1);
+  let line = null;
+  for (let y = t.y + 6; y < t.y + 9 && !line; y++) for (let x = t.x - 6; x < t.x + 6 && !line; x++) if (guest.wallPlan(x, y, x + 4, y, 1).every((q) => q.ok)) line = { x, y, x2: x + 4, y2: y };
+  assert.ok(line);
+  assert.ok(!guest.order(1, { type: 'wall', ...line, units: us.map((u) => u.id) }).error);
+  run(1); assert.equal(guest.buildings.filter((b) => b.type === 'wall').length, 5); assert.equal(host.players[1].res.wood, 975);
+  run(40); same(host, guest); assert.ok(guest.buildings.every((b) => b.progress === 1));
+  assert.ok(!guest.order(1, { type: 'place', building: 'gate', x: line.x + 2, y: line.y, units: us.map((u) => u.id) }).error);
+  run(1); assert.equal(guest.corpses.length, 0); run(20); same(host, guest);
+  assert.equal(guest.buildings.filter((b) => b.type === 'wall').length, 4);
+  assert.match(guest.order(1, { type: 'wall', ...line, units: [] }).error, /nedá/);
+});
+
 test('průchod lesem vidí oba hráči stejně', () => {
   const { host, guest, run } = pair();
   run(1);
@@ -141,6 +157,7 @@ test('soupeř nemůže ovládat cizí jednotky ani shodit hru nesmyslem', () => 
     { type: 'place', building: 'constructor', x: 1, y: 1 }, { type: 'place', building: 'house', x: 1.5, y: 'a', units: [] },
     { type: 'cancel', id: host.buildings[1].id, index: -1 }, { type: 'target', units: [own.id], target: 99999 },
     { type: 'train', id: host.buildings[1].id, unit: 'toString' },
+    { type: 'wall', x: 1.5, y: 2, x2: 3, y2: 4 }, { type: 'wall', x: 0, y: 0, x2: 1e9, y2: 0 }, { type: 'wall' }, { type: 'wall', x: 0, y: 0, x2: 71, y2: 0, units: [foe.id] },
     { type: 'study', skill: 'constructor' }, { type: 'study' }, { type: 'study', skill: 'brneni' }, { type: 'unstudy' },
     { type: 'upgrade', id: town.id }, { type: 'upgrade', id: own.id }, { type: 'unupgrade', id: host.buildings[1].id }, { type: 'leave', id: town.id }, { type: 'leave' },
     { type: 'place', building: 'tower', x: 60, y: 20, units: [] },

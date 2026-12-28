@@ -14,12 +14,25 @@ function check(geo, name, max) {
 }
 
 test('modely všech budov jsou platné, stojí na zemi a drží se svého půdorysu', () => {
-  for (const type in VV.BUILDINGS) for (const country in VV.COUNTRIES) for (const level of VV.BUILDINGS[type].upgrade ? [1, 2] : [1]) {
+  for (const type in VV.BUILDINGS) for (const country in VV.COUNTRIES) for (const level of VV.BUILDINGS[type].upgrade ? [undefined, 2] : [undefined]) {
     const m = VV.buildingModel(type, country, level), b = m.geo.boundingBox, w = VV.BUILDINGS[type].size;
     check(m.geo, type + country, 50000);
     assert.ok(b.min.y > -0.1 && b.min.y < 0.05 && b.min.x > -0.2 && b.min.z > -0.2 && b.max.x < w + 0.2 && b.max.z < w + 0.2, type + country);
-    assert.equal(m.flags.length, level > 1 ? 3 : 1);
+    assert.equal(m.flags.length, type === 'wall' ? 0 : level > 1 ? 3 : 1);
   }
+});
+
+test('hradby a brána mají platný model pro každé napojení na sousedy', () => {
+  for (const country in VV.COUNTRIES) {
+    const variants = new Set();
+    for (let m = 0; m < 256; m++) variants.add(VV.barrierVariant('wall', (x, y) => !!(m >> [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]].findIndex((d) => d[0] === x && d[1] === y) & 1)));
+    for (const [type, list] of [['wall', [...variants]], ['gate', [0, 1, 2, 3]]]) for (const v of list) {
+      const { geo } = VV.buildingModel(type, country, v), b = geo.boundingBox;
+      check(geo, type + country + v, 20000);
+      assert.ok(b.min.x > -0.3 && b.min.z > -0.3 && b.max.x < 1.3 && b.max.z < 1.3, `${type} ${country} ${v} ${JSON.stringify(b)}`);
+    }
+  }
+  check(VV.gateBars(), 'mříž', 2000);
 });
 
 test('koruna každého stromu navazuje na kmen', () => {

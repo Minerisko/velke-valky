@@ -164,7 +164,7 @@
       const list = [...g.buildings, ...g.resources].filter((e) => this.shown(e) && Math.hypot(e.x - t.x, e.y - t.y) < 9).sort((a, b) => b.x + b.y + b.w - a.x - a.y - a.w);
       for (const e of list) {
         if (t.x >= e.x && t.x < e.x + e.w && t.y >= e.y && t.y < e.y + e.w) return e;
-        if (e.kind === 'building') { if (e.progress < 0.35) continue; probe.geometry = VV.buildingModel(e.type, g.players[e.owner].country, e.level).geo; probe.matrixWorld.makeTranslation(e.x, 0, e.y); } else { const n = VV.natureModels(); probe.geometry = e.res === 'wood' ? n.wood[e.variant % 6] : e.res === 'food' ? n.food[e.variant % 2][0] : n.gold[e.variant % 3]; probe.matrixWorld.copy(this.resMatrix(e)); }
+        if (e.kind === 'building') { if (e.progress < 0.35) continue; probe.geometry = VV.buildingModel(e.type, g.players[e.owner].country, this.look(e)).geo; probe.matrixWorld.makeTranslation(e.x, 0, e.y); } else { const n = VV.natureModels(); probe.geometry = e.res === 'wood' ? n.wood[e.variant % 6] : e.res === 'food' ? n.food[e.variant % 2][0] : n.gold[e.variant % 3]; probe.matrixWorld.copy(this.resMatrix(e)); }
         const hits = []; probe.raycast(ray, hits); if (hits.length) return e;
       }
       return null;
@@ -220,10 +220,10 @@
 
     // ---- budovy ----
     home(b) {
-      const country = this.game.players[b.owner].country, model = VV.buildingModel(b.type, country, b.level), root = new T.Group(), h = { b, root, model, level: b.level, flags: [] };
+      const country = this.game.players[b.owner].country, variant = this.look(b), model = VV.buildingModel(b.type, country, variant), root = new T.Group(), h = { b, root, model, variant, level: b.level, flags: [] };
       root.position.set(b.x, 0, b.y); root.rotation.order = 'YXZ';
       const mesh = (geo, mat) => { const m = new T.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; root.add(m); return m; };
-      h.pad = new T.Mesh(VV.padModel(b.w), VV.MAT.dirt); h.pad.receiveShadow = true; h.pad.position.set(b.x, 0, b.y);
+      h.pad = b.type === 'wall' ? new T.Group() : new T.Mesh(VV.padModel(b.w), VV.MAT.dirt); h.pad.receiveShadow = true; h.pad.position.set(b.x, 0, b.y);
       h.body = mesh(model.geo, VV.MAT.solid);
       if (b.progress < 1) {
         h.mat = VV.buildMaterial(); h.body.material = h.mat.m; h.body.customDepthMaterial = h.mat.d;
@@ -233,6 +233,22 @@
       for (const f of model.flags) { const m = new T.Mesh(shapes().cloth, this.clothOf(b.owner)); m.customDepthMaterial = VV.clothDepth; m.castShadow = true; m.rotation.y = 0.6; m.position.set(f.x, f.y, f.z); const s = b.w > 2 ? 1.15 : 0.9; m.scale.set(s, s, s); root.add(m); h.flags.push(m); }
       this.scene.add(root, h.pad); this.terrain.clear(b.x, b.y, b.w); this.homes.set(b, h);
       return h;
+    }
+    look(b) { return b.def.barrier ? this.variant(b.type, b.x, b.y, b.owner) : b.level > 1 ? b.level : undefined; }
+    // Podoba hradeb a brány podle toho, s čím sousedí. extra = políčka teprve plánovaných hradeb.
+    variant(type, x, y, owner, extra) {
+      if (!VV.BUILDINGS[type].barrier) return undefined;
+      const g = this.game;
+      return VV.barrierVariant(type, (dx, dy) => {
+        const i = x + dx, j = y + dy; if (i < 0 || j < 0 || i >= N || j >= N) return false;
+        const b = g.byId.get(g.occ[j * N + i]); return !!(b && b.owner === owner && (b.def.barrier || b.type === 'tower' || b.type === 'lookout')) || !!(extra && extra.has(j * N + i));
+      });
+    }
+    // Mříž v bráně se zvedne, když jde kolem někdo z vlastních.
+    gate(h, b, dt) {
+      if (!h.bars) { h.bars = new T.Mesh(VV.gateBars(), VV.MAT.solid); h.bars.castShadow = h.bars.receiveShadow = true; h.bars.position.set(0.5, VV.GATE_H, 0.5); h.root.add(h.bars); h.open = 0; }
+      const near = this.game.units.some((u) => u.owner === b.owner && Math.abs(u.x - b.x - 0.5) < 1.5 && Math.abs(u.y - b.y - 0.5) < 1.5);
+      h.open += ((near ? 1 : 0) - h.open) * Math.min(1, dt * 7); h.bars.scale.y = 1 - h.open * 0.9; h.bars.rotation.y = (-h.variant * Math.PI) / 4;
     }
     finish(h) { // stavba skončila: lešení a jeřáb zmizí
       h.body.material = VV.MAT.solid; h.body.customDepthMaterial = undefined; h.root.remove(h.scaf);
@@ -254,6 +270,7 @@
         if (h && h.level !== b.level) { this.dropHome(h); h = null; for (let i = 0; i < b.w * 9; i++) { const u = Math.random() * b.w; this.dust(b.x + (i % 2 ? u : b.w), 0.1, b.y + (i % 2 ? b.w : u), 0.1 + Math.random() * 0.13); } }
         if (!h) h = this.home(b);
         h.root.visible = h.pad.visible = true;
+        if (b.def.barrier) { const v = this.variant(b.type, b.x, b.y, b.owner); if (v !== h.variant) { h.variant = v; h.model = VV.buildingModel(b.type, g.players[b.owner].country, v); h.body.geometry = h.model.geo; } }
         if (b.progress < 1) {
           const busy = this.siteTick(b, dt); h.shownP = h.shownP === undefined ? b.progress : h.shownP + (b.progress - h.shownP) * Math.min(1, dt * 8); h.mat.progress = h.shownP;
           if (h.crane) this.crane(h, b);
@@ -267,8 +284,9 @@
         if (site && site.done === undefined) { site.done = g.time; for (let i = 0; i < b.w * 9; i++) { const u = Math.random() * b.w; this.dust(b.x + (i % 2 ? u : b.w), 0.1, b.y + (i % 2 ? b.w : u), 0.1 + Math.random() * 0.13); } }
         const raise = site ? 1 - ease((g.time - site.done) / 1.4) : 0; // vztyčení vlajky
         h.flags.forEach((f, i) => { f.visible = true; f.position.y = h.model.flags[i].y - raise * 0.35; });
+        if (b.def.gate) this.gate(h, b, dt);
         const hurt = 1 - b.hp / b.maxHp;
-        if (hurt > 0.35) for (let i = 0, n = Math.ceil((hurt - 0.3) * 7); i < n; i++) {
+        if (hurt > 0.35 && b.type !== 'wall') for (let i = 0, n = Math.ceil((hurt - 0.3) * 7); i < n; i++) {
           const a = 0.1 + ((i * 0.618 + b.id * 0.31) % 1) * 0.8, s = i % 2, walls = VV.SHELL[b.type].r, r = walls[(i + (walls.length > 1 ? 1 : 0)) % walls.length]; // plameny šlehají ze zdí a střech
           const x = b.x + (s ? r[0] + (r[2] - r[0]) * a : r[2] + 0.02), z = b.y + (s ? r[3] + 0.02 : r[1] + (r[3] - r[1]) * a), y = r[4] * (0.45 + ((i * 0.37) % 1) * 0.6), k = 0.2 + hurt * 0.12, w = Math.sin(this.time * 11 + i * 2);
           for (const [dx, dz, q] of [[0, 0, 1], [0.09, -0.06, 0.65], [-0.07, 0.09, 0.55]]) this.flameB.add(place(x + dx, y, z + dz, this.time * 3 + i, k * q, k * q * (1.15 + w * 0.22), k * q));
@@ -394,16 +412,36 @@
       for (const m of this.markers) { const k = 1 - m.t / 0.6; this.ringB.add(place(m.x, 0.04, m.y, 0, 0.1 + 0.42 * k), C.set(m.color)); this.ringB.add(place(m.x, 0.04, m.y, 0, 0.05 + 0.2 * k), C.set(m.color)); }
     }
     ghost(gh) {
-      const key = gh && gh.type;
+      this.wallGhost(gh && gh.tiles); if (gh && gh.tiles) gh = null;
+      const variant = gh ? this.variant(gh.type, gh.x, gh.y, this.me) : 0, key = gh && gh.type + (variant || '');
       if (this.ghostKey !== key) {
         this.ghostKey = key; if (this.ghostM) { this.scene.remove(this.ghostM); this.ghostM = null; }
         if (key) {
           this.ghostMat = this.ghostMat || VV.patch(new T.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.68 }), { key: 'plan' }); this.plateMat = this.plateMat || shapes().basic({ transparent: true, opacity: 0.45, depthWrite: false });
-          const g = this.ghostM = new T.Group(), p = new T.Mesh(shapes().plate, this.plateMat), w = VV.BUILDINGS[key].size; p.scale.set(w, 1, w); p.position.y = 0.05; g.add(new T.Mesh(VV.buildingModel(key, this.game.players[this.me].country).geo, this.ghostMat), p); this.scene.add(g);
+          const g = this.ghostM = new T.Group(), p = new T.Mesh(shapes().plate, this.plateMat), w = VV.BUILDINGS[gh.type].size; p.scale.set(w, 1, w); p.position.y = 0.05; g.add(new T.Mesh(VV.buildingModel(gh.type, this.game.players[this.me].country, variant).geo, this.ghostMat), p); this.scene.add(g);
         }
       }
       if (!gh) return;
       this.ghostM.position.set(gh.x, 0, gh.y); this.ghostMat.color.set(gh.ok ? '#d6ffd0' : '#ff8d7c'); this.plateMat.color.set(gh.ok ? '#4fd04f' : '#e23a26');
+    }
+
+    // Plán tažených hradeb: zelené díly se postaví, na červené není místo nebo suroviny
+    wallGhost(tiles) {
+      const key = tiles ? tiles.map((t) => [t.x, t.y, t.ok, t.have]).join() : '';
+      if (this.wallKey === key) return;
+      this.wallKey = key;
+      if (!this.wallG) {
+        this.wallG = new T.Group(); this.scene.add(this.wallG);
+        const plan = (color) => VV.patch(new T.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.68, color }), { key: 'plan' }), plate = (color) => shapes().basic({ transparent: true, opacity: 0.45, depthWrite: false, color });
+        this.wallMats = [[plan('#ff8d7c'), plate('#e23a26')], [plan('#d6ffd0'), plate('#4fd04f')]];
+      }
+      this.wallG.clear(); if (!tiles) return;
+      const country = this.game.players[this.me].country, extra = new Set(tiles.filter((t) => t.ok).map((t) => t.y * N + t.x));
+      for (const t of tiles) {
+        if (t.have) continue; // tady už hradba stojí
+        const [plan, plate] = this.wallMats[t.ok ? 1 : 0], p = new T.Mesh(shapes().plate, plate); p.position.set(t.x, 0.05, t.y); this.wallG.add(p);
+        if (t.ok) { const m = new T.Mesh(VV.buildingModel('wall', country, this.variant('wall', t.x, t.y, this.me, extra)).geo, plan); m.position.set(t.x, 0, t.y); this.wallG.add(m); }
+      }
     }
 
     // Ukazatele zdraví jsou součást ovládání, kreslí se na samostatné plátno nad scénou.
@@ -413,7 +451,7 @@
       const bar = (x, y, w, f, owner) => { g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(x - w / 2 - 1, y - 1, w + 2, 5.5); g.fillStyle = owner === this.me ? (f > 0.5 ? '#58c83c' : f > 0.25 ? '#e6b52c' : '#e0452c') : '#e0452c'; g.fillRect(x - w / 2, y, w * Math.max(0, f), 3.5); };
       for (const e of [...game.units, ...game.buildings]) {
         if (!(selected.has(e) || (e.hitT !== undefined && game.time - e.hitT < 3)) || !this.shown(e)) continue;
-        if (e.kind === 'unit') { const p = this.upos(e), [x, y] = this.toScreen(p.x, p.y); bar(x, y - (e.post ? 45 + VV.DECK * VV.RISE : e.def.mounted ? 58 : 45) * z, 20 * Math.max(0.8, z), e.hp / e.maxHp, e.owner); } else { const [x, y] = this.toScreen(e.x + e.w / 2, e.y + e.w / 2), h = VV.buildingModel(e.type, game.players[e.owner].country, e.level).h; bar(x, Math.max(48, y - (1 + (h * (e.def.post ? 1 : 0.72) - 1) * e.progress) * VV.RISE * z), (24 + e.w * 14) * z, e.hp / e.maxHp, e.owner); }
+        if (e.kind === 'unit') { const p = this.upos(e), [x, y] = this.toScreen(p.x, p.y); bar(x, y - (e.post ? 45 + VV.DECK * VV.RISE : e.def.mounted ? 58 : 45) * z, 20 * Math.max(0.8, z), e.hp / e.maxHp, e.owner); } else { const [x, y] = this.toScreen(e.x + e.w / 2, e.y + e.w / 2), h = VV.buildingModel(e.type, game.players[e.owner].country, this.look(e)).h; bar(x, Math.max(48, y - (1 + (h * (e.def.post ? 1 : 0.72) - 1) * e.progress) * VV.RISE * z), (24 + e.w * 14) * z, e.hp / e.maxHp, e.owner); }
       }
     }
 

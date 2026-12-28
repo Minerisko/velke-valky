@@ -73,6 +73,17 @@
       attack: 8, range: 7, reload: 1.5,
       desc: 'Sama střílí na nepřátele v okolí.',
     },
+    // barrier = opevnění: vojáci ho sami od sebe neničí, jen když jim stojí v cestě
+    wall: {
+      name: 'Hradby', size: 1, hp: 600, time: 5, pop: 0, vision: 2,
+      cost: { wood: 5 }, trains: [], barrier: true,
+      desc: 'Neprojde jimi nikdo. Stavějí se tažením po mapě, cena je za jeden díl.',
+    },
+    gate: {
+      name: 'Brána', size: 1, hp: 900, time: 14, pop: 0, vision: 4,
+      cost: { wood: 30 }, trains: [], barrier: true, gate: true,
+      desc: 'Pouští jen tvoje lidi, nepřítel ji musí prorazit. Dá se postavit i do hotových hradeb.',
+    },
   };
 
   // Lehký jezdec: rychlý a daleko vidí, ale v boji je slabší než pěšák. Každá země má vlastní podobu s drobnou výhodou.
