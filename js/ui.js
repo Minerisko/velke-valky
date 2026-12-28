@@ -257,6 +257,7 @@
 
   // Obrázek budovy nebo jednotky do tlačítka
   VV.portrait = function (c, kind, type, country) {
+    c.redraw = () => VV.portrait(c, kind, type, country);
     const g = c.getContext('2d'), W = c.width, H = c.height; g.clearRect(0, 0, W, H); g.imageSmoothingQuality = 'high';
     if (kind === 'b') { const s = VV.buildingSprite(type, country), k = Math.min(W / s.w, H / s.h) * 1.12; g.drawImage(s.c, (W - s.w * k) / 2, (H - s.h * k) / 2, s.w * k, s.h * k); } else { const s = VV.unitSprite(type, country, 1, 'stand', 0), k = H / 44; g.drawImage(s.c, W / 2 - s.ox * k, H - (s.oy + 5) * k, s.w * k, s.h * k); }
   };

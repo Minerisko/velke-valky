@@ -50,16 +50,21 @@
     constructor(canvas, game, me) {
       this.c = canvas; this.g = canvas.getContext('2d'); this.game = game; this.me = me;
       this.cam = { x: 0, y: 0, zoom: 1 };
-      this.ground = buildGround(game.map.seed);
-      // Mlha má kolem mapy políčko navíc, aby okraj neprosvítal.
-      this.fogC = VV.canvas(N + 2, N + 2); this.fogG = this.fogC.getContext('2d');
-      this.fogImg = this.fogG.createImageData(N, N); this.fogA = new Float32Array(N * N).fill(1);
-      this.fogG.fillStyle = 'rgb(7,6,4)'; this.fogG.fillRect(0, 0, N + 2, N + 2);
+      this.fogA = new Float32Array(N * N).fill(1);
+      this.restore();
       this.smoke = []; this.sites = new WeakMap(); this.markers = []; this.last = 0;
       this.waves = [];
       const rnd = VV.rng(game.map.seed + 9);
       for (let i = 0; i < 1500 && this.waves.length < 260; i++) { const x = rnd() * N, y = rnd() * N; if (VV.waterLevel(x, y, game.map.seed) > 0.025) this.waves.push({ x, y, t: rnd() * 6.28 }); }
       this.resize();
+    }
+    // Obrázky, které se kreslí jen jednou: terén, minimapa a podklad mlhy
+    restore() {
+      this.ground = buildGround(this.game.map.seed); this.mini = null;
+      // Mlha má kolem mapy políčko navíc, aby okraj neprosvítal.
+      this.fogC = VV.canvas(N + 2, N + 2); this.fogG = this.fogC.getContext('2d');
+      this.fogImg = this.fogG.createImageData(N, N);
+      this.fogG.fillStyle = 'rgb(7,6,4)'; this.fogG.fillRect(0, 0, N + 2, N + 2);
     }
     resize() {
       this.dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -139,7 +144,18 @@
       const items = [];
       for (const r of game.resources) { const [x, y] = this.world(r.x + 0.5, r.y + 0.5); if (inView(x, y, 90) && this.fogAt(r.x, r.y)) items.push({ d: r.x + r.y + 1, x, y, e: r }); }
       for (const b of game.buildings) if (this.shown(b)) { const [x, y] = this.world(b.x, b.y); if (inView(x, y, 280)) items.push({ d: b.x + b.y + b.w, x, y, e: b }); }
-      for (const u of game.units) { if (!this.shown(u)) continue; const p = this.upos(u), [x, y] = this.world(p.x, p.y); if (inView(x, y, 60)) items.push({ d: p.x + p.y, x, y, e: u }); }
+      const near = items.filter((it) => it.e.kind === 'building');
+      for (const u of game.units) {
+        if (!this.shown(u)) continue;
+        const p = this.upos(u), [x, y] = this.world(p.x, p.y); if (!inView(x, y, 60)) continue;
+        let d = p.x + p.y; // u rohů budov součet souřadnic nestačí, rozhoduje strana, na které postava stojí
+        for (const { d: bd, e: b } of near) {
+          if (p.x < b.x - 1.5 || p.y < b.y - 1.5 || p.x > b.x + b.w + 1.5 || p.y > b.y + b.w + 1.5) continue;
+          const front = p.x >= b.x + b.w || p.y >= b.y + b.w;
+          if (front && d <= bd) d = bd + 0.01; else if (!front && d >= bd) d = bd - 0.01;
+        }
+        items.push({ d, x, y, e: u });
+      }
       for (const k of game.corpses) if (this.fogAt(k.x, k.y) === 2) { const [x, y] = this.world(k.x, k.y); items.push({ d: k.building ? k.x + k.y + k.w - 0.5 : k.x + k.y - 0.3, x, y, corpse: k }); }
       items.sort((a, b) => a.d - b.d);
       for (const it of items) {
