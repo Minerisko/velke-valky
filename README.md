@@ -75,6 +75,7 @@ Na dotyku: ťuknutí označí a pošle, tažení posouvá mapu, dva prsty přibl
 | `js/ai.js` | počítačový protivník |
 | `js/gfx.js` | materiály, světlo a stavebnice tvarů pro 3D modely |
 | `js/buildings.js` | modely budov, lešení a jeřábu |
+| `js/towns.js` | hlavní budovy: každá země má vlastní |
 | `js/people.js` | modely lidí a koní a jejich pohyby |
 | `js/nature.js`, `js/terrain.js` | stromy, keře, zlato, půda a voda |
 | `js/render.js` | kamera a vykreslování světa |
