@@ -8,7 +8,8 @@ Stáhni repozitář a otevři `index.html` v prohlížeči.
 
 ## Co hra umí
 
-- Izometrický pohled shora, náhodná mapa s lesy a jezery, mlha války a minimapa.
+- **3D grafika**: budovy, lidé, stromy i krajina jsou 3D modely se stíny, pohled zůstává shora.
+- Náhodná mapa s lesy a jezery, mlha války a minimapa.
 - **Tři země**, každá má vlastní vzhled budov, bonus a zvláštní jednotku:
 
   | Země | Bonus | Zvláštní jednotka |
@@ -18,7 +19,7 @@ Stáhni repozitář a otevři `index.html` v prohlížeči.
   | Osmanská říše | výcvik vojáků o 25 % rychleji | Janičář |
 
 - **Tři budovy**: Městské centrum (vesničané, sklad surovin, obrana), Dům (+5 obyvatel), Kasárna (vojáci).
-- Stavba po krocích: výkop, zdi v lešení, krov, krytina; u větších budov pracuje jeřáb.
+- Stavba po krocích: výkop, zdi v lešení, krov, krytina, každý kámen a taška zvlášť; u větších budov pracuje jeřáb.
 - Vesničané a vesničanky ve čtyřech podobách pro každou zemi, s nářadím a nákladem.
 - Tři suroviny: jídlo, dřevo a zlato.
 - **Hra dvou hráčů přes internet** s lobby: kód hry, jména, výběr země, suroviny na začátku.
@@ -62,9 +63,15 @@ Na dotyku: ťuknutí označí a pošle, tažení posouvá mapu, dva prsty přibl
 | `js/sync.js` | posílání stavu hry druhému hráči |
 | `js/net.js` | spojení dvou prohlížečů a kód hry |
 | `js/ai.js` | počítačový protivník |
-| `js/sprites.js` | grafika budov, jednotek a přírody kreslená kódem |
-| `js/render.js` | vykreslování světa |
+| `js/gfx.js` | materiály, světlo a stavebnice tvarů pro 3D modely |
+| `js/buildings.js` | modely budov, lešení a jeřábu |
+| `js/people.js` | modely lidí a jejich pohyby |
+| `js/nature.js`, `js/terrain.js` | stromy, keře, zlato, půda a voda |
+| `js/render.js` | kamera a vykreslování světa |
+| `js/portrait.js`, `js/shield.js` | obrázky modelů do menu a panelu, erby |
 | `js/ui.js`, `js/main.js` | ovládání, panel, menu, lobby |
-| `js/vendor/` | knihovna PeerJS (MIT) |
+| `js/vendor/` | knihovny PeerJS a three.js (obě MIT) |
+
+Modely se skládají kódem, žádné soubory s grafikou se nestahují. Hra potřebuje prohlížeč s WebGL; když počítač nestíhá, sama sníží rozlišení a stíny. `three.min.js` je zmenšená verze 0.188 zabalená do jednoho skriptu (esbuild, `--format=iife --global-name=THREE`), aby hra šla spustit dvojklikem na `index.html`.
 
 Testy pravidel (Node 20 a novější): `node --test tests/*.test.js`

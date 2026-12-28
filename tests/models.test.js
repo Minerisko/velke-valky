@@ -1,0 +1,46 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+globalThis.THREE = new Function(fs.readFileSync(path.join(__dirname, '../js/vendor/three.min.js'), 'utf8') + '\nreturn THREE;')();
+for (const f of ['data', 'map', 'gfx', 'buildings', 'nature', 'people']) require('../js/' + f + '.js');
+const VV = globalThis.VV;
+
+function check(geo, name, max) {
+  for (const [k, a] of Object.entries(geo.attributes)) assert.ok(a.array.every(Number.isFinite), `${name}: ${k} obsahuje neplatné číslo`);
+  const n = geo.attributes.position.count / 3;
+  assert.ok(n > 10 && n < max, `${name}: ${n} trojúhelníků`);
+}
+
+test('modely všech budov jsou platné, stojí na zemi a drží se svého půdorysu', () => {
+  for (const type in VV.BUILDINGS) for (const country in VV.COUNTRIES) {
+    const m = VV.buildingModel(type, country), b = m.geo.boundingBox, w = VV.BUILDINGS[type].size;
+    check(m.geo, type + country, 50000);
+    assert.ok(b.min.y > -0.1 && b.min.y < 0.05 && b.min.x > -0.2 && b.min.z > -0.2 && b.max.x < w + 0.2 && b.max.z < w + 0.2, type + country);
+    assert.equal(m.flags.length, 1);
+  }
+});
+
+test('koruna každého stromu navazuje na kmen', () => {
+  const { wood } = VV.natureModels();
+  assert.equal(wood.length, 6);
+  wood.forEach((g, i) => {
+    check(g, 'strom ' + i, 6000);
+    // Ve sloupci kolem osy nesmí být svislá mezera
+    const p = g.attributes.position.array, spans = [];
+    for (let k = 0; k < p.length; k += 9) { const ys = [p[k + 1], p[k + 4], p[k + 7]]; if ([0, 3, 6].some((o) => Math.hypot(p[k + o], p[k + o + 2]) < 0.25)) spans.push([Math.min(...ys), Math.max(...ys)]); }
+    spans.sort((a, b) => a[0] - b[0]);
+    let top = spans[0][1]; for (const [a, b] of spans) { assert.ok(a <= top + 0.02, `strom ${i}: mezera ve výšce ${top}`); top = Math.max(top, b); }
+  });
+});
+
+test('postavy mají platný model i kostru při všech činnostech', () => {
+  for (const country in VV.COUNTRIES) for (const type in VV.UNITS) for (let look = 0; look < (type === 'vesnican' ? 4 : 1); look++) {
+    const f = new VV.Figure(type, country, look); check(f.body.geometry, type + country, 9000);
+    for (const act of ['stand', 'walk', 'attack', 'work', 'build']) for (const tool of ['', 'wood', 'gold', 'food']) for (const cargo of ['', 'wood', 'gold', 'food']) for (let t = 0; t < 1; t += 0.17) {
+      f.pose({ act, t, time: t * 3, tool, cargo, reload: 2 });
+      for (const m of f.m) assert.ok(m.elements.every(Number.isFinite), `${type} ${act} ${tool} ${cargo}`);
+    }
+  }
+});
