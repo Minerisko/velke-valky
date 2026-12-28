@@ -25,6 +25,11 @@
         g.fillRect(-10, 7, 20, 4); g.beginPath(); g.moveTo(-2, 11); g.lineTo(2, 11); g.lineTo(0, 23); g.fill(); g.restore();
       };
       lily(-18, -22, 0.85); lily(18, -22, 0.85); lily(0, 19, 0.95);
+    } else if (country === 'jp') { // květ sakury
+      g.fillStyle = '#fbe9ee'; g.strokeStyle = c.dark; g.lineWidth = 2; g.lineJoin = 'round';
+      for (let i = 0; i < 5; i++) { g.save(); g.rotate((i * Math.PI * 2) / 5); g.beginPath(); g.moveTo(0, -3); g.bezierCurveTo(-17, -12, -14, -30, -5, -33); g.lineTo(0, -27); g.lineTo(5, -33); g.bezierCurveTo(14, -30, 17, -12, 0, -3); g.fill(); g.stroke(); g.restore(); }
+      g.fillStyle = '#f0cf62'; for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i * Math.PI * 2) / 5; g.beginPath(); g.arc(Math.cos(a) * 12, Math.sin(a) * 12, 2.4, 0, 7); g.fill(); }
+      g.beginPath(); g.arc(0, 0, 5.5, 0, 7); g.fill();
     } else {
       g.fillStyle = '#f6efdc'; g.beginPath(); g.arc(-4, 0, 25, 0, 7); g.fill();
       g.fillStyle = c.color; g.beginPath(); g.arc(5, -1, 20, 0, 7); g.fill();

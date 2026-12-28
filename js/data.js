@@ -39,6 +39,14 @@
       bonus: 'Cvičí vojáky o 25 % rychleji',
       gather: {}, trainSpeed: 1.25,
     },
+    jp: {
+      name: 'Japonské císařství',
+      motto: 'Cedrové lesy a cesta meče',
+      color: '#8a3fa6', dark: '#4e1f61', light: '#cf92ea',
+      unique: 'samuraj', rider: 'kibamusa',
+      bonus: 'Kácí dřevo o 25 % rychleji',
+      gather: { wood: 1.25 }, trainSpeed: 1,
+    },
   };
 
   // size = strana v políčkách, time = sekundy práce jednoho vesničana
@@ -129,6 +137,12 @@
       desc: 'Kryje vlastní lidi v okolí: střely jim ublíží jen napůl. Pojede, až k němu pošleš 2 vojáky nebo vesničany. Je pomalý, neútočí a neprojede lesem.',
     },
     akindzi: { ...RIDER, name: 'Akindži', speed: 3.4, desc: 'Lehký jezdec se šavlí. Slabší v boji, zato nejrychlejší ze všech.' },
+    samuraj: {
+      name: 'Samuraj', hp: 60, attack: 8, armor: 1, range: 0, reload: 1, speed: 1.95,
+      vision: 6, time: 16, cost: { food: 60, gold: 40 }, siege: 0.8,
+      desc: 'Šermíř s katanou. Seká nejrychleji ze všech, na budovy je slabý.',
+    },
+    kibamusa: { ...RIDER, name: 'Kibamuša', cost: { food: 65 }, desc: 'Lehký jezdec s kopím a praporcem na zádech. Slabší v boji, ale levnější než jezdci jiných zemí.' },
   };
 
   // Strom vylepšení. needs = co musí být hotové dřív, time = sekundy zkoumání v městském centru.

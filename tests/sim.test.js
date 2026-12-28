@@ -211,9 +211,19 @@ test('každá země cvičí v kasárnách svou zvláštní jednotku', () => {
   }
 });
 
+test('Japonsko kácí dřevo rychleji a samuraj porazí pěšáka, ale na budovy je slabší', () => {
+  const chop = (c) => { const g = make(5, [c, 'fr']); for (const u of mine(g)) g.gather(u, g.nearestResource(u, 'wood')); run(g, 90); return g.players[0].stats.gathered; };
+  assert.ok(chop('jp') > chop('cz') * 1.08);
+  const g = belt(0), sam = g.addUnit('samuraj', 0, 36, 36), man = g.addUnit('pesak', 1, 36.8, 36);
+  g.attack(sam, man); g.attack(man, sam); run(g, 30);
+  assert.ok(sam.hp > 0 && man.hp <= 0);
+  const dps = (t) => (VV.UNITS[t].attack * VV.UNITS[t].siege) / VV.UNITS[t].reload;
+  assert.ok(dps('samuraj') < dps('pesak'));
+});
+
 test('každá země cvičí svého jezdce, který je rychlejší a slabší než pěšák', () => {
   const foot = VV.UNITS.pesak, riders = Object.values(VV.COUNTRIES).map((c) => c.rider);
-  assert.equal(new Set(riders).size, 3);
+  assert.equal(new Set(riders).size, riders.length);
   for (const c of Object.keys(VV.COUNTRIES)) {
     const type = VV.COUNTRIES[c].rider, def = VV.UNITS[type], g = make(5, [c, c === 'cz' ? 'fr' : 'cz']);
     assert.ok(def.speed > foot.speed * 1.5 && def.attack < foot.attack && def.vision > foot.vision, type);

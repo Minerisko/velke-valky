@@ -1,8 +1,8 @@
-// Hlavní budovy: každá země má vlastní stavbu. Čechy hrad na skále, Francie zámek se zahradou, Osmané palác s kopulí a minarety.
+// Hlavní budovy: každá země má vlastní stavbu. Čechy hrad na skále, Francie zámek se zahradou, Osmané palác s kopulí a minarety, Japonsko hrad s vysokou věží.
 // VV.TOWNS[země](g, vzhled, země, zkratka, úroveň) postaví model na 4 x 4 políčkách a vrátí místa vlajek.
 (function (VV) {
   'use strict';
-  const { SIDES, GOLD, DARK, side, archPath, wall, timber, walls, tiles, spire, cone, dome, drum, stones, loop, crenel, banner, barrel, crate, logs, sack, pole, chimney, awning, paving, win, door, gate } = VV.Kit;
+  const { keep, storey, torii, sakura, lantern, gable, SIDES, GOLD, DARK, side, archPath, wall, timber, walls, tiles, spire, cone, dome, drum, stones, loop, crenel, banner, barrel, crate, logs, sack, pole, chimney, awning, paving, win, door, gate } = VV.Kit;
   const blend = VV.blend, TAU = Math.PI * 2;
   const all = (holes) => ({ front: holes, right: holes, back: holes, left: holes });
 
@@ -234,5 +234,30 @@
     for (const s of [-1, 1]) flags.push(pole(g, C + s * W * Math.SQRT1_2, 2.02, C - s * W * Math.SQRT1_2, 0.42));
   }
 
-  VV.TOWNS = Object.assign(VV.TOWNS || {}, { cz, fr, os });
+  // Hlavní budova Japonska: hrad s vysokou věží na kamenné terase, vedlejší věžička a dvůr s bránou torii
+  function jp(g, st, team, k, level) {
+    const main = [0.5, 0.5, 2.5, 2.5], small = [2.86, 0.42, 3.62, 1.18], low = [0.42, 2.86, 1.18, 3.62], red = st.shutter;
+    g.during(0.86, 9, () => paving(g, 4, 9));
+    const top = keep(g, main, 0.8, [0.72, 0.5, 0.46, 0.46], st, { step: 0.24, out: 0.2, rise: 0.36, gables: true });
+    // Spojovací chodby a dvě vedlejší věžičky
+    for (const [r, axis] of [[[2.5, 0.56, 2.9, 1.06], 'x'], [[0.56, 2.5, 1.06, 2.9], 'z']]) { walls(g, r, 0, 0.55, st, 'stone', {}); storey(g, r, 0.55, 0.42, st); gable(g, r, 0.97, 0.24, axis, st); }
+    const tips = [small, low].map((r) => keep(g, r, 0.55, level > 1 ? [0.6, 0.42, 0.4] : [0.6], st, { step: 0.08, out: 0.1, rise: 0.26 }));
+    // Schodiště ke vchodu v podezdívce ze dvou viditelných stran
+    for (const s of ['front', 'right']) side(g, s, main, (len) => {
+      for (let i = 0; i < 6; i++) g.box(len / 2, 0.8 - (i + 0.5) * 0.133, 0.1 + i * 0.085, 0.56, 0.133, 0.2 + 0.02 * i, st.trim, { j: 0.05, skip: '' });
+      for (const q of [-1, 1]) g.rod([len / 2 + q * 0.32, 0.9, 0.06], [len / 2 + q * 0.32, 0.2, 0.56], 0.028, red);
+      g.piece(len / 2, 1, 0.03, () => { g.box(len / 2, 1.02, 0.02, 0.44, 0.46, 0.05, red, { skip: '' }); for (let i = 0; i < 4; i++) g.box(len / 2 + (i - 1.5) * 0.09, 1, 0.05, 0.08, 0.4, 0.02, st.wood, { j: 0.1 }); });
+      for (const u of [0.2, 0.8]) banner(g, len * u, 1.36, 0.24, 0.54, team, k);
+    });
+    g.during(0.9, 9, () => {
+      torii(g, 3.42, 3.42, Math.PI / 4, 1.35, red); lantern(g, 3.84, 2.86, st); lantern(g, 2.86, 3.84, st);
+      sakura(g, 3.5, 2.05, 1.05); sakura(g, 1.95, 3.56, 0.85);
+      crate(g, 3.72, 1.5, 0.22, 0.2); barrel(g, 3.4, 1.5, 0.9); sack(g, 1.45, 3.3); sack(g, 1.42, 3.56, 0.9);
+    });
+    const flags = [pole(g, 1.5, top - 0.04, 1.5, 0.6)];
+    if (level > 1) flags.push(pole(g, 3.24, tips[0] - 0.04, 0.8, 0.5), pole(g, 0.8, tips[1] - 0.04, 3.24, 0.5)); // 2. úroveň: vyšší věžičky s praporci
+    return flags;
+  }
+
+  VV.TOWNS = Object.assign(VV.TOWNS || {}, { cz, fr, os, jp });
 })(globalThis.VV = globalThis.VV || {});

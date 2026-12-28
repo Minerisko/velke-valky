@@ -7,6 +7,7 @@
     cz: { wall: '#ead9b4', stone: '#a79a84', trim: '#c9bca0', roof: '#a8583a', beam: '#573620', wood: '#7b522f', arch: 'round', shutter: '#7f8f4a' },
     fr: { wall: '#d8ccb2', stone: '#cbbfa6', trim: '#ece3cd', roof: '#5a6c86', beam: '#4d4034', wood: '#6d4a2e', arch: 'round', shutter: '#3f5c92' },
     os: { wall: '#e6cb98', stone: '#cda874', trim: '#f0dcb0', roof: '#2f9c94', beam: '#7a4f28', wood: '#8a5a30', arch: 'point', shutter: '#2f8f88' },
+    jp: { wall: '#f1ece0', stone: '#96938c', trim: '#ddd5c4', roof: '#4b535d', beam: '#43302a', wood: '#75492c', arch: 'flat', shutter: '#c2432c', paper: '#f5e8c4' },
   };
   VV.DECK = 2.1; // výška podlahy pozorovací věže, na které stojí hlídka
   const GOLD = '#f0b93a', IRON = '#5a5d60', DARK = '#1d1712', MORTAR = '#6f6552';
@@ -62,7 +63,7 @@
 
   function opening(g, q, st, th) {
     const pane = q.kind === 'window', kind = q.arch || (pane && st.arch !== 'point' && q.flat ? 'flat' : st.arch), { u, w, y, h } = q, trim = q.trim || st.trim, f = pane ? 0.028 : 0.045, back = pane ? -0.05 : -th + 0.012;
-    g.box(u, y + h / 2, back, w + 0.02, h, 0.02, pane ? '#33424a' : DARK, { shine: pane ? 0.7 : 0, skip: 'ub' });
+    g.box(u, y + h / 2, back, w + 0.02, h, 0.02, pane ? st.paper || '#33424a' : DARK, { shine: pane && !st.paper ? 0.7 : 0, skip: 'ub' });
     // Ostění s obloukem
     const inner = archPath(kind, u, w - 0.02, y - 0.001, h - f * 0.7), o = [[u - w / 2 - f, y], [u + w / 2 + f, y], [u + w / 2 + f, y + h + f], [u - w / 2 - f, y + h + f]];
     const outline = [...o.slice(0, 1), inner[0], ...inner.slice(1).reverse(), ...o.slice(1)];
@@ -77,6 +78,7 @@
       g.piece(u, y + h / 2, 0, () => {
         g.box(u, y + h / 2, -0.032, 0.016, h, 0.014, st.beam, { skip: 'ub' });
         for (const t of [0.36, 0.7]) g.box(u, y + h * t, -0.032, w, 0.014, 0.014, st.beam, { skip: 'ub' });
+        if (st.paper) for (const s of [-1, 1]) g.box(u + s * w * 0.27, y + h / 2, -0.032, 0.012, h, 0.014, st.beam, { skip: 'ub' });
       });
       g.box(u, y - 0.01, 0.02, w + 0.09, 0.024, 0.05, trim);
       if (q.shutters) for (const s of [-1, 1]) g.piece(u + s * w * 0.8, y + h / 2, 0.03, () => { for (let i = 0; i < 3; i++) g.box(u + s * (w / 2 + 0.035 + i * 0.028), y + h * 0.47, 0.03, 0.025, h * 0.94, 0.016, st.shutter, { j: 0.08 }); });
@@ -132,7 +134,7 @@
       });
       // Krov, pak krytina
       for (const s of [0, Math.PI]) g.in(0, y + rise, 0, s, () => {
-        const n = Math.round(L / 0.3); for (let i = 0; i <= n; i++) g.box(-L / 2 - over + 0.03 + ((L + over * 2 - 0.06) * i) / n, -0.06, sl / 2, 0.045, 0.06, sl, st.beam, { j: 0.1 });
+        const n = Math.max(1, Math.round(L / 0.3)); for (let i = 0; i <= n; i++) g.box(-L / 2 - over + 0.03 + ((L + over * 2 - 0.06) * i) / n, -0.06, sl / 2, 0.045, 0.06, sl, st.beam, { j: 0.1 });
       }, a);
       const late = g.time && ((h) => { const t = g.time0(h); return [Math.min(0.93, t[0] + 0.07), t[1]]; });
       const cover = () => {
@@ -220,7 +222,10 @@
   function emblem(g, x, y, z, s, k) {
     const p = (pts, c = GOLD) => g.plate(pts.map(([a, b]) => [x + a * s, y + b * s]), z, z + 0.012, c, { shine: 0.5 });
     if (k === 'cz') p([[-0.9, -0.7], [0.9, -0.7], [1.1, 0.7], [0.45, 0.05], [0, 1], [-0.45, 0.05], [-1.1, 0.7]]);
-    else if (k === 'fr') { p([[0, -1.1], [0.35, -0.2], [0.4, 0.5], [0, 1.3], [-0.4, 0.5], [-0.35, -0.2]]); for (const m of [1, -1]) p([[0.35 * m, -0.6], [0.6 * m, 0.2], [1 * m, 0.6], [1.25 * m, 0.1], [1 * m, -0.05], [0.9 * m, -0.6]]); } else {
+    else if (k === 'fr') { p([[0, -1.1], [0.35, -0.2], [0.4, 0.5], [0, 1.3], [-0.4, 0.5], [-0.35, -0.2]]); for (const m of [1, -1]) p([[0.35 * m, -0.6], [0.6 * m, 0.2], [1 * m, 0.6], [1.25 * m, 0.1], [1 * m, -0.05], [0.9 * m, -0.6]]); } else if (k === 'jp') {
+      const o = []; for (let i = 0; i < 5; i++) for (const [a, r] of [[-0.63, 0.42], [-0.42, 0.95], [-0.16, 1.2], [0, 1], [0.16, 1.2], [0.42, 0.95]]) { const q = Math.PI / 2 + (i * Math.PI * 2) / 5 + a; o.push([Math.cos(q) * r, Math.sin(q) * r]); }
+      p(o, '#fbe9ee'); g.cyl(x, y, z + 0.012, s * 0.28, s * 0.28, 0.008, 8, GOLD, { rx: Math.PI / 2, shine: 0.5 });
+    } else {
       const o = []; for (let i = 0; i <= 12; i++) { const a = 0.6 + (i / 12) * 5.08; o.push([Math.cos(a), Math.sin(a)]); } for (let i = 12; i >= 0; i--) { const a = 0.85 + (i / 12) * 4.58; o.push([0.3 + Math.cos(a) * 0.76, Math.sin(a) * 0.76]); } p(o, '#f6efdc');
     }
   }
@@ -272,9 +277,90 @@
     g.piece(x, y + 0.1, z, () => g.in(x, y, z, ry, () => { g.box(0, 0.11, -0.12, 0.24, 0.24, 0.4, st.wall); g.box(0, 0.12, 0.083, 0.13, 0.15, 0.014, '#34444e', { shine: 0.8 }); g.box(0, 0.12, 0.09, 0.014, 0.15, 0.014, st.beam); for (const s of [-1, 1]) { g.box(s * 0.085, 0.12, 0.09, 0.024, 0.2, 0.02, st.beam); g.box(s * 0.085, 0.29, -0.09, 0.23, 0.03, 0.46, st.roof, { rz: -s * 0.72, j: 0.05 }); } g.plate([[-0.12, 0.23], [0.12, 0.23], [0, 0.34]], 0.06, 0.082, st.wall); }));
   }
 
-  // ---- budovy ----
   const win = (u, w, y, h, o) => ({ kind: 'window', u, w, y, h, ...o }), door = (u, w, h, o) => ({ kind: 'door', u, w, y: 0, h, ...o }), gate = (u, w, h, o) => ({ kind: 'gate', u, w, y: 0, h, ...o });
 
+  // ---- japonské stavby ----
+  const grow = (r, d) => [r[0] - d, r[1] - d, r[2] + d, r[3] + d];
+  // Kamenná podezdívka, která se dolů rozšiřuje
+  function plinth(g, r, h, st, out = 0.12) { const n = Math.max(2, Math.round(h / 0.15)); for (let i = 0; i < n; i++) walls(g, grow(r, out * (1 - i / n) ** 1.6), (h * i) / n, h / n, st, 'stone', {}); }
+  // Prohnutá stříška kolem obdélníku r: přesah `over` ven, `inset` dovnitř, nahoře o h výš, rohy se zvedají
+  function skirt(g, r, y, h, st, over, inset) {
+    const cx = (r[0] + r[2]) / 2, cz = (r[1] + r[3]) / 2, run = over + inset, out = grow(r, over), W = out[2] - out[0], D = out[3] - out[1], prof = [[0, 1], [0.5, 0.36], [1, 0]];
+    g.box(cx, y - 0.005, cz, W - 0.05, 0.035, D - 0.05, st.trim);
+    for (let k = 0; k < 4; k++) {
+      const len = k % 2 ? D : W, dist = (k % 2 ? W : D) / 2 - run;
+      for (let i = 0; i < 2; i++) {
+        const [a, ha] = prof[i], [b, hb] = prof[i + 1], dz = (b - a) * run, dy = (ha - hb) * h;
+        g.in(cx, 0, cz, (k * Math.PI) / 2, () => g.in(0, y + ha * h, dist + a * run, 0, () => tiles(g, len, Math.hypot(dz, dy), (t) => len - 2 * run * (1 - a - (b - a) * t), st), Math.atan2(dy, dz)));
+      }
+      const sx = k === 0 || k === 3 ? 1 : -1, sz = k < 2 ? 1 : -1, at = (t, u) => [cx + sx * (W / 2 - run * (1 - t)), y + u * h + 0.03, cz + sz * (D / 2 - run * (1 - t))], dark = blend(st.roof, '#000000', 0.2);
+      const p = [at(0, 1), at(0.5, 0.36), at(0.86, 0.1), at(1.06, 0.1 + 0.06 / h)]; for (let i = 0; i < 3; i++) g.rod(p[i], p[i + 1], 0.034, dark, { j: 0.06 });
+      g.ball(...p[3], 0.028, 0.028, 0.028, GOLD, { shine: 0.8, seg: 5 });
+    }
+  }
+  // Valbová střecha se štíty; vrací výšku hřebene
+  function irimoya(g, r, y, st, o = {}) {
+    const { over = 0.17, inset = 0.24, h = 0.26, rise = 0.34, axis = 'x' } = o, q = grow(r, -inset), cx = (r[0] + r[2]) / 2, cz = (r[1] + r[3]) / 2, top = y + h + rise;
+    skirt(g, r, y, h, st, over, inset); gable(g, q, y + h - 0.03, rise, axis, st);
+    const e = (axis === 'x' ? q[2] - q[0] : q[3] - q[1]) / 2 + 0.07;
+    for (const s of [-1, 1]) { // zlaté ryby na koncích hřebene
+      const x = axis === 'x' ? cx + s * e : cx, z = axis === 'x' ? cz : cz + s * e, ux = axis === 'x' ? -s : 0, uz = axis === 'x' ? 0 : -s;
+      if (o.fish) g.piece(x, top, z, () => { g.ball(x, top + 0.05, z, 0.05, 0.05, 0.05, GOLD, { shine: 1, seg: 7 }); g.rod([x, top + 0.06, z], [x - ux * 0.05, top + 0.17, z - uz * 0.05], 0.04, GOLD, { r1: 0.02, shine: 1 }); g.rod([x - ux * 0.05, top + 0.16, z - uz * 0.05], [x + ux * 0.02, top + 0.25, z + uz * 0.02], 0.02, GOLD, { r1: 0.045, shine: 1 }); });
+      else g.ball(x, top + 0.03, z, 0.05, 0.06, 0.05, blend(st.roof, '#000000', 0.25), { seg: 7 });
+    }
+    return top;
+  }
+  // Bílé patro s tmavým dřevem dole a trámem pod střechou
+  function storey(g, r, y, h, st, holes = {}) {
+    walls(g, r, y, h, st, 'plaster', holes); const dado = Math.min(0.2, h * 0.3);
+    for (const s of Object.keys(SIDES)) side(g, s, r, (len) => {
+      const doors = (holes[s] || []).filter((q) => q.kind !== 'window'), n = Math.max(3, Math.round(len / 0.13));
+      for (let i = 0; i < n; i++) { const u = ((i + 0.5) * len) / n; if (doors.every((q) => Math.abs(q.u * len - u) > q.w / 2 + 0.06)) g.box(u, y + dado / 2, 0.012, len / n - 0.01, dado, 0.03, st.beam, { j: 0.12, skip: 'b' }); }
+      g.box(len / 2, y + h - 0.03, 0.012, len + 0.04, 0.06, 0.05, st.beam, { j: 0.08 }); for (const u of [0.025, len - 0.025]) g.box(u, y + h / 2, 0.01, 0.05, h, 0.04, st.beam, { j: 0.08 });
+    });
+  }
+  // Ozdobný štít nad okapem: u = střed, z = líc, w = šířka
+  function peak(g, u, y, z, w, st) {
+    const h = w * 0.52, a = Math.atan2(h, w / 2), l = Math.hypot(h, w / 2) + 0.07;
+    g.piece(u, y + h / 2, z, () => {
+      g.plate([[u - w / 2, y], [u + w / 2, y], [u, y + h]], z - 0.22, z, st.wall); g.box(u, y + h * 0.4, z + 0.01, 0.04, h * 0.7, 0.03, st.beam);
+      for (const s of [-1, 1]) { g.box(u + s * (w / 4 + 0.015), y + h / 2 + 0.03, z - 0.1, l, 0.05, 0.36, st.roof, { rz: -s * a, j: 0.08, skip: '' }); g.box(u + s * (w / 4 + 0.015), y + h / 2 + 0.012, z + 0.085, l, 0.05, 0.03, st.trim, { rz: -s * a, skip: '' }); }
+      g.ball(u, y + h + 0.05, z + 0.07, 0.045, 0.045, 0.045, GOLD, { shine: 1, seg: 6 });
+    });
+  }
+  // Hradní věž: podezdívka a patra, každé menší a se svou střechou; vrací výšku hřebene
+  function keep(g, r, base, tiers, st, o = {}) {
+    const step = o.step || 0.13; plinth(g, r, base, st, o.out); let y = base;
+    for (let i = 0; i < tiers.length; i++) {
+      const q = grow(r, -step * i), h = tiers[i], wy = y + h - 0.36, m = Math.max(1, Math.round((q[2] - q[0]) / 0.55)), all = Array.from({ length: m }, (_, j) => win((j + 0.5) / m, 0.22, wy, 0.2, { flat: true }));
+      storey(g, q, y, h, st, { all }); y += h;
+      if (i < tiers.length - 1) {
+        skirt(g, q, y, 0.2, st, 0.16, step);
+        if (o.gables && i % 2 === 0) for (const s of ['front', 'right']) side(g, s, q, (len) => peak(g, len / 2, y + 0.02, 0.07, 0.62 - i * 0.08, st));
+        y += 0.2;
+      } else y = irimoya(g, q, y, st, { over: 0.17, inset: 0.15, h: 0.2, rise: o.rise || 0.36, axis: 'x', fish: true });
+    }
+    return y;
+  }
+  function torii(g, x, z, ry, s, red) {
+    g.piece(x, 0.4, z, () => g.in(x, 0, z, ry, () => {
+      for (const k of [-1, 1]) { g.cyl(k * 0.3, 0, 0, 0.055, 0.05, 0.08, 9, '#3a3532'); g.rod([k * 0.3, 0.05, 0], [k * 0.265, 0.72, 0], 0.036, red, { seg: 9 }); }
+      g.box(0, 0.56, 0, 0.72, 0.05, 0.045, red); g.box(0, 0.64, 0, 0.06, 0.12, 0.03, GOLD, { shine: 0.5 }); g.box(0, 0.74, 0, 0.84, 0.05, 0.07, red);
+      for (const k of [-1, 1]) g.box(k * 0.235, 0.795, 0, 0.5, 0.045, 0.1, '#34302f', { rz: k * 0.09 });
+    }, 0, 0, s));
+  }
+  function sakura(g, x, z, s) {
+    const at = (a, b, c) => [x + a * s, b * s, z + c * s];
+    g.rod(at(0, 0, 0), at(0.05, 0.4, 0.02), 0.045 * s, '#5a4038', { r1: 0.032 * s }); g.rod(at(0.05, 0.38, 0.02), at(-0.17, 0.66, 0.06), 0.028 * s, '#5a4038'); g.rod(at(0.05, 0.38, 0.02), at(0.2, 0.68, -0.06), 0.026 * s, '#5a4038'); g.rod(at(0.05, 0.38, 0.02), at(0.02, 0.76, 0.1), 0.024 * s, '#5a4038');
+    const pink = ['#f3b6c8', '#f8cfda', '#eaa0b8', '#fbdde4'];
+    for (const [a, b, c, r] of [[-0.19, 0.7, 0.06, 0.17], [0.2, 0.72, -0.05, 0.17], [0.02, 0.84, 0.08, 0.19], [0.05, 0.72, -0.17, 0.14], [0.08, 0.66, 0.2, 0.14]]) g.piece(...at(a, b, c), () => { for (let i = 0; i < 11; i++) { const q = i * 2.4, e = 1 - (2 * i + 1) / 11, w = Math.sqrt(1 - e * e) * r * 0.75, k = r * (0.4 + g.rnd() * 0.16) * s; g.rock(...at(a + Math.cos(q) * w, b + e * r * 0.6, c + Math.sin(q) * w), k, k * 0.8, k, pink[i % 4]); } });
+    for (let i = 0; i < 9; i++) g.box(x + Math.cos(i * 2.4) * 0.09 * Math.sqrt(i) * s, 0.025, z + Math.sin(i * 2.4) * 0.09 * Math.sqrt(i) * s, 0.03, 0.008, 0.025, pink[i % 4], { ry: i });
+  }
+  function lantern(g, x, z, st) { // kamenná lucerna
+    g.piece(x, 0.2, z, () => { g.box(x, 0.03, z, 0.16, 0.06, 0.16, st.stone); g.cyl(x, 0.06, z, 0.035, 0.03, 0.17, 8, st.stone); g.box(x, 0.25, z, 0.15, 0.035, 0.15, st.stone); g.box(x, 0.31, z, 0.09, 0.09, 0.09, '#ffdf8e', { shine: 0.6 }); for (const a of [-1, 1]) for (const b of [-1, 1]) g.box(x + a * 0.045, 0.31, z + b * 0.045, 0.02, 0.09, 0.02, st.stone); g.cyl(x, 0.355, z, 0.14, 0.03, 0.08, 4, blend(st.stone, '#000000', 0.15), { ry: Math.PI / 4, flat: true }); g.ball(x, 0.45, z, 0.025, 0.03, 0.025, st.stone, { seg: 6 }); });
+  }
+
+  // ---- budovy ----
   const DRAW = {
     house(g, st, team, k) {
       if (k === 'cz') {
@@ -297,6 +383,16 @@
         g.during(0.88, 9, () => { barrel(g, 0.42, 1.88); sack(g, 1.75, 1.4); crate(g, 1.76, 1.68, 0.2); g.rock(0.7, 0.07, 1.8, 0.1, 0.09, 0.08, '#4e7a36'); g.rock(1.28, 0.08, 1.8, 0.11, 0.1, 0.09, '#557f38'); });
         return [pole(g, 0.95, 1.84, 0.27, 0.42)];
       }
+      if (k === 'jp') {
+        const r = [0.36, 0.36, 1.64, 1.5], w = (u) => win(u, 0.27, 0.36, 0.28, { flat: true });
+        g.box(1, 0.05, 0.96, 1.46, 0.1, 1.34, st.stone, { j: 0.03 });
+        for (let i = 0; i < 9; i++) g.box(0.3 + ((i + 0.5) * 1.4) / 9, 0.12, 1.6, 1.4 / 9 - 0.01, 0.04, 0.26, '#a77a45', { j: 0.12, skip: '' }); // veranda
+        storey(g, r, 0, 0.8, st, { front: [door(0.5, 0.34, 0.6), w(0.18), w(0.82)], right: [w(0.3), w(0.7)], back: [w(0.5)], left: [w(0.5)] });
+        for (const x of [0.32, 0.76, 1.24, 1.68]) g.rod([x, 0.1, 1.7], [x, 0.82, 1.62], 0.022, st.shutter);
+        const top = irimoya(g, r, 0.8, st, { over: 0.2, inset: 0.26, h: 0.34, rise: 0.42 });
+        g.during(0.88, 9, () => { sakura(g, 0.28, 1.86, 0.85); lantern(g, 1.8, 1.8, st); barrel(g, 1.86, 1.3, 0.9); });
+        return [pole(g, 1, top - 0.02, 0.93, 0.45)];
+      }
       const r = [0.24, 0.27, 1.72, 1.68], w = (u) => win(u, 0.23, 0.32, 0.32);
       walls(g, r, 0, 0.82, st, 'plaster', { front: [door(0.3, 0.27, 0.52, { trim: st.roof }), w(0.74)], right: [w(0.3), w(0.7)], back: [w(0.5)], left: [w(0.5)] });
       crenel(g, r, 0.82, st, { h: 0.12 });
@@ -308,19 +404,19 @@
     barracks(g, st, team, k, level) {
       const tower = [0.18, 0.18, 1.18, 1.18], long = [1.18, 0.28, 2.82, 1.2], wing = [0.22, 1.18, 1.16, 2.82], mode = k === 'os' ? 'plaster' : 'stone';
       const slit = [win(0.5, 0.20, 1.22, 0.32)], TH = 1.8;
-      walls(g, tower, 0, TH, st, mode, { front: slit, right: slit, back: slit, left: slit });
-      const flagY = k === 'cz' ? 2.95 : k === 'fr' ? 3.0 : 2.4;
+      let flagY = k === 'cz' ? 2.95 : k === 'fr' ? 3.0 : 2.4;
+      if (k === 'jp') flagY = keep(g, tower, 0.65, [0.95, 0.5], st) - 0.04; else walls(g, tower, 0, TH, st, mode, { front: slit, right: slit, back: slit, left: slit });
       if (k === 'cz') { // dřevěné podsebití
         const q = [0.08, 0.08, 1.28, 1.28]; g.box(0.68, TH + 0.02, 0.68, 1.24, 0.07, 1.24, st.beam);
         walls(g, q, TH + 0.05, 0.34, { ...st, wall: '#8a5f38' }, 'plaster', {}); for (const s of Object.keys(SIDES)) side(g, s, q, (len) => timber(g, len, TH + 0.05, 0.34, st, [], false));
         spire(g, q, TH + 0.39, 1.05, st, 0.1, false);
-      } else if (k === 'fr') { crenel(g, tower, TH, st); spire(g, [0.36, 0.36, 1.0, 1.0], TH + 0.06, 1.2, st, 0.02, false); } else { crenel(g, tower, TH, st, { h: 0.14 }); drum(g, 0.68, 0.68, TH + 0.03, 0.4, 0.14, st.wall); dome(g, 0.68, TH + 0.18, 0.68, 0.37, st); }
+      } else if (k === 'fr') { crenel(g, tower, TH, st); spire(g, [0.36, 0.36, 1.0, 1.0], TH + 0.06, 1.2, st, 0.02, false); } else if (k === 'os') { crenel(g, tower, TH, st, { h: 0.14 }); drum(g, 0.68, 0.68, TH + 0.03, 0.4, 0.14, st.wall); dome(g, 0.68, TH + 0.18, 0.68, 0.37, st); }
       const hall = (r, axis) => {
         const s = axis === 'x' ? 'front' : 'right', e = axis === 'x' ? 'right' : 'front', arch = k === 'os' ? { trim: st.roof } : {};
         const holes = { [s]: [win(0.17, 0.21, 0.36, 0.28), door(0.5, 0.34, 0.6, arch), win(0.83, 0.21, 0.36, 0.28)], [e]: [] };
-        if (k === 'cz') { walls(g, r, 0, 0.84, st, 'plaster', holes); g.with(new T.Matrix4(), () => { for (const q of Object.keys(SIDES)) side(g, q, r, (len) => { wall(g, len, 0, 0.26, st, 'stone', (holes[q] || []).filter((h) => h.kind === 'door').map((h) => ({ ...h, h: 0.26, kind: 'none', arch: 'flat' })), 0.06); timber(g, len, 0.26, 0.58, st, holes[q]); }); }); } else walls(g, r, 0, 0.86, st, mode, holes);
+        if (k === 'cz') { walls(g, r, 0, 0.84, st, 'plaster', holes); g.with(new T.Matrix4(), () => { for (const q of Object.keys(SIDES)) side(g, q, r, (len) => { wall(g, len, 0, 0.26, st, 'stone', (holes[q] || []).filter((h) => h.kind === 'door').map((h) => ({ ...h, h: 0.26, kind: 'none', arch: 'flat' })), 0.06); timber(g, len, 0.26, 0.58, st, holes[q]); }); }); } else if (k === 'jp') storey(g, r, 0, 0.84, st, holes); else walls(g, r, 0, 0.86, st, mode, holes);
         side(g, e, r, (len) => banner(g, len / 2, 0.76, 0.26, 0.5, team, k));
-        if (k === 'os') crenel(g, r, 0.86, st, { h: 0.14 }); else gable(g, r, 0.85, k === 'fr' ? 0.92 : 0.8, axis, st, { stone: k === 'fr' });
+        if (k === 'os') crenel(g, r, 0.86, st, { h: 0.14 }); else if (k === 'jp') irimoya(g, r, 0.84, st, { over: 0.15, inset: 0.2, h: 0.28, rise: 0.36, axis }); else gable(g, r, 0.85, k === 'fr' ? 0.92 : 0.8, axis, st, { stone: k === 'fr' });
       };
       hall(long, 'x'); hall(wing, 'z');
       g.during(0.9, 9, () => {
@@ -329,6 +425,7 @@
       const flags = [pole(g, 0.68, flagY + 0.02, 0.68, 0.55)];
       if (level > 1) for (const [x, z] of [[2.76, 1.3], [1.3, 2.76]]) { // 2. úroveň: na koncích křídel strážní bašty s praporci
         const R = 0.25, h = 1.5;
+        if (k === 'jp') { flags.push(pole(g, x - 0.02, keep(g, [x - 0.24, z - 0.24, x + 0.2, z + 0.2], 0.5, [0.85], st, { out: 0.08, rise: 0.24 }) - 0.04, z - 0.02, 0.5)); continue; }
         if (k === 'os') drum(g, x, z, 0, R, h, st.wall, { seg: 16 }); else stones(g, x, z, R, h, st);
         g.cyl(x, 0, z, R + 0.06, R + 0.03, 0.12, 16, st.trim); g.cyl(x, h - 0.07, z, R, R + 0.08, 0.1, 16, st.trim); drum(g, x, z, h + 0.03, R + 0.06, 0.22, st.wall, { seg: 16 });
         for (const q of [0, Math.PI / 4, Math.PI / 2]) { loop(g, x, h + 0.07, z, R + 0.06, q, 0.11); if (q % 1.5) loop(g, x, 0.95, z, R + 0.01, q, 0.24); }
@@ -352,7 +449,7 @@
       for (let i = 1; i < 12; i++) { const t = i / 12, x = 1.94 - 0.22 * t; g.rod([x, (D + 0.2) * t, 0.84], [x, (D + 0.2) * t, 1.16], 0.016, '#a77a45'); }
       for (const z of [0.4, 1, 1.6]) g.box(1, D - 0.07, z, 1.5, 0.08, 0.08, st.beam);
       for (let i = 0; i < 9; i++) g.box(0.25 + ((i + 0.5) * 1.5) / 9, D, 1, 1.5 / 9 - 0.01, 0.06, 1.5, '#a77a45', { j: 0.12, skip: '' });
-      const rail = k === 'cz' ? st.wood : k === 'fr' ? st.shutter : st.roof, q = [0.27, 0.27, 1.73, 1.73];
+      const rail = k === 'cz' ? st.wood : k === 'os' ? st.roof : st.shutter, q = [0.27, 0.27, 1.73, 1.73];
       for (const s of Object.keys(SIDES)) side(g, s, q, (len) => {
         const n = 9; for (let i = 0; i < n; i++) if (s !== 'right' || Math.abs(i - 4) > 1) g.box(((i + 0.5) * len) / n, D + 0.17, -0.02, len / n - 0.012, 0.26 + (i % 2) * 0.03, 0.03, rail, { j: 0.12, skip: '' });
         for (const u of [0.02, len - 0.02]) g.box(u, D + 0.2, -0.02, 0.07, 0.42, 0.07, st.beam);
@@ -375,6 +472,12 @@
         for (let i = 0; i < 8; i++) loop(g, 1, TH + 0.18, 1, 0.82, (i * Math.PI) / 4, 0.2);
         cone(g, 1, 1, TH + 0.5, 0.94, 1.1, st);
         return [pole(g, 1, TH + 1.55, 1, 0.55)];
+      }
+      if (k === 'jp') {
+        const q = [0.38, 0.38, 1.62, 1.62], top = keep(g, q, 0.75, [0.95, 0.62], st, { out: 0.16, rise: 0.4 });
+        side(g, 'front', grow(q, 0.13), (len) => g.piece(len / 2, 0.3, 0, () => { g.box(len / 2, 0.27, -0.04, 0.46, 0.54, 0.14, st.beam); for (let i = 0; i < 5; i++) g.box(len / 2 + (i - 2) * 0.07, 0.25, 0.035, 0.062, 0.48, 0.02, st.wood, { j: 0.1 }); }));
+        for (const s of ['front', 'right']) side(g, s, q, (len) => banner(g, len / 2, 1.6, 0.24, 0.56, team, k));
+        return [pole(g, 1, top - 0.04, 1, 0.6)];
       }
       const holes = [slit(0.62), slit(1.4)];
       walls(g, r, 0, TH, st, k === 'os' ? 'plaster' : 'stone', { front: [door(0.5, 0.3, 0.52, k === 'os' ? { trim: st.roof } : {}), slit(1.4)], right: holes, back: holes, left: holes });
@@ -411,9 +514,19 @@
     if (st.arch === 'point') g.plate([[u - w / 2, y], [u + w / 2, y], [u + w / 2, y + h * 0.6], [u, y + h * 1.2], [u - w / 2, y + h * 0.6]], z - 0.045, z + 0.045, st.wall, { j: 0.05 });
     else { g.box(u, y + h / 2, z, w, h, 0.09, st.stone, { j: 0.07 }); g.box(u, y + h + 0.01, z, w + 0.025, 0.025, 0.115, st.trim); }
   }
+  // Stříška na bílé zdi podél osy x
+  function capRoof(g, a, b, st) {
+    const n = Math.max(2, Math.round((b - a) / 0.1)), w = (b - a) / n;
+    for (const s of [0, Math.PI]) g.in((a + b) / 2, WALL_H + 0.12, 0, s, () => { g.box(0, -0.015, 0.16, b - a, 0.03, 0.34, blend(st.roof, '#000000', 0.2)); for (let i = 0; i < n; i++) g.box(-(b - a) / 2 + (i + 0.5) * w, 0.012, 0.165, w * 0.62, 0.035, 0.35, st.roof, { j: 0.1 }); }, 0.5);
+    g.box((a + b) / 2, WALL_H + 0.135, 0, b - a, 0.07, 0.08, blend(st.roof, '#000000', 0.12), { j: 0.05 });
+  }
   // Kus zdi podél osy x od a do b, ochoz nahoře
   function rampart(g, a, b, st, k) {
     const r = [a, -THICK, b, THICK], len = b - a, n = Math.max(1, Math.round(len / 0.25));
+    if (k === 'jp') {
+      for (const s of ['back', 'front']) side(g, s, r, (l) => { wall(g, l, 0, 0.42, st, 'stone', []); wall(g, l, 0.42, WALL_H - 0.42, st, 'plaster', []); g.box(l / 2, 0.44, 0.01, l, 0.04, 0.04, st.beam); for (let i = 0; i < n; i++) g.box(((i + 0.5) * l) / n, 0.68, 0.002, 0.045, i % 2 ? 0.045 : 0.12, 0.012, DARK); });
+      capRoof(g, a, b, st); return;
+    }
     for (const s of ['back', 'front']) side(g, s, r, (l) => wall(g, l, 0, WALL_H, st, k === 'os' ? 'plaster' : 'stone', []));
     // Kameny přes spáru mezi díly, aby zdivo pokračovalo
     if (k !== 'os') for (let i = 0; i < 7; i += 2) for (const u of [a, b]) for (const z of [-1, 1]) g.box(u + (u === a ? 0.055 : -0.055), (i + 0.5) * (WALL_H / 7), z * (THICK - 0.009), 0.11, WALL_H / 7 - 0.013, 0.05, st.stone, { skip: 'ulr' });
@@ -425,6 +538,12 @@
     for (const i of dirs) g.in(0.5, 0, 0.5, (-i * Math.PI) / 4, () => rampart(g, 0, i % 2 ? Math.SQRT1_2 : 0.5, st, k));
     const bend = dirs.length === 2 ? Math.min(dirs[1] - dirs[0], 8 - dirs[1] + dirs[0]) : 0;
     if (bend === 4) return [];
+    if (k === 'jp') {
+      const R = THICK + 0.015;
+      if (bend === 3) { g.cyl(0.5, 0, 0.5, R, R, 0.42, 12, st.stone); g.cyl(0.5, 0.42, 0.5, R, R, WALL_H - 0.42, 12, st.wall); g.cyl(0.5, WALL_H - 0.04, 0.5, R + 0.12, 0.04, 0.2, 12, st.roof); return []; }
+      const q = [0.24, 0.24, 0.76, 0.76]; walls(g, q, 0, 0.5, st, 'stone', {}); storey(g, q, 0.5, 0.62, st); spire(g, q, 1.12, 0.3, st, 0.1, false); g.ball(0.5, 1.44, 0.5, 0.04, 0.05, 0.04, GOLD, { shine: 1, seg: 7 });
+      return [];
+    }
     if (bend === 3) { g.cyl(0.5, 0, 0.5, THICK + 0.015, THICK + 0.015, WALL_H + 0.05, 12, st.arch === 'point' ? st.wall : st.stone); return []; } // mírný ohyb jen vyplní spáru
     // Na rozích, koncích a křižovatkách stojí pilíř
     const q = [0.22, 0.22, 0.78, 0.78], top = WALL_H + 0.22;
@@ -435,20 +554,21 @@
     const mode = k === 'os' ? 'plaster' : 'stone', D = 0.33, W = 0.3, R = 0.52, top = GATE_H + 0.42, flag = [];
     g.in(0.5, 0, 0.5, (-dir * Math.PI) / 4, () => {
       if (dir % 2) for (const s of [0, Math.PI]) g.in(0, 0, 0, s, () => rampart(g, R - 0.03, Math.SQRT1_2, st, k));
-      for (const s of [-1, 1]) walls(g, s < 0 ? [-R, -D, -W, D] : [W, -D, R, D], 0, GATE_H, st, mode, {});
-      const up = [-R, -D, R, D]; walls(g, up, GATE_H, top - GATE_H, st, mode, {});
+      for (const s of [-1, 1]) walls(g, s < 0 ? [-R, -D, -W, D] : [W, -D, R, D], 0, k === 'jp' ? 0.42 : GATE_H, st, mode, {});
+      if (k === 'jp') for (const s of [-1, 1]) storey(g, s < 0 ? [-R, -D, -W, D] : [W, -D, R, D], 0.42, GATE_H - 0.42, st);
+      const up = [-R, -D, R, D]; if (k === 'jp') storey(g, up, GATE_H, top - GATE_H, st); else walls(g, up, GATE_H, top - GATE_H, st, mode, {});
       g.box(0, GATE_H + 0.01, 0, W * 2, 0.02, D * 2 - 0.04, DARK, { skip: '' });
       // Oblouk nad průchodem z obou stran
       const arc = archPath(st.arch, 0, W * 2, 0.6, GATE_H - 0.66).slice(2), low = arc[0][1];
       for (const s of ['front', 'back']) side(g, s, up, () => {
-        g.plate([[R - W, low], [R - W, GATE_H + 0.03], [R + W, GATE_H + 0.03], ...arc.map(([x, y]) => [x + R, y])], -0.08, 0.02, st.trim, { j: 0.03 });
+        g.plate([[R - W, low], [R - W, GATE_H + 0.03], [R + W, GATE_H + 0.03], ...arc.map(([x, y]) => [x + R, y])], -0.08, 0.02, k === 'jp' ? st.shutter : st.trim, { j: 0.03 });
         banner(g, R, top - 0.05, 0.2, 0.36, team, k);
       });
-      if (k === 'cz') { g.box(0, top + 0.02, 0, R * 2 + 0.12, 0.06, D * 2 + 0.12, st.beam); gable(g, [-R, -D, R, D], top + 0.03, 0.42, 'x', st); } else crenel(g, up, top, st, { h: 0.15 });
+      if (k === 'cz') { g.box(0, top + 0.02, 0, R * 2 + 0.12, 0.06, D * 2 + 0.12, st.beam); gable(g, [-R, -D, R, D], top + 0.03, 0.42, 'x', st); } else if (k === 'jp') irimoya(g, up, top, st, { over: 0.08, inset: 0.15, h: 0.16, rise: 0.24 }); else crenel(g, up, top, st, { h: 0.15 });
       if (k === 'fr') for (const s of [-1, 1]) { drum(g, s * 0.42, 0, top - 0.1, 0.13, 0.42, st.stone, { seg: 12 }); cone(g, s * 0.42, 0, top + 0.32, 0.17, 0.42, st); }
       if (k === 'os') { drum(g, 0, 0, top + 0.03, 0.24, 0.1, st.wall); dome(g, 0, top + 0.14, 0, 0.22, st, false); }
     });
-    flag.push(pole(g, 0.5, top + (k === 'cz' ? 0.42 : k === 'fr' ? 0.03 : 0.42), 0.5, 0.5));
+    flag.push(pole(g, 0.5, top + (k === 'fr' ? 0.03 : k === 'jp' ? 0.36 : 0.42), 0.5, 0.5));
     return flag;
   };
   // Padací mříž: visí dolů od vrchu průchodu, otevírá se zkrácením
@@ -467,6 +587,7 @@
     towncz: { r: [[0.4, 0.4, 1.7, 1.7, 3.3], [1.7, 0.5, 3.4, 1.6, 1.9], [0.45, 2.2, 1.35, 3.1, 2.4]], piles: [[2.6, 2.4], [3.0, 2.9], [2.1, 2.9]] },
     townfr: { r: [[1.42, 0.45, 2.58, 2.14, 2.4], [0.65, 0.55, 3.35, 1.9, 1.6]], piles: [[2.6, 3.0], [3.3, 2.8], [1.2, 3.1]] },
     townos: { r: [[0.45, 0.45, 2.6, 2.6, 1.3], [0.8, 0.8, 2.25, 2.25, 2.1]], piles: [[3.4, 3.5], [3.6, 2.4], [2.3, 3.6]] },
+    townjp: { r: [[0.5, 0.5, 2.5, 2.5, 3.2], [2.86, 0.42, 3.62, 1.18, 1.2], [0.42, 2.86, 1.18, 3.62, 1.2]], piles: [[3.2, 2.7], [3.4, 2], [2.4, 3.3]] },
     wall: { r: [[0.3, 0.3, 0.7, 0.7, 0.6]], piles: [] }, gate: { r: [[0.05, 0.17, 0.95, 0.83, 1.5]], piles: [] },
     lookout: { r: [[0.4, 0.4, 1.6, 1.6, 1.9]], piles: [[1.7, 1.8], [0.5, 1.86]] }, tower: { r: [[0.34, 0.34, 1.66, 1.66, 2.3]], piles: [[1.75, 1.86], [0.5, 1.88]] } };
   VV.shell = (type, country) => SHELL[type + country] || SHELL[type];
@@ -537,5 +658,5 @@
   };
   VV.STYLE = STYLE;
   // Stavebnice pro js/towns.js
-  VV.Kit = { SIDES, GOLD, IRON, DARK, MORTAR, side, archPath, wall, timber, walls, tiles, gable, spire, cone, dome, drum, stones, loop, crenel, banner, barrel, crate, logs, sack, pole, chimney, awning, paving, target, rack, dummy, hay, dormer, win, door, gate };
+  VV.Kit = { keep, storey, torii, sakura, lantern, SIDES, GOLD, IRON, DARK, MORTAR, side, archPath, wall, timber, walls, tiles, gable, spire, cone, dome, drum, stones, loop, crenel, banner, barrel, crate, logs, sack, pole, chimney, awning, paving, target, rack, dummy, hay, dormer, win, door, gate };
 })(globalThis.VV = globalThis.VV || {});
