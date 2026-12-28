@@ -46,9 +46,15 @@
 
 <main id="menu" class="screen">
   <h1>Velké války</h1>
-  <p class="lead">Vyber si zemi, vybuduj město a poraz soupeře.</p>
-  <div id="countries" role="radiogroup" aria-label="Země"></div>
-  <div class="row"><button id="b-start" class="big">Hrát proti počítači</button><button id="b-net" class="big alt">Hrát s kamarádem</button></div>
+  <div id="home">
+    <p class="lead">Vyber si zemi, vybuduj město a poraz soupeře.</p>
+    <div class="row"><button id="b-solo" class="big">Hrát proti počítači</button><button id="b-net" class="big alt">Hrát s kamarádem</button></div>
+  </div>
+  <div id="pick" hidden>
+    <p class="lead">Za kterou zemi budeš hrát?</p>
+    <div id="countries" class="cards" role="radiogroup" aria-label="Země"></div>
+    <div class="row"><button id="b-home">Zpět</button><button id="b-start" class="big">Začít hru</button></div>
+  </div>
 </main>
 
 <div id="lobby" class="screen veil" hidden>
@@ -65,8 +71,8 @@
         <button id="b-copy">Zkopírovat kód</button><button id="b-copy-link">Zkopírovat odkaz</button></div>
       <div id="l-players"></div>
       <label class="field" for="i-name"><span>Tvoje jméno</span><input id="i-name" maxlength="16" autocomplete="off" spellcheck="false"></label>
-      <div class="field"><span id="t-country">Tvoje země</span><div id="l-countries" role="group" aria-labelledby="t-country"></div></div>
-      <p id="l-bonus"></p>
+      <p id="t-country">Tvoje země</p>
+      <div id="l-countries" class="cards" role="radiogroup" aria-labelledby="t-country"></div>
       <label class="field" for="i-wealth"><span>Suroviny na začátku</span><select id="i-wealth"><option value="1">Běžné</option><option value="3">Hodně (trojnásobek)</option></select></label>
       <button id="b-go" class="big"></button>
     </div>
