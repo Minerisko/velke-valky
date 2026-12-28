@@ -187,3 +187,12 @@ test('věže a úroveň centra vidí oba hráči stejně', () => {
   guest.order(1, { type: 'target', units: [u.id], target: b.id }); run(5); assert.equal(u.post, b.id);
   host.demolish(b); run(1); same(host, guest); assert.equal(u.post, 0);
 });
+
+test('staveniště bez vesničanů čeká i u připojeného hráče a oba vidí totéž', () => {
+  const { host, guest, run } = pair(); run(1);
+  const spot = new VV.AI(host, 1).findSpot('house', host.center(host.buildings[1])), u = guest.units.find((x) => x.owner === 1);
+  assert.ok(!guest.order(1, { type: 'place', building: 'house', ...spot, units: [] }).error);
+  run(20); const site = guest.buildings.find((b) => b.type === 'house'); assert.equal(site.progress, 0); same(host, guest);
+  guest.order(1, { type: 'target', units: [u.id], target: site.id }); run(40);
+  assert.equal(site.progress, 1); same(host, guest);
+});
