@@ -68,11 +68,16 @@ test('skupina se dá poslat dovnitř lesa, stavět v něm nejde', () => {
 });
 
 test('jednotky namačkané v lese se při odchodu nezablokují', () => {
-  const g = belt(8), us = [];
-  for (let i = 0; i < 12; i++) us.push(g.addUnit('pesak', 0, 34 + (i % 4) * 0.3, 33.05 + Math.floor(i / 4) * 0.2));
-  g.move(us, 45.5, 45.5);
-  run(g, 40);
-  assert.ok(us.every((u) => u.order.type === 'idle' && u.y > 42));
+  // Na téhle mapě tři z osmi pěšáků uvízly na jedné cestičce, když se při chůzi odtlačovali.
+  const g = make(23 * 77), inner = g.resources.filter((r) => r.res === 'wood' && !g.openResource(r));
+  for (let q = 0; q < 4; q++) {
+    const c = inner[(q * 37) % inner.length], us = [];
+    for (let i = 0; i < 8; i++) us.push(g.addUnit('pesak', 0, 18 + (i % 3) * 0.5, 54 + i * 0.2));
+    g.move(us, c.x + 0.5, c.y + 0.5);
+    run(g, 60);
+    assert.ok(us.every((u) => u.order.type === 'idle'), `skupina ${q}`);
+    for (const u of us) g.demolish(u);
+  }
 });
 
 test('stavba domu stojí dřevo, zvedne limit a dělník se vrátí ke sběru', () => {
