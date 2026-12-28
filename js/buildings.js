@@ -305,7 +305,7 @@
       return [pole(g, 1.6, 0.86, 0.4, 0.55)];
     },
 
-    barracks(g, st, team, k) {
+    barracks(g, st, team, k, level) {
       const tower = [0.18, 0.18, 1.18, 1.18], long = [1.18, 0.28, 2.82, 1.2], wing = [0.22, 1.18, 1.16, 2.82], mode = k === 'os' ? 'plaster' : 'stone';
       const slit = [win(0.5, 0.20, 1.22, 0.32)], TH = 1.8;
       walls(g, tower, 0, TH, st, mode, { front: slit, right: slit, back: slit, left: slit });
@@ -326,7 +326,15 @@
       g.during(0.9, 9, () => {
         target(g, 2.55, 1.72, team); target(g, 2.6, 2.3, team); rack(g, 1.78, 2.72, 0); dummy(g, 1.75, 1.9); barrel(g, 2.76, 2.76); hay(g, 2.2, 1.45, 0.1); hay(g, 2.28, 1.62, 0.5); crate(g, 1.42, 2.6, 0.2);
       });
-      return [pole(g, 0.68, flagY + 0.02, 0.68, 0.55)];
+      const flags = [pole(g, 0.68, flagY + 0.02, 0.68, 0.55)];
+      if (level > 1) for (const [x, z] of [[2.76, 1.3], [1.3, 2.76]]) { // 2. úroveň: na koncích křídel strážní bašty s praporci
+        const R = 0.25, h = 1.5;
+        if (k === 'os') drum(g, x, z, 0, R, h, st.wall, { seg: 16 }); else stones(g, x, z, R, h, st);
+        g.cyl(x, 0, z, R + 0.06, R + 0.03, 0.12, 16, st.trim); g.cyl(x, h - 0.07, z, R, R + 0.08, 0.1, 16, st.trim); drum(g, x, z, h + 0.03, R + 0.06, 0.22, st.wall, { seg: 16 });
+        for (const q of [0, Math.PI / 4, Math.PI / 2]) { loop(g, x, h + 0.07, z, R + 0.06, q, 0.11); if (q % 1.5) loop(g, x, 0.95, z, R + 0.01, q, 0.24); }
+        if (k === 'os') { dome(g, x, h + 0.28, z, 0.28, st, false); flags.push(pole(g, x, h + 0.6, z, 0.5)); } else { cone(g, x, z, h + 0.25, R + 0.11, 0.62, st); flags.push(pole(g, x, h + 0.82, z, 0.42)); }
+      }
+      return flags;
     },
 
     // Otevřená dřevěná věž: nahoře je místo pro jednoho člověka.

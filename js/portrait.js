@@ -26,6 +26,7 @@
       f.shade.visible = false; f.pose({ act: 'stand', t: 0.1, time: 9, tool: '', cargo: '', reload: 1 }); f.root.rotation.y = -Math.PI / 4 + 0.35 + turn; holder.add(f.root);
       el = 0.26; w = 0.7; h = 1.14; mid = 0.5; r = 1.4;
       if (VV.UNITS[type].mounted) { f.root.rotation.y += 0.45; w = 1.12; h = 1.46; mid = 0.63; r = 1.8; }
+      if (VV.UNITS[type].crew) { f.root.rotation.y += 0.3; w = 1.5; h = 1.7; mid = 0.6; r = 1.8; }
     }
     const k = Math.max(w / W, h / H) * 0.52; cam.left = -W * k; cam.right = W * k; cam.top = H * k; cam.bottom = -H * k;
     cam.position.set(Math.cos(el) / Math.SQRT2, Math.sin(el), Math.cos(el) / Math.SQRT2).multiplyScalar(25).add(new T.Vector3(0, mid, 0)); cam.lookAt(0, mid, 0); cam.updateProjectionMatrix();
