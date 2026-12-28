@@ -41,9 +41,10 @@
     add(e) { e.id = this.nextId++; this.byId.set(e.id, e); return e; }
 
     occupy(e, on = true) {
+      const kind = e.res === 'wood' ? VV.FOREST : VV.SOLID;
       for (let y = e.y; y < e.y + e.w; y++) for (let x = e.x; x < e.x + e.w; x++) {
         this.occ[y * N + x] = on ? e.id : 0;
-        this.blocked[y * N + x] = on || this.map.water[y * N + x] ? 1 : 0;
+        this.blocked[y * N + x] = on ? kind : this.map.water[y * N + x] ? VV.SOLID : 0;
       }
     }
 
@@ -223,6 +224,8 @@
       if (alive.length === 1) { this.winner = alive[0].id; this.events.push({ type: 'end', winner: this.winner }); }
     }
 
+    ground(x, y) { return this.blocked[Math.floor(y) * N + Math.floor(x)]; }
+
     goTo(u, r, reach) {
       const res = VV.findPath(this.blocked, u.x, u.y, r, reach);
       u.path = res.path;
@@ -232,14 +235,14 @@
     // Posune jednotku po cestě. Vrací true, když došla.
     follow(u, dt) {
       if (!u.path || !u.path.length) { u.path = null; return true; }
-      let left = u.def.speed * dt;
+      let left = u.def.speed * dt * (this.ground(u.x, u.y) === VV.FOREST ? VV.FOREST_SPEED : 1);
       while (left > 0 && u.path.length) {
         const t = u.path[0], dx = t.x - u.x, dy = t.y - u.y, d = Math.hypot(dx, dy);
         if (d > 0.01) u.face = Math.atan2(dy, dx);
         const s = d > left ? left / d : 1, nx = u.x + dx * s, ny = u.y + dy * s;
         const here = Math.floor(u.y) * N + Math.floor(u.x), next = Math.floor(ny) * N + Math.floor(nx);
         // Mezitím tu někdo postavil budovu: cestu je potřeba najít znovu.
-        if (next !== here && this.blocked[next] && !this.blocked[here]) { u.path = null; u.act = 'stand'; return false; }
+        if (next !== here && this.blocked[next] === VV.SOLID && this.blocked[here] !== VV.SOLID) { u.path = null; u.act = 'stand'; return false; }
         u.x = nx; u.y = ny;
         if (d > left) break;
         left -= d; u.path.shift();
@@ -263,7 +266,7 @@
       switch (o.type) {
         case 'idle': {
           // Jednotka, na které někdo založil stavbu, uhne na volné místo.
-          if (this.blocked[Math.floor(u.y) * N + Math.floor(u.x)]) { this.move([u], u.x, u.y); break; }
+          if (this.ground(u.x, u.y) === VV.SOLID) { this.move([u], u.x, u.y); break; }
           u.act = 'stand';
           u.scan -= dt;
           if (u.scan <= 0 && !u.def.worker) {
@@ -288,7 +291,7 @@
             o.tries = (o.tries || 0) + 1;
             this.goTo(u, { x: Math.floor(o.x), y: Math.floor(o.y), w: 1 }, 0);
             const last = u.path[u.path.length - 1];
-            if (last && Math.floor(last.x) === Math.floor(o.x) && Math.floor(last.y) === Math.floor(o.y)) { last.x = o.x; last.y = o.y; }
+            if (last && this.ground(o.x, o.y) !== VV.FOREST && Math.floor(last.x) === Math.floor(o.x) && Math.floor(last.y) === Math.floor(o.y)) { last.x = o.x; last.y = o.y; }
           }
           if (this.follow(u, dt)) this.stop(u);
           break;
@@ -523,6 +526,8 @@
         const a = us[i], b = us[j], R = 0.5 + (a.def.mounted ? 0.12 : 0) + (b.def.mounted ? 0.12 : 0); // kůň zabere víc místa
         let dx = b.x - a.x, dy = b.y - a.y;
         if (dx > R || dx < -R || dy > R || dy < -R || !a.path !== !b.path) continue;
+        // Mezi stromy je místo jen na jednoho: kdo tam jde, projde, jinak by se navzájem zablokovali.
+        if (a.path && (this.ground(a.x, a.y) === VV.FOREST || this.ground(b.x, b.y) === VV.FOREST)) continue;
         let d = Math.hypot(dx, dy);
         if (d >= R) continue;
         if (d < 0.001) { const t = a.id * 2.4; dx = Math.cos(t); dy = Math.sin(t); d = 1; }
@@ -533,7 +538,10 @@
     }
     nudge(u, dx, dy) {
       const x = u.x + dx, y = u.y + dy;
-      if (x < 0.1 || y < 0.1 || x > N - 0.1 || y > N - 0.1 || this.blocked[Math.floor(y) * N + Math.floor(x)]) return;
+      if (x < 0.1 || y < 0.1 || x > N - 0.1 || y > N - 0.1) return;
+      const g = this.ground(x, y);
+      // Tlačenice nikoho nezažene do lesa a v lese nikoho nepřitlačí na kmen.
+      if (g === VV.SOLID || (g === VV.FOREST && (this.ground(u.x, u.y) !== VV.FOREST || VV.hitsTrunk(x, y)))) return;
       if (u.act === 'work' || u.act === 'build' || u.act === 'attack') {
         const t = this.byId.get(u.order.target);
         if (t && VV.rectDist(x, y, this.rect(t)) > Math.max(REACH, u.def.range) - 0.02) return;

@@ -30,6 +30,56 @@ test('klik doprostřed lesa pošle vesničana na dostupný strom', () => {
   assert.ok(g.players[0].res.wood > 200);
 });
 
+// Prázdná mapa s pruhem lesa přes celou šířku (nebo jen do x < to).
+function belt(depth, to = VV.MAP_SIZE) {
+  const N = VV.MAP_SIZE, res = [];
+  for (let y = 30; y < 30 + depth; y++) for (let x = 0; x < to; x++) res.push({ type: 'wood', x, y, variant: 0 });
+  return new VV.Game({ countries: ['cz', 'fr'], map: { seed: 1, size: N, water: new Uint8Array(N * N), res } });
+}
+const walk = (g, x, y, tx, ty) => {
+  const u = g.addUnit('pesak', 0, x, y); let trunk = Infinity, wood = 0; const t = g.time;
+  g.move([u], tx, ty);
+  for (let i = 0; i < 2400 && (u.order.type !== 'idle' || !i); i++) {
+    g.tick(0.05);
+    if (g.ground(u.x, u.y) === VV.FOREST) { wood++; trunk = Math.min(trunk, Math.hypot(u.x % 1 - 0.5, u.y % 1 - 0.5)); }
+  }
+  return { u, trunk, wood, time: g.time - t };
+};
+
+test('lesem se dá projít mezi kmeny, ale pomaleji než po louce', () => {
+  const open = walk(belt(0), 35.5, 26.5, 35.5, 42.5), w = walk(belt(8), 35.5, 26.5, 35.5, 42.5);
+  assert.ok(Math.hypot(w.u.x - 35.5, w.u.y - 42.5) < 0.1, `skončil na ${w.u.x}, ${w.u.y}`);
+  assert.ok(w.wood > 0 && w.trunk > 0.25, `ke kmeni ${w.trunk}`);
+  assert.ok(w.time > open.time * 1.3 && w.time < open.time * 2, `${w.time} proti ${open.time}`);
+});
+
+test('když je okraj lesa blízko, jednotka ho raději obejde', () => {
+  const w = walk(belt(8, 37), 35.5, 26.5, 35.5, 42.5);
+  assert.ok(w.wood < 15, `v lese ${w.wood} kroků`); // roh krajního stromu si zkrátit smí
+  assert.ok(Math.hypot(w.u.x - 35.5, w.u.y - 42.5) < 0.1);
+});
+
+test('skupina se dá poslat dovnitř lesa, stavět v něm nejde', () => {
+  const g = belt(8), us = [0, 1, 2, 3, 4, 5].map((i) => g.addUnit('pesak', 0, 33.5 + i, 26.5));
+  g.move(us, 35.5, 34.5);
+  run(g, 30);
+  for (const u of us) assert.ok(u.order.type === 'idle' && g.ground(u.x, u.y) === VV.FOREST && !VV.hitsTrunk(u.x, u.y));
+  assert.ok(!g.canPlace('house', 35, 33, 0));
+});
+
+test('jednotky namačkané v lese se při odchodu nezablokují', () => {
+  // Na téhle mapě tři z osmi pěšáků uvízly na jedné cestičce, když se při chůzi odtlačovali.
+  const g = make(23 * 77), inner = g.resources.filter((r) => r.res === 'wood' && !g.openResource(r));
+  for (let q = 0; q < 4; q++) {
+    const c = inner[(q * 37) % inner.length], us = [];
+    for (let i = 0; i < 8; i++) us.push(g.addUnit('pesak', 0, 18 + (i % 3) * 0.5, 54 + i * 0.2));
+    g.move(us, c.x + 0.5, c.y + 0.5);
+    run(g, 60);
+    assert.ok(us.every((u) => u.order.type === 'idle'), `skupina ${q}`);
+    for (const u of us) g.demolish(u);
+  }
+});
+
 test('stavba domu stojí dřevo, zvedne limit a dělník se vrátí ke sběru', () => {
   const g = make(), u = mine(g)[0];
   g.gather(u, g.nearestResource(u, 'food'));
