@@ -67,23 +67,25 @@ h3 { font-size: 18px; line-height: 1.2; }
 .screen > :first-child { margin-top: auto; } .screen > :last-child { margin-bottom: auto; }
 h1 { font-size: clamp(40px, 7vw, 74px); line-height: 1.05; font-weight: 700; color: var(--gold); text-shadow: 0 3px 0 #2a1605, 0 6px 18px rgba(0,0,0,.6); }
 .lead { font-size: 18px; margin: 6px 0 22px; }
-#countries { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; width: min(1060px, 100%); margin-bottom: 24px; }
+#home, #pick { display: flex; flex-direction: column; align-items: center; width: 100%; margin-bottom: auto; }
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; width: min(1060px, 100%); margin-bottom: 24px; }
 .card { position: relative; cursor: pointer; background: #eadbb7; color: #2f1d0c; border: 3px solid #1f1206; border-radius: 5px; overflow: hidden; padding-bottom: 14px; transition: transform .15s; }
 .card input { position: absolute; opacity: 0; }
 .card .town { display: block; width: 100%; aspect-ratio: 1.45; object-fit: contain; background: linear-gradient(#a9c3cf 0, #d5d9bd 52%, #8c9d58 53%, #6d8445 100%); border-bottom: 5px solid var(--c); }
 .who { display: flex; align-items: center; gap: 10px; padding: 10px 14px 0; } .who h2 { font-size: 20px; line-height: 1.15; } .shield { width: 46px; height: 51px; flex: none; }
 .card p, .card ul { margin: 6px 14px 0; } .motto { font-style: italic; color: #6a4c2a; } .card ul { padding-left: 18px; font-size: 15px; }
 .card:has(:checked) { border-color: var(--gold); box-shadow: 0 0 0 3px var(--c), 0 10px 28px rgba(0,0,0,.5); transform: translateY(-4px); }
+.card:has(:disabled) { opacity: .45; cursor: default; }
 .big { font-size: 21px; padding: 10px 34px; color: #fff2cc; background: linear-gradient(#b0392a, #741c12); }
 .big:hover { background: linear-gradient(#c84a38, #8a271a); }
 .big.alt { background: linear-gradient(#3f6a9c, #213f66); } .big.alt:hover { background: linear-gradient(#4f7db3, #2a4d7a); }
-#menu .row { justify-content: center; margin-top: 0; }
+#menu .row { justify-content: center; margin-top: 0; } #b-home { padding: 10px 24px; font-size: 18px; }
 
 /* Hra po síti */
 #lobby .sheet > div > p { margin: 8px 0 14px; }
 #f-join { margin-top: 22px; padding-top: 16px; border-top: 1px solid rgba(240, 204, 106, .3); } #f-join .row { margin-top: 8px; }
 #i-code { font: 700 20px/1.3 ui-monospace, Consolas, monospace; letter-spacing: 3px; text-transform: uppercase; width: 190px; padding: 8px 12px; color: var(--ink); background: #1b1006; border: 1px solid var(--edge); border-radius: 3px; }
-#lobby .sheet { width: min(680px, 100%); } #lobby h2 { margin-bottom: 12px; } #lobby button { min-height: 44px; padding: 5px 18px; }
+#lobby .sheet { width: min(680px, 100%); } #lobby .sheet:has(#l-room:not([hidden])) { width: min(960px, 100%); } #lobby .sheet > h2 { margin-bottom: 12px; } #lobby button { min-height: 44px; padding: 5px 18px; }
 #l-code { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0 14px; } #l-code span { color: var(--dim); }
 #o-code { font: 700 clamp(28px, 8vw, 38px)/1.2 ui-monospace, Consolas, monospace; letter-spacing: 4px; color: var(--gold); -webkit-user-select: all; user-select: all; margin-right: auto; }
 #l-players { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
@@ -91,14 +93,13 @@ h1 { font-size: clamp(40px, 7vw, 74px); line-height: 1.05; font-weight: 700; col
 .player canvas { width: 46px; height: 51px; flex: none; } .player div { min-width: 0; } .player b { display: block; font-size: 18px; overflow-wrap: anywhere; } .player small { display: block; color: var(--dim); font-size: 14px; } .player .ok { color: #8fdc74; }
 .field { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 10px 0; } .field > span { flex: 0 0 10.5em; }
 .field input, .field select { font: inherit; font-size: 16px; min-height: 40px; padding: 5px 10px; color: var(--ink); background: #1b1006; border: 1px solid var(--edge); border-radius: 3px; } .field select:disabled { opacity: .65; }
-#l-countries { display: flex; flex-wrap: wrap; gap: 8px; } #l-countries button { border-bottom: 4px solid var(--c); } #l-countries button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--gold); } #l-countries button:disabled { opacity: .4; cursor: default; }
-#l-bonus { color: var(--dim); } .big:disabled { filter: grayscale(.8) brightness(.75); cursor: default; } #b-go { margin-top: 8px; }
+.big:disabled { filter: grayscale(.8) brightness(.75); cursor: default; } #b-go { margin-top: 8px; }
 @media (max-width: 560px) { #lobby .sheet { padding: 18px 16px; } #l-players { gap: 8px; } .player { padding: 8px; gap: 8px; } .player canvas { width: 32px; height: 36px; } }
 #l-status { margin-top: 16px; color: var(--dim); } #l-status:empty { display: none; } #l-status.bad { color: #ffb09c; } #l-status a { color: var(--gold); }
 #wait { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(24,14,5,.94); border: 1px solid var(--edge); border-radius: 3px; padding: 14px 22px; font-size: 18px; }
 .veil { background: rgba(8,5,2,.66); }
 .sheet { background: linear-gradient(var(--wood2), var(--wood)); border: 2px solid var(--edge); border-radius: 5px; padding: 22px 28px; width: min(560px, 100%); }
-.sheet h2 { font-size: 34px; color: var(--gold); }
+.sheet > h2 { font-size: 34px; color: var(--gold); }
 .help { display: grid; grid-template-columns: auto 1fr; gap: 5px 16px; margin: 14px 0; } .help dt { color: var(--gold); } .help dd { margin: 0; }
 #end-stats { display: flex; flex-wrap: wrap; gap: 22px; } #end-stats dt { color: var(--dim); } #end-stats dd { margin: 0; font-size: 24px; }
 .row { display: flex; gap: 12px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
@@ -111,7 +112,7 @@ h1 { font-size: clamp(40px, 7vw, 74px); line-height: 1.05; font-weight: 700; col
   #minimap { width: 150px; height: 75px; }
   .face { display: none; } #selection { padding: 6px 8px; font-size: 14px; }
   #top { gap: 4px; padding: 0 4px; } #my-shield, #clock, .res small { display: none; } .res { min-width: 0; padding: 0 5px; gap: 3px; }
-  #countries { grid-template-columns: 1fr; } .card .town { aspect-ratio: 2; }
+  .cards { grid-template-columns: 1fr; } .card .town { aspect-ratio: 2; }
 }
 @media (prefers-reduced-motion: reduce) { .card { transition: none; } }
 @media (max-height: 480px) and (min-width: 600px) {
