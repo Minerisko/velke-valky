@@ -65,6 +65,7 @@
       const b = this.add({
         kind: 'building', type, owner, x, y, w: def.size, def, hp: done ? def.hp : 1, maxHp: def.hp,
         progress: done ? 1 : 0, queue: [], rally: null, cd: 0, seen: false, hitT: -99,
+        level: 1, up: null, // úroveň budovy a postup jejího vylepšování 0..1
       });
       this.buildings.push(b);
       this.occupy(b);
@@ -132,6 +133,48 @@
       this.events.push({ type: 'skill', owner: p.id, skill: id });
     }
 
+    // ---- úroveň městského centra ----
+    townLevel(p) { return this.buildings.reduce((n, b) => (b.owner === p && b.type === 'town' && b.progress >= 1 ? Math.max(n, b.level) : n), 0); }
+    upgradeError(b) {
+      if (!b.def.upgrade || b.progress < 1) return 'Tuhle budovu vylepšit nejde.';
+      if (b.level > 1) return 'Budova už je na nejvyšší úrovni.';
+      if (b.up !== null) return 'Budova se už vylepšuje.';
+      if (!this.canAfford(b.owner, b.def.upgrade.cost)) return 'Nemáš dost surovin.';
+      return null;
+    }
+    upgrade(b) {
+      const error = this.upgradeError(b);
+      if (error) return { error };
+      this.pay(b.owner, b.def.upgrade.cost);
+      b.up = 0;
+      return {};
+    }
+    cancelUpgrade(b) { if (b.up !== null) { this.pay(b.owner, b.def.upgrade.cost, 1); b.up = null; } }
+
+    // ---- pozorovací věž ----
+    // Kdo stojí na věži, zůstává obyčejnou jednotkou, jen má v `post` její id.
+    crew(b) { return (b.def.post && this.units.find((u) => u.post === b.id)) || null; }
+    canEnter(u, b) { return b.owner === u.owner && !!b.def.post && b.progress >= 1 && !this.crew(b); }
+    climbDown(u, order) {
+      const b = this.byId.get(u.post), t = this.byId.get(order.target);
+      u.post = 0;
+      if (!b) return;
+      const s = this.freeSpot(b, Number.isFinite(order.x) ? order : t ? this.center(t) : { x: b.x + b.w + 1, y: b.y + b.w + 1 });
+      if (s) { u.x = u.px = s.x; u.y = u.py = s.y; }
+    }
+    updateEnter(u, o, dt) {
+      const b = this.byId.get(o.target);
+      if (!b || !this.canEnter(u, b)) { this.stop(u); return; }
+      if (this.dist(u, b) > REACH) {
+        if (!u.path && !this.goTo(u, this.rect(b), 0.75) && !u.path.length) { this.stop(u); return; }
+        this.follow(u, dt);
+        return;
+      }
+      const c = this.center(b);
+      this.setOrder(u, { type: 'guard' });
+      u.post = b.id; u.x = u.px = c.x; u.y = u.py = c.y;
+    }
+
     // ---- dotazy ----
     pop(p) { return this.units.reduce((n, u) => n + (u.owner === p), 0); }
     queued(p) { return this.buildings.reduce((n, b) => n + (b.owner === p ? b.queue.length : 0), 0); }
@@ -176,6 +219,7 @@
 
     // ---- příkazy ----
     setOrder(u, order) {
+      if (u.post && order.type !== 'guard') this.climbDown(u, order);
       u.order = order; u.path = null; u.act = 'stand';
       if (order.type !== 'build' && order.type !== 'gather') u.lastGather = null;
     }
@@ -204,11 +248,17 @@
       this.setOrder(u, { type: 'build', target: b.id });
       u.lastGather = last;
     }
-    stop(u) { this.setOrder(u, { type: 'idle' }); }
+    stop(u) { if (!u.post) this.setOrder(u, { type: 'idle' }); }
+    leave(b) { const u = this.crew(b); if (u) this.setOrder(u, { type: 'idle' }); }
 
     // Příkaz pravým tlačítkem na entitu: podle cíle vybere správnou činnost.
     command(units, target) {
+      // Na prázdnou věž vyleze ten, kdo je k ní nejblíž.
+      const own = target.kind === 'building' ? units.filter((u) => this.canEnter(u, target)) : [];
+      const guard = own.length ? this.nearest(own, this.center(target), () => true) : null;
       for (const u of units) {
+        if (u.post && u.post === target.id) continue;
+        if (u === guard) { this.setOrder(u, { type: 'enter', target: target.id }); continue; }
         if (target.kind === 'resource') {
           if (u.def.worker) this.gather(u, target); else this.move([u], target.x + 0.5, target.y + 0.5);
         } else if (target.owner !== u.owner) this.attack(u, target);
@@ -220,6 +270,7 @@
 
     // Proč stavba nebo výcvik nejde; null, když jde.
     placeError(type, x, y, owner) {
+      if (this.townLevel(owner) < (VV.BUILDINGS[type].town || 0)) return `Nejdřív vylepši městské centrum na ${VV.BUILDINGS[type].town}. úroveň.`;
       if (!this.canAfford(owner, VV.BUILDINGS[type].cost)) return 'Nemáš dost surovin.';
       if (!this.canPlace(type, x, y, owner)) return 'Tady se stavět nedá.';
       return null;
@@ -293,6 +344,8 @@
     goTo(u, r, reach) {
       const res = VV.findPath(this.blocked, u.x, u.y, r, reach);
       u.path = res.path;
+      // Políčko je dost blízko, jen jednotka stojí na jeho vzdáleném okraji: popojde doprostřed.
+      if (res.reached && reach && !u.path.length && this.ground(u.x, u.y) !== VV.FOREST) u.path.push({ x: Math.floor(u.x) + 0.5, y: Math.floor(u.y) + 0.5 });
       return res.reached;
     }
 
@@ -319,7 +372,7 @@
     lookAt(u, e) { const c = this.center(e); u.face = Math.atan2(c.y - u.y, c.x - u.x); }
 
     findEnemy(u, range) {
-      const foe = (e) => e.owner !== u.owner && e.hp > 0;
+      const foe = (e) => e.owner !== u.owner && e.hp > 0 && !e.post; // na toho, kdo je na věži, se nedosáhne
       return this.nearest(this.units, u, foe, range) || this.nearest(this.buildings, u, foe, range);
     }
 
@@ -363,11 +416,14 @@
         case 'attack': this.updateAttack(u, o, dt); break;
         case 'gather': this.updateGather(u, o, dt); break;
         case 'build': this.updateBuild(u, o, dt); break;
+        case 'enter': this.updateEnter(u, o, dt); break;
+        case 'guard': u.act = 'stand'; break;
       }
     }
 
     updateAttack(u, o, dt) {
-      const t = this.byId.get(o.target);
+      let t = this.byId.get(o.target);
+      if (t && t.post) { o.target = t.post; t = this.byId.get(t.post); u.path = null; } // cíl vylezl na věž: zaútočí na ni
       const lost = t && t.kind === 'unit' && this.dist(u, t) > u.def.vision + 5;
       if (!t || t.hp <= 0 || lost) {
         const next = o.then || (o.home ? { type: 'amove', x: o.home.x, y: o.home.y } : { type: 'idle' });
@@ -432,6 +488,8 @@
         this.buildings.splice(this.buildings.indexOf(t), 1);
         this.occupy(t, false);
         for (const q of t.queue) this.pay(t.owner, VV.UNITS[q.type].cost, 1);
+        this.cancelUpgrade(t);
+        for (const u of this.units) if (u.post === t.id) { u.post = 0; this.setOrder(u, { type: 'idle' }); } // hlídka pád věže přežije
         this.corpses.push({ building: t.type, w: t.w, owner: t.owner, x: t.x, y: t.y, t: 0 });
       }
     }
@@ -541,19 +599,23 @@
           if (this.pop(b.owner) < this.popCap(b.owner)) { b.queue.shift(); this.spawn(b, q.type); } else q.t = 1;
         }
       }
+      if (b.up !== null) {
+        b.up += dt / b.def.upgrade.time;
+        if (b.up >= 1) { b.up = null; b.level++; this.events.push({ type: 'level', owner: b.owner, building: b }); }
+      }
       if (b.def.attack) {
         b.cd -= dt;
         if (b.cd <= 0) {
           b.cd = 0.3;
           const c = this.center(b);
-          const e = this.nearest(this.units, c, (u) => u.owner !== b.owner, b.def.range + 2);
+          const e = this.nearest(this.units, c, (u) => u.owner !== b.owner && !u.post, b.def.range + b.w / 2);
           if (e) { b.cd = b.def.reload; this.strike(b, e); }
         }
       }
     }
 
-    spawn(b, type) {
-      const goal = b.rally || { x: b.x + b.w + 1, y: b.y + b.w + 1 };
+    // Volné políčko u budovy, co nejblíž k cíli.
+    freeSpot(b, goal) {
       let best = null, bd = Infinity;
       for (let ring = 1; ring < 8 && !best; ring++) {
         for (let y = b.y - ring; y < b.y + b.w + ring; y++) for (let x = b.x - ring; x < b.x + b.w + ring; x++) {
@@ -562,7 +624,11 @@
           if (d < bd) { bd = d; best = { x: x + 0.5, y: y + 0.5 }; }
         }
       }
-      if (!best) best = this.center(b);
+      return best;
+    }
+
+    spawn(b, type) {
+      const best = this.freeSpot(b, b.rally || { x: b.x + b.w + 1, y: b.y + b.w + 1 }) || this.center(b);
       const u = this.addUnit(type, b.owner, best.x, best.y);
       this.players[b.owner].stats.trained++;
       if (b.rally) {
@@ -589,7 +655,7 @@
       for (let i = 0; i < us.length; i++) for (let j = i + 1; j < us.length; j++) {
         const a = us[i], b = us[j], R = 0.5 + (a.def.mounted ? 0.12 : 0) + (b.def.mounted ? 0.12 : 0); // kůň zabere víc místa
         let dx = b.x - a.x, dy = b.y - a.y;
-        if (dx > R || dx < -R || dy > R || dy < -R || !a.path !== !b.path) continue;
+        if (dx > R || dx < -R || dy > R || dy < -R || !a.path !== !b.path || a.post || b.post) continue;
         // Mezi stromy je místo jen na jednoho: kdo tam jde, projde, jinak by se navzájem zablokovali.
         if (a.path && (this.ground(a.x, a.y) === VV.FOREST || this.ground(b.x, b.y) === VV.FOREST)) continue;
         let d = Math.hypot(dx, dy);
@@ -625,7 +691,7 @@
           }
         };
         for (const u of this.units) if (u.owner === p.id) reveal(u.x, u.y, u.def.vision);
-        for (const b of this.buildings) if (b.owner === p.id) { const c = this.center(b); reveal(c.x, c.y, b.progress < 1 ? 2 : b.def.vision + b.w / 2); }
+        for (const b of this.buildings) if (b.owner === p.id) { const c = this.center(b); reveal(c.x, c.y, b.progress < 1 ? 2 : (this.crew(b) ? b.def.post : b.def.vision) + b.w / 2); }
       }
       const f = this.players[this.viewer].fog;
       for (const b of this.buildings) if (!b.seen) {

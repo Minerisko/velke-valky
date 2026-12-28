@@ -155,7 +155,7 @@
       let best = null, bd = 1;
       for (const u of g.units) {
         if (!this.shown(u)) continue;
-        const p = this.upos(u), [ux, uy] = this.world(p.x, p.y), big = u.def.mounted ? 6 : 0, d = Math.hypot((wx - ux) / (10 + big + slack), (wy - uy + 15 + big) / (20 + big + slack));
+        const p = this.upos(u), [ux, uy] = this.world(p.x, p.y), big = u.def.mounted && !u.post ? 6 : 0, d = Math.hypot((wx - ux) / (10 + big + slack), (wy - uy + (u.post ? VV.DECK * VV.RISE : 0) + 15 + big) / (20 + big + slack));
         if (d < bd) { bd = d; best = u; }
       }
       if (best) return best;
@@ -164,7 +164,7 @@
       const list = [...g.buildings, ...g.resources].filter((e) => this.shown(e) && Math.hypot(e.x - t.x, e.y - t.y) < 9).sort((a, b) => b.x + b.y + b.w - a.x - a.y - a.w);
       for (const e of list) {
         if (t.x >= e.x && t.x < e.x + e.w && t.y >= e.y && t.y < e.y + e.w) return e;
-        if (e.kind === 'building') { if (e.progress < 0.35) continue; probe.geometry = VV.buildingModel(e.type, g.players[e.owner].country).geo; probe.matrixWorld.makeTranslation(e.x, 0, e.y); } else { const n = VV.natureModels(); probe.geometry = e.res === 'wood' ? n.wood[e.variant % 6] : e.res === 'food' ? n.food[e.variant % 2][0] : n.gold[e.variant % 3]; probe.matrixWorld.copy(this.resMatrix(e)); }
+        if (e.kind === 'building') { if (e.progress < 0.35) continue; probe.geometry = VV.buildingModel(e.type, g.players[e.owner].country, e.level).geo; probe.matrixWorld.makeTranslation(e.x, 0, e.y); } else { const n = VV.natureModels(); probe.geometry = e.res === 'wood' ? n.wood[e.variant % 6] : e.res === 'food' ? n.food[e.variant % 2][0] : n.gold[e.variant % 3]; probe.matrixWorld.copy(this.resMatrix(e)); }
         const hits = []; probe.raycast(ray, hits); if (hits.length) return e;
       }
       return null;
@@ -220,7 +220,7 @@
 
     // ---- budovy ----
     home(b) {
-      const country = this.game.players[b.owner].country, model = VV.buildingModel(b.type, country), root = new T.Group(), h = { b, root, model, flags: [] };
+      const country = this.game.players[b.owner].country, model = VV.buildingModel(b.type, country, b.level), root = new T.Group(), h = { b, root, model, level: b.level, flags: [] };
       root.position.set(b.x, 0, b.y); root.rotation.order = 'YXZ';
       const mesh = (geo, mat) => { const m = new T.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; root.add(m); return m; };
       h.pad = new T.Mesh(VV.padModel(b.w), VV.MAT.dirt); h.pad.receiveShadow = true; h.pad.position.set(b.x, 0, b.y);
@@ -239,6 +239,11 @@
       if (h.crane) { h.root.remove(h.crane.root); h.crane.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); h.crane = null; }
       h.mat.m.dispose(); h.mat.d.dispose(); h.mat = h.scaf = null;
     }
+    // Vylepšovaná budova stojí v lešení.
+    renovate(h, b) {
+      h.mat = VV.buildMaterial(); h.mat.progress = 0.8; h.renov = true;
+      h.scaf = new T.Mesh(VV.scaffoldModel(b.type), h.mat.m); h.scaf.customDepthMaterial = h.mat.d; h.scaf.castShadow = h.scaf.receiveShadow = true; h.root.add(h.scaf);
+    }
     dropHome(h) { if (h.mat) this.finish(h); this.scene.remove(h.root, h.pad); this.homes.delete(h.b); }
     buildings(dt) {
       const g = this.game, alive = new Set(g.buildings);
@@ -246,6 +251,7 @@
       for (const b of g.buildings) {
         const vis = this.shown(b) && this.inView(b.x + b.w / 2, b.y + b.w / 2, 330); let h = this.homes.get(b);
         if (!vis) { if (h) h.root.visible = h.pad.visible = false; continue; }
+        if (h && h.level !== b.level) { this.dropHome(h); h = null; for (let i = 0; i < b.w * 9; i++) { const u = Math.random() * b.w; this.dust(b.x + (i % 2 ? u : b.w), 0.1, b.y + (i % 2 ? b.w : u), 0.1 + Math.random() * 0.13); } }
         if (!h) h = this.home(b);
         h.root.visible = h.pad.visible = true;
         if (b.progress < 1) {
@@ -256,7 +262,8 @@
           continue;
         }
         const site = this.sites.get(b);
-        if (h.mat) this.finish(h);
+        if (h.mat && !(h.renov && b.up !== null)) this.finish(h);
+        if (b.up !== null && !h.mat) this.renovate(h, b);
         if (site && site.done === undefined) { site.done = g.time; for (let i = 0; i < b.w * 9; i++) { const u = Math.random() * b.w; this.dust(b.x + (i % 2 ? u : b.w), 0.1, b.y + (i % 2 ? b.w : u), 0.1 + Math.random() * 0.13); } }
         const raise = site ? 1 - ease((g.time - site.done) / 1.4) : 0; // vztyčení vlajky
         h.flags.forEach((f, i) => { f.visible = true; f.position.y = h.model.flags[i].y - raise * 0.35; });
@@ -291,16 +298,17 @@
     }
 
     // ---- jednotky ----
-    figure(e, look) { const f = new VV.Figure(e.type, this.game.players[e.owner].country, look); f.face = e.face; this.scene.add(f.root); this.figures.set(e.id, f); return f; }
+    figure(e, look, type = e.type) { const f = new VV.Figure(type, this.game.players[e.owner].country, look); f.face = e.face; this.scene.add(f.root); this.figures.set(e.id, f); return f; }
     units(dt) {
       const g = this.game, seen = new Set();
       for (const u of g.units) {
-        const p = this.upos(u); let f = this.figures.get(u.id); seen.add(u.id);
+        const p = this.upos(u), type = u.post && u.def.mounted ? 'pesak' : u.type; let f = this.figures.get(u.id); seen.add(u.id); // jezdec nechá koně pod věží
+        if (f && f.type !== type) { this.scene.remove(f.root); f.dispose(); this.figures.delete(u.id); f = null; }
         if (!this.shown(u) || !this.inView(p.x, p.y, 70)) { if (f) { f.root.visible = false; f.face = u.face; } continue; }
-        if (!f) f = this.figure(u, u.def.worker ? u.id % 4 : 0);
+        if (!f) f = this.figure(u, u.def.worker ? u.id % 4 : 0, type);
         f.root.visible = true;
-        let d = u.face - f.face; d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2; f.face += d * Math.min(1, dt * 14);
-        f.root.position.set(p.x, 0, p.y); f.root.rotation.y = -f.face;
+        let d = (u.post ? Math.PI / 4 + Math.sin(this.time * 0.5 + u.id) * 1.3 : u.face) - f.face; d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2; f.face += d * Math.min(1, dt * 14);
+        f.root.position.set(p.x, u.post ? VV.DECK : 0, p.y); f.root.rotation.y = -f.face;
         const worker = u.def.worker, tool = worker && u.act === 'work' ? u.order.res || '' : '', cargo = worker && u.carry && u.carry.n > 3 && (u.act === 'walk' || u.act === 'stand') ? u.carry.res : '';
         let t = (u.actT * 0.28 + u.id * 0.37) % 1;
         if (u.act === 'walk') t = (u.actT * (u.def.mounted ? 2.1 : 1.6) + u.id * 0.13) % 1;
@@ -377,7 +385,7 @@
       const line = (x0, z0, x1, z1, color, gap, lift = 0.03) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / gap)), a = -Math.atan2(z1 - z0, x1 - x0); for (let i = 0; i < n; i++) { const k = (i + 0.5) / n; this.dashB.add(place(x0 + (x1 - x0) * k, lift, z0 + (z1 - z0) * k, a, gap < 0.2 ? (len / n) * 6.4 : 1, 1, 1), C.set(color)); } };
       for (const e of sel) {
         if (!this.shown(e)) continue;
-        if (e.kind === 'unit') { const p = this.upos(e); this.ringB.add(place(p.x, 0.03, p.y, 0, e.def.mounted ? 0.44 : 0.29), C.set(e.owner === this.me ? '#ffffff' : foe)); continue; }
+        if (e.kind === 'unit') { const p = this.upos(e); this.ringB.add(place(p.x, (e.post ? VV.DECK : 0) + 0.03, p.y, 0, e.def.mounted && !e.post ? 0.44 : 0.29), C.set(e.owner === this.me ? '#ffffff' : foe)); continue; }
         const color = e.kind === 'resource' ? '#fff3b0' : e.owner === this.me ? '#ffffff' : foe, a = e.x - 0.04, b = e.y - 0.04, w = e.w + 0.08;
         for (const q of [[a, b, a + w, b], [a + w, b, a + w, b + w], [a + w, b + w, a, b + w], [a, b + w, a, b]]) { const len = w, m = place((q[0] + q[2]) / 2, 0.04, (q[1] + q[3]) / 2, -Math.atan2(q[3] - q[1], q[2] - q[0]), len * 6.25 + 0.25, 1, 1); this.dashB.add(m, C.set(color)); }
         if (e.kind === 'building' && e.rally && e.owner === this.me) { line(e.x + e.w / 2, e.y + e.w / 2, e.rally.x, e.rally.y, '#ffffff', 0.34); this.poleB.add(place(e.rally.x, 0, e.rally.y)); this.rally.visible = true; this.rally.position.set(e.rally.x, 0.74, e.rally.y); this.rally.rotation.y = 0.6; }
@@ -405,7 +413,7 @@
       const bar = (x, y, w, f, owner) => { g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(x - w / 2 - 1, y - 1, w + 2, 5.5); g.fillStyle = owner === this.me ? (f > 0.5 ? '#58c83c' : f > 0.25 ? '#e6b52c' : '#e0452c') : '#e0452c'; g.fillRect(x - w / 2, y, w * Math.max(0, f), 3.5); };
       for (const e of [...game.units, ...game.buildings]) {
         if (!(selected.has(e) || (e.hitT !== undefined && game.time - e.hitT < 3)) || !this.shown(e)) continue;
-        if (e.kind === 'unit') { const p = this.upos(e), [x, y] = this.toScreen(p.x, p.y); bar(x, y - (e.def.mounted ? 58 : 45) * z, 20 * Math.max(0.8, z), e.hp / e.maxHp, e.owner); } else { const [x, y] = this.toScreen(e.x + e.w / 2, e.y + e.w / 2), h = VV.buildingModel(e.type, game.players[e.owner].country).h; bar(x, Math.max(48, y - (1 + (h * 0.72 - 1) * e.progress) * VV.RISE * z), (24 + e.w * 14) * z, e.hp / e.maxHp, e.owner); }
+        if (e.kind === 'unit') { const p = this.upos(e), [x, y] = this.toScreen(p.x, p.y); bar(x, y - (e.post ? 45 + VV.DECK * VV.RISE : e.def.mounted ? 58 : 45) * z, 20 * Math.max(0.8, z), e.hp / e.maxHp, e.owner); } else { const [x, y] = this.toScreen(e.x + e.w / 2, e.y + e.w / 2), h = VV.buildingModel(e.type, game.players[e.owner].country, e.level).h; bar(x, Math.max(48, y - (1 + (h * 0.72 - 1) * e.progress) * VV.RISE * z), (24 + e.w * 14) * z, e.hp / e.maxHp, e.owner); }
       }
     }
 

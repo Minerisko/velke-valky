@@ -14,11 +14,11 @@ function check(geo, name, max) {
 }
 
 test('modely všech budov jsou platné, stojí na zemi a drží se svého půdorysu', () => {
-  for (const type in VV.BUILDINGS) for (const country in VV.COUNTRIES) {
-    const m = VV.buildingModel(type, country), b = m.geo.boundingBox, w = VV.BUILDINGS[type].size;
+  for (const type in VV.BUILDINGS) for (const country in VV.COUNTRIES) for (const level of VV.BUILDINGS[type].upgrade ? [1, 2] : [1]) {
+    const m = VV.buildingModel(type, country, level), b = m.geo.boundingBox, w = VV.BUILDINGS[type].size;
     check(m.geo, type + country, 50000);
     assert.ok(b.min.y > -0.1 && b.min.y < 0.05 && b.min.x > -0.2 && b.min.z > -0.2 && b.max.x < w + 0.2 && b.max.z < w + 0.2, type + country);
-    assert.equal(m.flags.length, 1);
+    assert.equal(m.flags.length, level > 1 ? 3 : 1);
   }
 });
 

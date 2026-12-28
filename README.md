@@ -20,6 +20,8 @@ Stáhni repozitář a otevři `index.html` v prohlížeči.
   | Osmanská říše | výcvik vojáků o 25 % rychleji | Janičář | Akindži (nejrychlejší) |
 
 - **Tři budovy**: Městské centrum (vesničané, sklad surovin, obrana), Dům (+5 obyvatel), Kasárna (vojáci).
+- **Pozorovací věž**: pošli na ni pravým tlačítkem jednoho vojáka nebo vesničana a uvidíš daleko do okolí. Prázdná nevidí skoro nic. Hlídka je nahoře v bezpečí, dolů sleze tlačítkem nebo jakýmkoliv rozkazem.
+- **Druhá úroveň městského centra** (300 jídla, 200 dřeva, 150 zlata) odemkne **odstřelovací věž**, která sama střílí na nepřátele.
 - **Lehký jezdec** v kasárnách každé země: rychlý průzkumník, daleko vidí, v boji je slabší než pěšák.
 - Stavba po krocích: výkop, zdi v lešení, krov, krytina, každý kámen a taška zvlášť; u větších budov pracuje jeřáb.
 - Vesničané a vesničanky ve čtyřech podobách pro každou zemi, s nářadím a nákladem.
@@ -47,7 +49,7 @@ Hru počítá prohlížeč zakladatele, druhý hráč posílá rozkazy a dostáv
 | Pravé tlačítko | jít, sbírat, stavět, útočit; u budovy nastaví shromaždiště |
 | Šipky, okraj obrazovky, prostřední tlačítko | posun mapy |
 | Kolečko | přiblížení |
-| Q W E | tlačítka v panelu (stavba, výcvik) |
+| Q W E R D | tlačítka v panelu (stavba, výcvik, vylepšení budovy) |
 | A / S | útočný pochod / zastavit |
 | T | strom vylepšení |
 | H / I / M | městské centrum / nečinný vesničan / celé vojsko |

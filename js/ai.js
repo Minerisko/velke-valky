@@ -21,13 +21,15 @@
       this.timer = 1;
       const g = this.game, id = this.id;
       const workers = g.units.filter((u) => u.owner === id && u.def.worker);
-      const army = g.units.filter((u) => u.owner === id && !u.def.worker);
+      const army = g.units.filter((u) => u.owner === id && !u.def.worker && !u.post);
       const mine = g.buildings.filter((b) => b.owner === id);
       const town = mine.find((b) => b.type === 'town' && b.progress >= 1);
       const barracks = mine.filter((b) => b.type === 'barracks');
       this.economy(workers, town, barracks);
       this.construct(workers, mine, town, barracks);
       this.study(workers, barracks);
+      // Až má čím bojovat, vylepší centrum a postaví u něj odstřelovací věže.
+      if (town && g.time > 420 && barracks.length > 1 && !this.saving) g.upgrade(town);
       this.recruit(workers, town, barracks);
       this.fight(army);
     }
@@ -68,6 +70,7 @@
       else if (cap - pop <= 2 && cap < VV.POP_MAX) type = 'house';
       else if (!barracks.length && workers.length >= 7) type = 'barracks';
       else if (barracks.length === 1 && workers.length >= 14) type = 'barracks';
+      else if (g.townLevel(id) >= 2 && mine.filter((b) => b.type === 'tower').length < 2) type = 'tower';
       if (!type || !g.canAfford(id, VV.BUILDINGS[type].cost)) return;
       const spot = this.findSpot(type, g.center(town || mine[0] || workers[0]));
       if (!spot) return;

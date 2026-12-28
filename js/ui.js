@@ -4,7 +4,8 @@
   const $ = (id) => document.getElementById(id);
   const RES_ICON = { food: 'i-food', wood: 'i-wood', gold: 'i-gold' };
   const costHtml = (cost, res) => Object.keys(cost).map((k) => `<span class="cost${res && res[k] < cost[k] ? ' short' : ''}"><i class="${RES_ICON[k]}"></i>${cost[k]}</span>`).join('');
-  const KEYS = ['Q', 'W', 'E', 'R'];
+  const KEYS = ['Q', 'W', 'E', 'R', 'D', 'F', 'G']; // T, A a S mají jinou práci
+  const BUILD = ['house', 'barracks', 'town', 'lookout', 'tower'];
 
   class UI {
     constructor(game, renderer, me, hooks) {
@@ -96,14 +97,14 @@
         if (d.moved) return;
         const hit = this.r.pick(p.x, p.y, 8);
         const own = hit && hit.owner === this.me;
-        const job = own && hit.kind === 'building' && this.myUnits().some((u) => u.def.worker) && (hit.progress < 1 || hit.hp < hit.maxHp || (hit.def.dropoff && this.myUnits().some((u) => u.carry)));
+        const job = own && hit.kind === 'building' && this.myUnits().some((u) => this.game.canEnter(u, hit)) || own && hit.kind === 'building' && this.myUnits().some((u) => u.def.worker) && (hit.progress < 1 || hit.hp < hit.maxHp || (hit.def.dropoff && this.myUnits().some((u) => u.carry)));
         if (this.myUnits().length && (!own || job)) this.command(p); else this.select(hit ? [hit] : []);
         return;
       }
       if (d.moved) { this.boxSelect(d, p); return; }
       const hit = this.r.pick(p.x, p.y), now = performance.now();
       if (hit && hit.kind === 'unit' && hit.owner === this.me && this.lastClick && this.lastClick.type === hit.type && now - this.lastClick.t < 350) {
-        this.select(this.game.units.filter((u) => u.owner === this.me && u.type === hit.type && this.onScreen(u)));
+        this.select(this.game.units.filter((u) => u.owner === this.me && u.type === hit.type && !u.post && this.onScreen(u)));
       } else if (hit && d.shift && hit.owner === this.me && hit.kind === 'unit') {
         const cur = this.myUnits(); this.select(cur.includes(hit) ? cur.filter((u) => u !== hit) : [...cur, hit]);
       } else this.select(hit ? [hit] : []);
@@ -112,7 +113,7 @@
     onScreen(u) { const [x, y] = this.r.toScreen(u.x, u.y); return x > 0 && y > 0 && x < this.r.w && y < this.r.h; }
     boxSelect(d, p) {
       const x0 = Math.min(d.sx, p.x), x1 = Math.max(d.sx, p.x), y0 = Math.min(d.sy, p.y), y1 = Math.max(d.sy, p.y);
-      let us = this.game.units.filter((u) => { if (u.owner !== this.me) return false; const [x, y] = this.r.toScreen(u.x, u.y), h = 26 * this.r.cam.zoom; return x > x0 - 5 && x < x1 + 5 && y > y0 && y - h < y1; });
+      let us = this.game.units.filter((u) => { if (u.owner !== this.me || u.post) return false; const [x, y] = this.r.toScreen(u.x, u.y), h = 26 * this.r.cam.zoom; return x > x0 - 5 && x < x1 + 5 && y > y0 && y - h < y1; });
       if (us.some((u) => !u.def.worker)) us = us.filter((u) => !u.def.worker); // vojáci mají přednost
       this.select(d.shift ? [...new Set([...this.myUnits(), ...us])] : us);
     }
@@ -128,6 +129,7 @@
       const hit = this.r.pick(p.x, p.y), us = this.myUnits(), b = this.sel[0];
       if (us.length) {
         const ok = hit && !us.includes(hit) && (!attack || (hit.owner !== undefined && hit.owner !== this.me));
+        if (ok && hit.owner === this.me && hit.kind === 'building' && this.game.crew(hit) && hit.hp >= hit.maxHp) this.toast('Na věži už někdo hlídá.');
         if (ok) { this.order({ type: 'target', units: us.map((u) => u.id), target: hit.id }); const c = this.game.center(hit); this.marker(hit.kind === 'resource' ? { x: hit.x + 0.5, y: hit.y + 0.5 } : c, hit.owner !== undefined && hit.owner !== this.me ? '#ff5a48' : '#ffe28a'); } else { this.order({ type: 'move', units: us.map((u) => u.id), x: t.x, y: t.y, attack }); this.marker(t, attack ? '#ff5a48' : '#7dff6a'); }
       } else if (b && b.kind === 'building' && b.owner === this.me && b.def.trains.length) {
         this.order({ type: 'rally', id: b.id, x: t.x, y: t.y, target: hit && hit.kind === 'resource' ? hit.id : 0 }); this.marker(t, '#ffffff');
@@ -171,7 +173,7 @@
     }
     idleWorkers() { return this.game.units.filter((u) => u.owner === this.me && u.def.worker && u.order.type === 'idle'); }
     idleWorker() { const l = this.idleWorkers(); if (!l.length) { this.toast('Všichni vesničané pracují.'); return; } const u = l[this.idleAt++ % l.length]; this.select([u]); this.r.centerOn(u.x, u.y); }
-    selectArmy() { const l = this.game.units.filter((u) => u.owner === this.me && !u.def.worker); if (l.length) this.select(l); else this.toast('Zatím nemáš žádné vojáky. Postav kasárna.'); }
+    selectArmy() { const l = this.game.units.filter((u) => u.owner === this.me && !u.def.worker && !u.post); if (l.length) this.select(l); else this.toast('Zatím nemáš žádné vojáky. Postav kasárna.'); }
 
     toast(text, bad = false) {
       const el = document.createElement('div'); el.className = 'toast' + (bad ? ' bad' : ''); el.textContent = text;
@@ -190,7 +192,8 @@
       const alive = this.sel.filter((e) => this.game.byId.has(e.id) && (e.kind !== 'unit' || r.shown(e)));
       if (alive.length !== this.sel.length) { this.sel = alive; if (!this.myUnits().length) this.cancelMode(); this.dirty = true; }
       for (const e of this.game.events.splice(0)) {
-        if (e.type === 'hit' && e.owner === this.me && this.game.time - this.alertAt > 15) { this.alertAt = this.game.time; const seen = this.onScreen(e); if (!seen) this.toast('Útočí na tebe nepřítel!', true); } else if (e.type === 'built' && e.owner === this.me) this.toast(`${e.building.def.name}: stavba je hotová.`);
+        if (e.type === 'hit' && e.owner === this.me && this.game.time - this.alertAt > 15) { this.alertAt = this.game.time; const seen = this.onScreen(e); if (!seen) this.toast('Útočí na tebe nepřítel!', true); } else if (e.type === 'built' && e.owner === this.me) this.toast(`${e.building.def.name}: stavba je hotová.${e.building.def.post ? ' Pošli na ni vojáka nebo vesničana.' : ''}`);
+        else if (e.type === 'level' && e.owner === this.me) this.toast(`${e.building.def.name} má ${e.building.level}. úroveň. Můžeš stavět odstřelovací věže.`);
         else if (e.type === 'skill' && e.owner === this.me) this.toast(`${VV.SKILLS[e.skill].name}: vylepšení je hotové.`);
         else if (e.type === 'end') this.hooks.end(e.winner);
       }
@@ -216,9 +219,9 @@
       const g = this.game, us = this.myUnits(), b = this.sel[0], acts = [];
       if (this.placing || this.attackMode) acts.push({ label: 'Zrušit', key: 'S', glyph: '✕', run: () => this.cancelMode(), desc: this.placing ? 'Klikni na mapu, kam chceš stavět.' : 'Klikni na mapu, kam má vojsko útočit.' });
       else if (us.length) {
-        if (us.some((u) => u.def.worker)) ['house', 'barracks', 'town'].forEach((t, i) => {
-          const d = VV.BUILDINGS[t];
-          acts.push({ label: d.name, key: KEYS[i], cost: d.cost, desc: d.desc, pic: ['b', t], run: () => { if (!g.canAfford(this.me, d.cost)) this.toast('Nemáš dost surovin.', true); else { this.placing = t; this.dirty = true; } } });
+        if (us.some((u) => u.def.worker)) BUILD.forEach((t, i) => {
+          const d = VV.BUILDINGS[t], locked = g.townLevel(this.me) < (d.town || 0), need = `Nejdřív vylepši městské centrum na ${d.town}. úroveň.`;
+          acts.push({ label: d.name, key: KEYS[i], cost: d.cost, locked, desc: locked ? `${d.desc} ${need}` : d.desc, pic: ['b', t], run: () => { if (locked) this.toast(need, true); else if (!g.canAfford(this.me, d.cost)) this.toast('Nemáš dost surovin.', true); else { this.placing = t; this.dirty = true; } } });
         });
         if (us.some((u) => !u.def.worker)) acts.push({ label: 'Útočný pochod', key: 'A', glyph: '⚔', desc: 'Vojáci půjdou na místo a cestou zaútočí na vše nepřátelské.', run: () => { this.attackMode = true; this.dirty = true; } });
         acts.push({ label: 'Zastavit', key: 'S', glyph: '■', desc: 'Jednotky nechají práce a zůstanou stát.', run: () => this.order({ type: 'stop', units: us.map((u) => u.id) }) });
@@ -227,11 +230,15 @@
           const type = VV.unitType(p.country, t), d = VV.UNITS[type];
           acts.push({ label: d.name, key: KEYS[i], cost: d.cost, desc: d.desc, pic: ['u', type], run: () => { const r = this.order({ type: 'train', id: b.id, unit: type }); if (r.error) this.toast(r.error, true); this.dirty = true; } });
         });
+        const up = b.def.upgrade;
+        if (up && b.up !== null) acts.push({ label: 'Zrušit vylepšení', key: 'E', glyph: '✕', desc: 'Suroviny se vrátí.', run: () => { this.order({ type: 'unupgrade', id: b.id }); this.dirty = true; } });
+        else if (up && b.level < 2) acts.push({ label: '2. úroveň', key: 'W', cost: up.cost, desc: `${up.name}. ${up.desc}`, pic: ['b2', b.type], run: () => { const r = this.order({ type: 'upgrade', id: b.id }); if (r.error) this.toast(r.error, true); this.dirty = true; } });
+        if (g.crew(b)) acts.push({ label: 'Slézt z věže', key: 'Q', glyph: '↓', desc: 'Hlídka sleze dolů a věž přestane vidět do dálky.', run: () => { this.order({ type: 'leave', id: b.id }); this.dirty = true; } });
       }
       const own = this.sel.length === 1 && b.owner === this.me;
       if (own && !this.placing) acts.push({ label: b.kind === 'unit' ? 'Propustit' : 'Zbourat', code: 'Delete', keyLabel: 'Del', glyph: '☠', desc: b.kind === 'unit' ? 'Odstraní jednotku.' : 'Zboří budovu. Suroviny se nevrátí.', run: () => { if (this.arm === b.id && performance.now() - this.armT < 2500) this.order({ type: 'demolish', id: b.id }); else { this.arm = b.id; this.armT = performance.now(); this.toast('Pro potvrzení stiskni ještě jednou.'); } } });
       this.actions = acts;
-      const html = acts.map((a, i) => `<button data-i="${i}" class="${a.cost && !g.canAfford(this.me, a.cost) ? 'poor' : ''}" aria-label="${a.label}">${a.pic ? `<canvas width="112" height="88" data-pic="${a.pic.join('|')}"></canvas>` : `<b class="glyph">${a.glyph}</b>`}<kbd>${a.keyLabel || a.key}</kbd><span>${a.label}</span></button>`).join('');
+      const html = acts.map((a, i) => `<button data-i="${i}" class="${a.locked || (a.cost && !g.canAfford(this.me, a.cost)) ? 'poor' : ''}" aria-label="${a.label}">${a.pic ? `<canvas width="112" height="88" data-pic="${a.pic.join('|')}"></canvas>` : `<b class="glyph">${a.glyph}</b>`}<kbd>${a.keyLabel || a.key}</kbd><span>${a.label}</span></button>`).join('');
       if (this.html('commands', html)) { $('tip').hidden = true; for (const c of $('commands').querySelectorAll('canvas')) { const [k, t] = c.dataset.pic.split('|'); VV.portrait(c, k, t, p.country); } }
     }
     tip(a) { const t = $('tip'); t.innerHTML = `<b>${a.label}</b> ${a.cost ? costHtml(a.cost, this.game.players[this.me].res) : ''}<p>${a.desc}</p>`; t.hidden = false; }
@@ -244,14 +251,15 @@
       else if (e.kind === 'resource') h = `<h3>${{ wood: 'Strom', food: 'Keř s bobulemi', gold: 'Ložisko zlata' }[e.res]}</h3><p><i class="${RES_ICON[e.res]}"></i> zbývá ${Math.ceil(e.amount)}</p>`;
       else {
         const c = g.players[e.owner].country, d = e.def, mine = e.owner === this.me;
-        h = `<div class="one"><canvas class="face" width="168" height="168" data-pic="${e.kind === 'unit' ? 'u' : 'b'}|${e.type}|${c}"></canvas><div><h3>${d.name}</h3><small style="color:${VV.COUNTRIES[c].light}">${VV.COUNTRIES[c].name}</small>`
+        h = `<div class="one"><canvas class="face" width="168" height="168" data-pic="${e.kind === 'unit' ? 'u' : e.level > 1 ? 'b2' : 'b'}|${e.type}|${c}"></canvas><div><h3>${d.name}${e.level > 1 ? `, ${e.level}. úroveň` : ''}</h3><small style="color:${VV.COUNTRIES[c].light}">${VV.COUNTRIES[c].name}</small>`
           + `<div class="hp"><i style="width:${Math.round((e.hp / e.maxHp) * 100)}%"></i><b>${Math.ceil(e.hp)} / ${e.maxHp}</b></div>`;
         if (e.kind === 'unit') {
           h += `<p>Útok ${d.attack} · Zbroj ${d.armor}${d.range ? ` · Dostřel ${String(d.range).replace('.', ',')}` : ''}</p>`;
           if (mine && e.carry && e.carry.n >= 1) h += `<p>Nese <i class="${RES_ICON[e.carry.res]}"></i> ${Math.floor(e.carry.n)}</p>`;
         } else if (e.progress < 1) h += `<p>Staví se: ${Math.floor(e.progress * 100)} %</p>`;
         else if (mine && e.queue.length) h += `<div class="queue">${e.queue.map((q, i) => `<button data-cancel="${i}" title="Zrušit: ${VV.UNITS[q.type].name}"><canvas width="72" height="72" data-pic="u|${q.type}|${c}"></canvas></button>`).join('')}</div><div class="bar"><i style="width:${Math.round(e.queue[0].t * 50) * 2}%"></i></div>`;
-        else h += `<p>${d.desc}</p>`;
+        else if (mine && d.post) { const u = g.crew(e); h += u ? `<p>Hlídá: ${u.def.name}. Věž vidí daleko do okolí.</p>` : `<p>Věž je prázdná. ${d.desc}</p>`; } else h += `<p>${d.desc}</p>${d.attack && e.up === null ? `<p>Útok ${d.attack} · Dostřel ${String(d.range).replace('.', ',')}</p>` : ''}`;
+        if (mine && e.up >= 0 && e.up !== null) h += `<p>Vylepšuje se: ${Math.floor(e.up * 100)} %</p><div class="bar"><i style="width:${Math.round(e.up * 50) * 2}%"></i></div>`;
         h += '</div></div>';
       }
       if (this.html('selection', h)) for (const c of $('selection').querySelectorAll('canvas')) { const [k, t, cc] = c.dataset.pic.split('|'); VV.portrait(c, k, t, cc); }

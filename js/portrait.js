@@ -14,8 +14,8 @@
     if (!gl) setup();
     holder.clear(); holder.rotation.y = 0;
     let w, h, mid, el, r;
-    if (kind === 'b') {
-      const m = VV.buildingModel(type, country), n = VV.BUILDINGS[type].size, pivot = new T.Group(), body = new T.Mesh(m.geo, VV.MAT.solid), pad = new T.Mesh(VV.padModel(n), VV.MAT.dirt);
+    if (kind[0] === 'b') { // b = budova, b2 = budova na 2. úrovni
+      const m = VV.buildingModel(type, country, +kind[1] || 1), n = VV.BUILDINGS[type].size, pivot = new T.Group(), body = new T.Mesh(m.geo, VV.MAT.solid), pad = new T.Mesh(VV.padModel(n), VV.MAT.dirt);
       body.castShadow = body.receiveShadow = pad.receiveShadow = true; pivot.add(body, pad); pivot.position.set(-n / 2, 0, -n / 2); holder.add(pivot); holder.rotation.y = turn;
       el = Math.PI / 6; w = n * 1.5; h = n * 0.75 + m.h * Math.cos(el) * 0.98; mid = (m.h * 0.98 - (n * 0.02)) / 2; r = n * 1.3;
     } else if (kind === 's') { // ikona vylepšení

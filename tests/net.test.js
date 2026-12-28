@@ -28,8 +28,9 @@ function same(host, guest) {
   for (const k of ['units', 'buildings', 'resources']) assert.deepEqual(ids(guest[k]), ids(host[k]), k);
   for (const u of host.units) {
     const v = guest.byId.get(u.id);
-    assert.ok(v.type === u.type && v.owner === u.owner && Math.hypot(v.x - u.x, v.y - u.y) < 0.02 && Math.abs(v.hp - u.hp) < 0.02, `jednotka ${u.id}`);
+    assert.ok(v.type === u.type && v.owner === u.owner && Math.hypot(v.x - u.x, v.y - u.y) < 0.02 && Math.abs(v.hp - u.hp) < 0.02 && (v.post || 0) === (u.post || 0), `jednotka ${u.id}`);
   }
+  for (const b of host.buildings) assert.equal(guest.byId.get(b.id).level, b.level);
   for (const b of host.buildings) assert.ok(Math.abs(guest.byId.get(b.id).hp - b.hp) < 0.02, `budova ${b.id}`);
   assert.deepEqual(Array.from(guest.blocked), Array.from(host.blocked), 'průchodnost');
   host.players.forEach((p, i) => assert.deepEqual([...guest.players[i].skills], [...p.skills], 'vylepšení'));
@@ -127,10 +128,31 @@ test('soupeř nemůže ovládat cizí jednotky ani shodit hru nesmyslem', () => 
     { type: 'cancel', id: host.buildings[1].id, index: -1 }, { type: 'target', units: [own.id], target: 99999 },
     { type: 'train', id: host.buildings[1].id, unit: 'toString' },
     { type: 'study', skill: 'constructor' }, { type: 'study' }, { type: 'study', skill: 'brneni' }, { type: 'unstudy' },
+    { type: 'upgrade', id: town.id }, { type: 'upgrade', id: own.id }, { type: 'unupgrade', id: host.buildings[1].id }, { type: 'leave', id: town.id }, { type: 'leave' },
+    { type: 'place', building: 'tower', x: 60, y: 20, units: [] },
   ];
   for (const o of bad) host.order(1, wire(o));
   assert.equal(foe.order.type, 'idle'); assert.equal(own.order.type, 'idle');
   assert.equal(town.queue.length, 0);
   run(5);
   assert.equal(host.buildings.length, 2);
+});
+
+test('věže a úroveň centra vidí oba hráči stejně', () => {
+  const { host, guest, run } = pair();
+  for (const k in host.players[1].res) host.players[1].res[k] = 1000;
+  const ai = new VV.AI(host, 1), c = host.center(host.buildings[1]), s = ai.findSpot('lookout', c), b = host.addBuilding('lookout', 1, s.x, s.y, true);
+  run(1);
+  const town = guest.buildings.find((x) => x.owner === 1 && x.type === 'town'), t = ai.findSpot('tower', c), place = { type: 'place', building: 'tower', ...t, units: [] };
+  assert.match(guest.order(1, place).error, /úroveň/);
+  assert.ok(!guest.order(1, { type: 'upgrade', id: town.id }).error); run(5); assert.ok(guest.order(1, { type: 'upgrade', id: town.id }).error);
+  const u = guest.units.find((x) => x.owner === 1);
+  guest.order(1, { type: 'target', units: [u.id], target: b.id }); run(41); same(host, guest);
+  assert.equal(guest.crew(guest.byId.get(b.id)), u); assert.equal(town.level, 2); assert.equal(town.up, null);
+  assert.deepEqual([...guest.players[1].fog], [...host.players[1].fog]);
+  assert.ok(guest.events.some((e) => e.type === 'level'));
+  assert.ok(!guest.order(1, place).error); run(1); assert.ok(guest.buildings.some((x) => x.type === 'tower'));
+  guest.order(1, { type: 'leave', id: b.id }); run(1); same(host, guest); assert.equal(u.post, 0);
+  guest.order(1, { type: 'target', units: [u.id], target: b.id }); run(5); assert.equal(u.post, b.id);
+  host.demolish(b); run(1); same(host, guest); assert.equal(u.post, 0);
 });

@@ -8,6 +8,7 @@
     fr: { wall: '#d8ccb2', stone: '#cbbfa6', trim: '#ece3cd', roof: '#5a6c86', beam: '#4d4034', wood: '#6d4a2e', arch: 'round', shutter: '#3f5c92' },
     os: { wall: '#e6cb98', stone: '#cda874', trim: '#f0dcb0', roof: '#2f9c94', beam: '#7a4f28', wood: '#8a5a30', arch: 'point', shutter: '#2f8f88' },
   };
+  VV.DECK = 2.1; // výška podlahy pozorovací věže, na které stojí hlídka
   const GOLD = '#f0b93a', IRON = '#5a5d60', DARK = '#1d1712', MORTAR = '#6f6552';
 
   // Stěny obdélníku r = [x0, z0, x1, z1]: v každé je u podél zdi, y nahoru a z ven.
@@ -185,6 +186,17 @@
     for (const q of o.windows || []) g.in(x + Math.sin(q) * r, y + h * (o.wy || 0.5), z + Math.cos(q) * r, q, () => { const w = o.ww || 0.13, H = o.wh || 0.26; g.plate(archPath(o.arch || 'round', 0, w + 0.06, -H / 2 - 0.02, H + 0.05), -0.03, 0.02, o.trim || '#ffffff'); g.plate(archPath(o.arch || 'round', 0, w, -H / 2, H), 0, 0.026, '#29231d'); });
   }
 
+  // Kruhová věž z jednotlivých kvádrů
+  function stones(g, x, z, r, h, st) {
+    const n = Math.max(1, Math.round(h / 0.15)), c = h / n, m = Math.max(8, Math.round((r * 6.283) / 0.24)), w = (r * 6.283) / m;
+    for (let i = 0; i < n; i++) {
+      g.cyl(x, i * c, z, r - 0.02, r - 0.02, c, 18, MORTAR);
+      for (let k = 0; k < m; k++) { const q = ((k + (i % 2) / 2) / m) * 6.283; g.in(x + Math.sin(q) * r, (i + 0.5) * c, z + Math.cos(q) * r, q, () => g.box(0, 0, -0.03, w - 0.012, c - 0.013, 0.07 + g.rnd() * 0.012, st.stone, { j: 0.09, skip: 'ub' })); }
+    }
+  }
+  // Střílna v kruhové věži
+  const loop = (g, x, y, z, r, q, h = 0.32) => g.in(x + Math.sin(q) * r, y, z + Math.cos(q) * r, q, () => g.piece(0, h / 2, 0, () => { g.box(0, h / 2, 0.005, 0.15, h + 0.08, 0.04, '#e6dcc4'); g.box(0, h / 2, 0.02, 0.07, h, 0.02, DARK); }));
+
   function crenel(g, r, y, st, o = {}) {
     const t = 0.05, q = [r[0] - t, r[1] - t, r[2] + t, r[3] + t], h = o.h || 0.17, pointy = st.arch === 'point';
     g.box((q[0] + q[2]) / 2, y - 0.01, (q[1] + q[3]) / 2, q[2] - q[0], 0.06, q[3] - q[1], st.trim);
@@ -317,7 +329,62 @@
       return [pole(g, 0.68, flagY + 0.02, 0.68, 0.55)];
     },
 
-    town(g, st, team, k) {
+    // Otevřená dřevěná věž: nahoře je místo pro jednoho člověka.
+    lookout(g, st, team, k) {
+      const r = [0.52, 0.52, 1.48, 1.48], D = VV.DECK - 0.03, a = 0.4, b = 0.52, mode = k === 'os' ? 'plaster' : 'stone';
+      walls(g, r, 0, 0.62, st, mode, { front: [door(0.5, 0.27, 0.48, k === 'os' ? { trim: st.roof } : {})] });
+      g.box(1, 0.65, 1, 1.12, 0.07, 1.12, st.beam, { j: 0.05 });
+      const at = (t) => a + (b - a) * t, C4 = [[0, 0], [1, 0], [1, 1], [0, 1]], pt = (i, t) => { const [x, z] = C4[i % 4], e = at(t); return [x ? 2 - e : e, D * t, z ? 2 - e : e]; };
+      for (let i = 0; i < 4; i++) {
+        for (let s = 0; s < 4; s++) g.rod(pt(i, s / 4), pt(i, (s + 1) / 4 + 0.005), 0.055, st.beam, { seg: 6, j: 0.06 });
+        g.rod(pt(i, 0.62), pt(i + 1, 0.62), 0.035, st.beam); g.rod(pt(i, 0.36), pt(i + 1, 0.62), 0.028, st.wood); g.rod(pt(i + 1, 0.36), pt(i, 0.62), 0.028, st.wood);
+        g.rod(pt(i, 0.64), pt(i + 1, 0.96), 0.028, st.wood); g.rod(pt(i + 1, 0.64), pt(i, 0.96), 0.028, st.wood);
+      }
+      for (const z of [0.86, 1.14]) g.rod([1.94, 0, z], [1.72, D + 0.2, z], 0.022, st.wood);
+      for (let i = 1; i < 12; i++) { const t = i / 12, x = 1.94 - 0.22 * t; g.rod([x, (D + 0.2) * t, 0.84], [x, (D + 0.2) * t, 1.16], 0.016, '#a77a45'); }
+      for (const z of [0.4, 1, 1.6]) g.box(1, D - 0.07, z, 1.5, 0.08, 0.08, st.beam);
+      for (let i = 0; i < 9; i++) g.box(0.25 + ((i + 0.5) * 1.5) / 9, D, 1, 1.5 / 9 - 0.01, 0.06, 1.5, '#a77a45', { j: 0.12, skip: '' });
+      const rail = k === 'cz' ? st.wood : k === 'fr' ? st.shutter : st.roof, q = [0.27, 0.27, 1.73, 1.73];
+      for (const s of Object.keys(SIDES)) side(g, s, q, (len) => {
+        const n = 9; for (let i = 0; i < n; i++) if (s !== 'right' || Math.abs(i - 4) > 1) g.box(((i + 0.5) * len) / n, D + 0.17, -0.02, len / n - 0.012, 0.26 + (i % 2) * 0.03, 0.03, rail, { j: 0.12, skip: '' });
+        for (const u of [0.02, len - 0.02]) g.box(u, D + 0.2, -0.02, 0.07, 0.42, 0.07, st.beam);
+        if (s !== 'right') g.box(len / 2, D + 0.33, -0.02, len, 0.035, 0.06, st.beam);
+        if (s === 'front') banner(g, len / 2, D + 0.02, 0.32, 0.56, team, k);
+      });
+      g.during(0.88, 9, () => { barrel(g, 0.3, 1.8, 0.9); logs(g, 1.4, 1.84, 0.05, 2, 0.45); });
+      return [pole(g, 0.36, D, 0.36, 1.2)];
+    },
+
+    // Kamenná věž se střílnami, každá země má jiný vršek.
+    tower(g, st, team, k) {
+      const TH = 2.1, r = [0.36, 0.36, 1.64, 1.64], slit = (y) => win(0.5, 0.13, y, 0.34, k === 'os' ? { trim: st.roof } : {});
+      g.during(0.88, 9, () => { barrel(g, 1.84, 0.5, 0.9); crate(g, 0.24, 1.86, 0.2, 0.3); });
+      if (k === 'fr') {
+        stones(g, 1, 1, 0.66, TH, st); g.cyl(1, 0, 1, 0.76, 0.69, 0.16, 20, st.trim);
+        for (const q of [0, Math.PI / 2]) { loop(g, 1, 1.5, 1, 0.68, q); g.in(1 + Math.sin(q) * 0.66, 0, 1 + Math.cos(q) * 0.66, q, () => banner(g, 0, 1.28, 0.28, 0.54, team, k)); }
+        const dq = Math.PI / 4; g.in(1 + Math.sin(dq) * 0.68, 0, 1 + Math.cos(dq) * 0.68, dq, () => g.piece(0, 0.28, 0, () => { g.plate(archPath('round', 0, 0.38, 0, 0.62), -0.06, 0.04, st.trim); g.plate(archPath('round', 0, 0.28, 0, 0.56), 0, 0.055, st.wood); }));
+        g.cyl(1, TH - 0.12, 1, 0.66, 0.84, 0.2, 20, st.trim); drum(g, 1, 1, TH + 0.08, 0.82, 0.42, st.stone, { seg: 20 });
+        for (let i = 0; i < 8; i++) loop(g, 1, TH + 0.18, 1, 0.82, (i * Math.PI) / 4, 0.2);
+        cone(g, 1, 1, TH + 0.5, 0.94, 1.1, st);
+        return [pole(g, 1, TH + 1.55, 1, 0.55)];
+      }
+      const holes = [slit(0.62), slit(1.4)];
+      walls(g, r, 0, TH, st, k === 'os' ? 'plaster' : 'stone', { front: [door(0.5, 0.3, 0.52, k === 'os' ? { trim: st.roof } : {}), slit(1.4)], right: holes, back: holes, left: holes });
+      for (const s of Object.keys(SIDES)) side(g, s, r, (len) => { g.box(len / 2, 0.06, 0.02, len + 0.1, 0.12, 0.1, st.trim); for (const u of [0.2, 0.8]) if (s === 'front' || s === 'right') banner(g, len * u, 1.62, 0.22, 0.5, team, k); });
+      if (k === 'cz') {
+        const q = [0.22, 0.22, 1.78, 1.78], o = [0.2, 0.5, 0.8].map((u) => win(u, 0.17, TH + 0.14, 0.18, { flat: true })), all = { front: o, right: o, back: o, left: o };
+        for (const s of Object.keys(SIDES)) side(g, s, r, (len) => { for (let i = 0; i < 5; i++) g.box(0.06 + (i * (len - 0.12)) / 4, TH - 0.08, 0.05, 0.06, 0.15, 0.16, st.beam); });
+        g.box(1, TH + 0.02, 1, 1.58, 0.07, 1.58, st.beam);
+        walls(g, q, TH + 0.05, 0.4, { ...st, wall: '#8a5f38' }, 'plaster', all); for (const s of Object.keys(SIDES)) side(g, s, q, (len) => timber(g, len, TH + 0.05, 0.4, st, o, false));
+        spire(g, q, TH + 0.45, 1.05, st, 0.1, false);
+        return [pole(g, 1, TH + 1.42, 1, 0.6)];
+      }
+      crenel(g, r, TH, st, { h: 0.2 });
+      drum(g, 1, 1, TH + 0.03, 0.44, 0.26, st.wall, { seg: 18, trim: st.trim, windows: [0.2, 1.37], arch: 'point', ww: 0.09, wh: 0.16 }); dome(g, 1, TH + 0.32, 1, 0.41, st);
+      return [pole(g, 0.52, TH, 0.52, 1.25)];
+    },
+
+    town(g, st, team, k, level) {
       const tower = [0.32, 0.32, 1.5, 1.5], hall = [1.5, 0.46, 3.62, 1.76], wing = [0.46, 1.5, 1.66, 3.55], mode = k === 'os' ? 'plaster' : 'stone', TH = 2.65;
       g.during(0.86, 9, () => paving(g, 4, 9));
       const pair = [win(0.3, 0.22, 1.86, 0.42), win(0.7, 0.22, 1.86, 0.42)], low = [win(0.5, 0.12, 1.36, 0.22)], hol = [...low, ...pair];
@@ -368,12 +435,21 @@
         const X = 2.25, Z = 2.22; for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283; g.box(X + Math.cos(a) * 0.17, 0.1, Z + Math.sin(a) * 0.17, 0.11, 0.2, 0.08, st.stone, { ry: Math.PI / 2 - a, j: 0.1 }); } g.cyl(X, 0.02, Z, 0.14, 0.14, 0.1, 10, '#24404c', { shine: 1 });
         for (const s of [-1, 1]) g.rod([X + s * 0.17, 0, Z], [X + s * 0.17, 0.52, Z], 0.018, '#6d4a2a'); g.rod([X - 0.19, 0.42, Z], [X + 0.19, 0.42, Z], 0.02, '#6d4a2a'); for (const s of [-1, 1]) g.box(X, 0.56, Z + s * 0.075, 0.46, 0.025, 0.19, st.roof, { rx: s * 0.7 });
       });
-      return [pole(g, 0.91, k === 'cz' ? 4.4 : k === 'fr' ? 4.38 : 3.85, 0.91, 0.62)];
+      const flags = [pole(g, 0.91, k === 'cz' ? 4.4 : k === 'fr' ? 4.38 : 3.85, 0.91, 0.62)];
+      if (level > 1) for (const [x, z] of [[3.64, 1.8], [1.7, 3.6]]) { // 2. úroveň: nárožní bašty s praporci
+        const R = 0.3, h = 1.95;
+        if (k === 'os') drum(g, x, z, 0, R, h, st.wall, { seg: 16 }); else stones(g, x, z, R, h, st);
+        g.cyl(x, 0, z, R + 0.07, R + 0.03, 0.14, 16, st.trim); g.cyl(x, h - 0.08, z, R, R + 0.09, 0.12, 16, st.trim); drum(g, x, z, h + 0.04, R + 0.07, 0.26, st.wall, { seg: 16 });
+        for (const q of [0, Math.PI / 4, Math.PI / 2]) { loop(g, x, h + 0.09, z, R + 0.07, q, 0.13); if (q % 1.5) loop(g, x, 1.3, z, R + 0.01, q, 0.26); }
+        if (k === 'os') { dome(g, x, h + 0.33, z, 0.33, st, false); flags.push(pole(g, x, h + 0.7, z, 0.62)); } else { cone(g, x, z, h + 0.3, R + 0.13, 0.75, st); flags.push(pole(g, x, h + 0.98, z, 0.5)); }
+      }
+      return flags;
     },
   };
 
   // Lešení, kolíky a hromady materiálu: na stavbě se objeví a po ní zmizí.
-  const SHELL = VV.SHELL = { house: { r: [[0.27, 0.3, 1.7, 1.68, 0.95]], piles: [[1.75, 1.8], [0.4, 1.86]] }, barracks: { r: [[0.18, 0.18, 1.18, 1.18, 1.95], [1.18, 0.28, 2.82, 1.2, 0.95], [0.22, 1.18, 1.16, 2.82, 0.95]], piles: [[2.3, 2.2], [1.8, 1.7]] }, town: { r: [[0.32, 0.32, 1.5, 1.5, 2.9], [1.5, 0.46, 3.62, 1.76, 1.3], [0.46, 1.5, 1.66, 3.55, 1.3]], piles: [[2.6, 2.4], [3.2, 2.9], [2.3, 3.3]] } };
+  const SHELL = VV.SHELL = { house: { r: [[0.27, 0.3, 1.7, 1.68, 0.95]], piles: [[1.75, 1.8], [0.4, 1.86]] }, barracks: { r: [[0.18, 0.18, 1.18, 1.18, 1.95], [1.18, 0.28, 2.82, 1.2, 0.95], [0.22, 1.18, 1.16, 2.82, 0.95]], piles: [[2.3, 2.2], [1.8, 1.7]] }, town: { r: [[0.32, 0.32, 1.5, 1.5, 2.9], [1.5, 0.46, 3.62, 1.76, 1.3], [0.46, 1.5, 1.66, 3.55, 1.3]], piles: [[2.6, 2.4], [3.2, 2.9], [2.3, 3.3]] },
+    lookout: { r: [[0.4, 0.4, 1.6, 1.6, 1.9]], piles: [[1.7, 1.8], [0.5, 1.86]] }, tower: { r: [[0.34, 0.34, 1.66, 1.66, 2.3]], piles: [[1.75, 1.86], [0.5, 1.88]] } };
   function scaffold(type, seed) {
     const g = new Geo(seed), w = VV.BUILDINGS[type].size, wood = '#a77a45', D = 0.15, gap = 0.5, rise = 0.42;
     const top = Math.max(...SHELL[type].r.map((q) => q[4]));
@@ -400,15 +476,15 @@
 
   const models = {}, sites = {};
   // Model budovy: { geo, flags: místa vlajek, h: výška }
-  VV.buildingModel = function (type, country) {
-    const key = type + country;
+  VV.buildingModel = function (type, country, level = 1) {
+    const key = type + country + level;
     if (models[key]) return models[key];
-    const g = new Geo(42 + VV.BUILDINGS[type].size), H = { house: 1.9, barracks: 3.4, town: 5 }[type], done = 9;
+    const g = new Geo(42 + VV.BUILDINGS[type].size), H = { house: 1.9, barracks: 3.4, town: 5, lookout: 2.6, tower: 3.8 }[type], done = 9;
     g.time0 = (y) => [0.08 + 0.8 * Math.min(1, Math.max(0, y) / H) ** (type === 'house' ? 1 : 0.8), done];
     g.time = g.time0;
     // Okolí domů dostane na konci místo stavebního materiálu své vybavení, spodek zdí je ušpiněný.
     g.tint = (x, y) => 0.74 + 0.26 * Math.min(1, Math.max(0, y) / 0.3);
-    const flags = DRAW[type](g, STYLE[country], VV.COUNTRIES[country], country), geo = g.build();
+    const flags = DRAW[type](g, STYLE[country], VV.COUNTRIES[country], country, level), geo = g.build();
     return (models[key] = { geo, flags, h: geo.boundingBox.max.y });
   };
   VV.scaffoldModel = (type) => sites[type] || (sites[type] = scaffold(type, 5));
