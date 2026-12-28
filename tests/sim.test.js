@@ -394,3 +394,63 @@ test('na čekající hradby stačí poslat vesničana na jeden díl', () => {
   assert.ok(buildings.length > 3); run(g, 20); assert.ok(buildings.every((b) => b.progress === 0));
   g.command([us[0]], buildings[0]); run(g, 90); assert.ok(buildings.every((b) => b.progress === 1));
 });
+
+// Louka bez surovin, na ní kasárna 2. úrovně a vagón
+function camp(countries = ['cz', 'fr']) {
+  const N = VV.MAP_SIZE, g = new VV.Game({ countries, map: { seed: 1, size: N, water: new Uint8Array(N * N), res: [] } });
+  return { g, w: g.addUnit('vagon', 0, 36.5, 36.5) };
+}
+
+test('kasárna na 2. úrovni cvičí rychleji a jen Česku odemknou vagón', () => {
+  for (const c of Object.keys(VV.COUNTRIES)) {
+    const g = make(5, [c, c === 'fr' ? 'cz' : 'fr']), p = g.players[0], b = near(g, 'barracks');
+    for (const k in p.res) p.res[k] = 1000;
+    assert.match(g.train(b, 'vagon').error, c === 'cz' ? /2\. úroveň/ : /nejde/);
+    g.train(b, 'pesak'); run(g, 5); const slow = b.queue[0].t; g.cancelTrain(b, 0);
+    assert.ok(!g.upgrade(b).error); run(g, 41); assert.equal(b.level, 2);
+    g.train(b, 'pesak'); run(g, 5); assert.ok(Math.abs(b.queue[0].t / slow - 1.2) < 0.01, `${b.queue[0].t} ${slow}`); g.cancelTrain(b, 0);
+    if (c !== 'cz') { assert.match(g.train(b, 'vagon').error, /nejde/); continue; }
+    assert.ok(!g.train(b, 'vagon').error); run(g, 25); assert.equal(mine(g, 'vagon').length, 1);
+  }
+});
+
+test('vagón jede, jen když má dva lidi, a je pomalý', () => {
+  const { g, w } = camp(), a = g.addUnit('pesak', 0, 34, 36), b = g.addUnit('vesnican', 0, 39, 36), c = g.addUnit('pesak', 0, 30, 36), foe = g.addUnit('pesak', 1, 60, 60);
+  assert.ok(!g.canEnter(foe, w) && !g.canEnter(w, w));
+  g.move([w], 46, 36); run(g, 3); assert.deepEqual([w.x, w.y, w.order.type], [36.5, 36.5, 'idle']);
+  g.command([a], w); run(g, 5); assert.equal(a.post, w.id);
+  g.move([w], 46, 36); run(g, 3); assert.equal(w.x, 36.5);
+  g.command([a, b, c, w], w); run(g, 6);
+  assert.deepEqual(g.crewOf(w), [a, b]); assert.ok(!c.post); // třetí se nevejde
+  g.move([w], 46, 36, true); run(g, 5);
+  assert.ok(w.x > 40 && w.x < 41.2, w.x); assert.deepEqual([a.x, a.y, b.x, b.y], [w.x, w.y, w.x, w.y]);
+  g.move([a], 30, 30); run(g, 1); assert.ok(!a.post); const x = w.x; run(g, 3); assert.equal(w.x, x); // bez jednoho zastaví
+  g.leave(w); run(g, 1); assert.ok(!b.post); assert.equal(g.pop(0), 8);
+  g.command([a, b], w); run(g, 15); assert.equal(g.crewOf(w).length, 2);
+  g.demolish(w); run(g, 1); assert.ok(!a.post && !b.post && a.hp > 0 && b.hp > 0);
+});
+
+test('vagón kryje před střelbou jen vlastní lidi v okruhu a jen před střelami', () => {
+  const lost = (dx, owner, type, wagons = 1) => {
+    const { g, w } = camp(); if (!wagons) g.demolish(w); if (wagons > 1) g.addUnit('vagon', 0, 36.5, 38.5);
+    const t = g.addUnit('pesak', owner, 36.5 + dx, 36.5), s = g.addUnit(type, 1 - owner, 36.5 + dx + 0.9, 36.5);
+    t.hp = t.maxHp = 1000; t.def = { ...t.def, attack: 0 }; g.setOrder(t, { type: 'guard' });
+    g.attack(s, t); run(g, 6.5); return 1000 - t.hp;
+  };
+  const full = lost(2, 0, 'kusnik', 0);
+  assert.ok(full > 0); assert.equal(lost(2, 0, 'kusnik'), full / 2); assert.equal(lost(2, 0, 'kusnik', 2), full / 2);
+  assert.equal(lost(6, 0, 'kusnik'), full); assert.equal(lost(2, 1, 'kusnik'), full);
+  assert.equal(lost(2, 0, 'pesak'), lost(2, 0, 'pesak', 0));
+});
+
+test('vagón neútočí ani s ostrými zbraněmi a nejezdí lesem', () => {
+  const { g, w } = camp(), foe = g.addUnit('vesnican', 1, 38, 36.5);
+  g.players[0].skills.add('zbrane').add('brneni'); g.applySkills(g.players[0]);
+  assert.deepEqual([w.def.attack, w.def.armor], [0, 3]);
+  g.attack(foe, w); run(g, 5); assert.equal(foe.hp, 30); assert.ok(w.hp < 300);
+  const f = belt(4, 60), v = f.addUnit('vagon', 0, 50.5, 26.5); for (let i = 0; i < 2; i++) f.setOrder(f.addUnit('pesak', 0, 50, 26), { type: 'guard' });
+  f.units.slice(-2).forEach((u) => { u.post = v.id; });
+  f.move([v], 50.5, 40.5);
+  for (let i = 0; i < 1200; i++) { f.tick(0.05); assert.notEqual(f.ground(v.x, v.y), VV.FOREST); }
+  assert.ok(Math.hypot(v.x - 50.5, v.y - 40.5) < 1, `${v.x} ${v.y}`);
+});

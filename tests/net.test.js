@@ -196,3 +196,23 @@ test('staveniště bez vesničanů čeká i u připojeného hráče a oba vidí 
   guest.order(1, { type: 'target', units: [u.id], target: site.id }); run(40);
   assert.equal(site.progress, 1); same(host, guest);
 });
+
+test('kasárna 2. úrovně, vagón, jeho posádku i krytí vidí oba hráči stejně', () => {
+  const { host, guest, run } = pair(5, ['fr', 'cz']);
+  for (const k in host.players[1].res) host.players[1].res[k] = 1000;
+  const s = new VV.AI(host, 1).findSpot('barracks', host.center(host.buildings[1])), b = host.addBuilding('barracks', 1, s.x, s.y, true), train = { type: 'train', id: b.id, unit: 'vagon' };
+  run(1);
+  assert.match(guest.order(1, train).error, /2\. úroveň/);
+  assert.ok(!guest.order(1, { type: 'upgrade', id: b.id }).error); run(41); same(host, guest);
+  assert.ok(!guest.order(1, train).error); run(23); same(host, guest);
+  const w = guest.units.find((u) => u.type === 'vagon'), [u, v] = guest.units.filter((x) => x.owner === 1 && x.def.worker);
+  const x0 = w.x, y0 = w.y, far = { type: 'move', units: [w.id], x: 36, y: 36 };
+  guest.order(1, far); run(2); assert.deepEqual([w.x, w.y], [x0, y0]);
+  guest.order(1, { type: 'target', units: [u.id, v.id], target: w.id }); run(20); same(host, guest);
+  assert.equal(guest.crewOf(w).length, 2);
+  guest.order(1, far); run(6, () => same(host, guest));
+  assert.ok(Math.hypot(w.x - x0, w.y - y0) > 3 && w.act === 'walk'); assert.deepEqual([u.x, u.y, u.act], [w.x, w.y, 'walk']);
+  assert.equal(guest.cover(u), 0.5);
+  host.order(0, { type: 'leave', id: w.id }); run(1); assert.equal(guest.crewOf(w).length, 2); // soupeř posádku nevyžene
+  guest.order(1, { type: 'leave', id: w.id }); run(1); same(host, guest); assert.equal(guest.crewOf(w).length, 0);
+});
