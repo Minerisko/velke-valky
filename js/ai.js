@@ -27,9 +27,7 @@
       const barracks = mine.filter((b) => b.type === 'barracks');
       this.economy(workers, town, barracks);
       this.construct(workers, mine, town, barracks);
-      this.study(workers, barracks);
-      // Až má čím bojovat, vylepší centrum a postaví u něj odstřelovací věže.
-      if (town && g.time > 420 && barracks.length > 1 && !this.saving) g.upgrade(town);
+      this.study(workers, barracks, town);
       this.recruit(workers, town, barracks);
       this.fight(army);
     }
@@ -109,10 +107,16 @@
     }
 
     // Jednou za čas na vylepšení našetří: vojáky pak chvíli necvičí, pokud ho zrovna nikdo neohrožuje.
-    study(workers, barracks) {
+    study(workers, barracks, town) {
       const g = this.game, p = g.players[this.id];
       this.saving = false;
       if (p.study || g.time < this.nextStudy || workers.length < 12 || !barracks.some((b) => b.progress >= 1)) return;
+      // Po prvním vylepšení přijde na řadu druhá úroveň centra, aby mohl stavět odstřelovací věže.
+      if (town && town.level < 2 && p.skills.size) {
+        if (town.up !== null) return;
+        if (!g.upgrade(town).error) this.nextStudy = g.time + 90; else this.saving = !this.threat();
+        return;
+      }
       const next = ['zbrane', 'nastroje', 'brneni', 'nuse', 'dril', 'boty', 'stavitele', 'zdi', 'strelci'].find((id) => !p.skills.has(id));
       if (!next) return;
       if (!g.study(this.id, next).error) this.nextStudy = g.time + 90; else this.saving = g.hasTown(this.id) && !this.threat();

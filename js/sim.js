@@ -331,11 +331,13 @@
       const beat = Math.floor(this.time / 0.25);
       if (beat !== this.fogBeat) { this.fogBeat = beat; this.updateFog(); }
       for (const p of this.players) if (p.ai) p.ai.update(dt);
-      this.checkEnd();
     }
 
+    // Kdo přijde o poslední dostavěné městské centrum, prohrál. Volá se hned po zničení centra,
+    // takže když padnou obě centra téměř naráz, prohrává ten, komu spadlo dřív.
     checkEnd() {
-      const alive = this.players.filter((p) => this.buildings.some((b) => b.owner === p.id));
+      if (this.winner !== null) return;
+      const alive = this.players.filter((p) => this.hasTown(p.id));
       if (alive.length === 1) { this.winner = alive[0].id; this.events.push({ type: 'end', winner: this.winner }); }
     }
 
@@ -475,7 +477,10 @@
           this.setOrder(t, { type: 'attack', target: by.id, home: { x: t.x, y: t.y } });
         }
       }
-      if (t.hp <= 0) this.kill(t, by);
+      if (t.hp <= 0) {
+        this.kill(t, by);
+        if (t.type === 'town') this.checkEnd();
+      }
     }
 
     kill(t, by) {

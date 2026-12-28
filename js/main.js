@@ -60,7 +60,7 @@
     const foe = net ? `${net.room.players[1 - me].name}, ${VV.COUNTRIES[enemy].name}` : VV.COUNTRIES[enemy].name;
     VV.drawShield($('my-shield').getContext('2d'), mine, 30, 32, 58);
     VV.current = { game, ui, renderer };
-    ui.toast(`Proti tobě stojí ${foe}. Znič všechny ${!net && enemy === 'os' ? 'její' : 'jeho'} budovy.`);
+    ui.toast(`Proti tobě stojí ${foe}. Znič ${!net && enemy === 'os' ? 'její' : 'jeho'} městské centrum a ubraň svoje.`);
   }
 
   // V síťové hře platí pauza pro oba a zrušit ji může kterýkoliv z hráčů.
@@ -80,7 +80,7 @@
     over = true; $('pause').hidden = $('wait').hidden = true;
     const p = game.players[me], won = winner === me, t = Math.floor(game.time);
     $('end-title').textContent = won ? 'Vítězství' : 'Porážka';
-    $('end-text').textContent = left ? 'Soupeř opustil hru.' : won ? 'Nepřítel přišel o poslední budovu. Země je tvoje.' : 'Přišel jsi o poslední budovu.';
+    $('end-text').textContent = left ? 'Soupeř opustil hru.' : won ? 'Nepřítel přišel o městské centrum. Země je tvoje.' : 'Přišel jsi o městské centrum.';
     $('end-stats').innerHTML = [['Čas', `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`], ['Vycvičeno', p.stats.trained], ['Zničeno', p.stats.killed], ['Nasbíráno', Math.floor(p.stats.gathered)]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
     $('b-again').hidden = left;
     $('end').hidden = false; (left ? $('b-menu') : $('b-again')).focus();

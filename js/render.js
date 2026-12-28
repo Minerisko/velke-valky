@@ -413,7 +413,7 @@
       const bar = (x, y, w, f, owner) => { g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(x - w / 2 - 1, y - 1, w + 2, 5.5); g.fillStyle = owner === this.me ? (f > 0.5 ? '#58c83c' : f > 0.25 ? '#e6b52c' : '#e0452c') : '#e0452c'; g.fillRect(x - w / 2, y, w * Math.max(0, f), 3.5); };
       for (const e of [...game.units, ...game.buildings]) {
         if (!(selected.has(e) || (e.hitT !== undefined && game.time - e.hitT < 3)) || !this.shown(e)) continue;
-        if (e.kind === 'unit') { const p = this.upos(e), [x, y] = this.toScreen(p.x, p.y); bar(x, y - (e.post ? 45 + VV.DECK * VV.RISE : e.def.mounted ? 58 : 45) * z, 20 * Math.max(0.8, z), e.hp / e.maxHp, e.owner); } else { const [x, y] = this.toScreen(e.x + e.w / 2, e.y + e.w / 2), h = VV.buildingModel(e.type, game.players[e.owner].country, e.level).h; bar(x, Math.max(48, y - (1 + (h * 0.72 - 1) * e.progress) * VV.RISE * z), (24 + e.w * 14) * z, e.hp / e.maxHp, e.owner); }
+        if (e.kind === 'unit') { const p = this.upos(e), [x, y] = this.toScreen(p.x, p.y); bar(x, y - (e.post ? 45 + VV.DECK * VV.RISE : e.def.mounted ? 58 : 45) * z, 20 * Math.max(0.8, z), e.hp / e.maxHp, e.owner); } else { const [x, y] = this.toScreen(e.x + e.w / 2, e.y + e.w / 2), h = VV.buildingModel(e.type, game.players[e.owner].country, e.level).h; bar(x, Math.max(48, y - (1 + (h * (e.def.post ? 1 : 0.72) - 1) * e.progress) * VV.RISE * z), (24 + e.w * 14) * z, e.hp / e.maxHp, e.owner); }
       }
     }
 

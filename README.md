@@ -28,7 +28,8 @@ Stáhni repozitář a otevři `index.html` v prohlížeči.
 - Tři suroviny: jídlo, dřevo a zlato.
 - **Strom vylepšení** (tlačítko nahoře nebo T): větve Hospodářství, Vojsko a Město. První vylepšení větve odemkne další dvě. Zkoumá se v městském centru, vždy jedno najednou, a platí pro celou zemi.
 - **Hra dvou hráčů přes internet** s lobby: kód hry, jména, výběr země, suroviny na začátku.
-- Počítačový protivník, který hraje podle stejných pravidel. Vyhrává ten, kdo zničí všechny budovy soupeře.
+- Počítačový protivník, který hraje podle stejných pravidel.
+- **Kdo přijde o městské centrum, prohrál**, i když mu zbývají jiné budovy a vojsko. Platí to pro hráče i počítač. Kdo má dostavěných center víc, prohraje až s posledním; rozestavěné se nepočítá.
 
 ## Hra s kamarádem
 
