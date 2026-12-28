@@ -17,6 +17,7 @@
     get country() { return this.game.players[this.me].country; }
     on(el, type, fn, opt = {}) { el.addEventListener(type, fn, { signal: this.ac.signal, ...opt }); }
     destroy() { this.ac.abort(); }
+    order(o) { return this.game.order(this.me, o); }
 
     bind() {
       const c = this.r.c;
@@ -37,7 +38,7 @@
         const b = mini.getBoundingClientRect(), t = this.r.miniToTile((e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height);
         if (t.x < 0 || t.y < 0 || t.x > VV.MAP_SIZE || t.y > VV.MAP_SIZE) return;
         const us = this.myUnits();
-        if (cmd && us.length) { this.game.move(us, t.x, t.y, this.attackMode); this.marker(t, '#7dff6a'); } else this.r.centerOn(t.x, t.y);
+        if (cmd && us.length) { this.order({ type: 'move', units: us.map((u) => u.id), x: t.x, y: t.y, attack: this.attackMode }); this.marker(t, '#7dff6a'); } else this.r.centerOn(t.x, t.y);
       };
       this.on(mini, 'pointerdown', (e) => { mini.setPointerCapture(e.pointerId); go(e, e.button === 2); });
       this.on(mini, 'pointermove', (e) => { if (e.buttons & 1) go(e); });
@@ -46,7 +47,7 @@
       this.on($('commands'), 'pointerleave', () => { $('tip').hidden = true; });
       this.on($('selection'), 'click', (e) => {
         const q = e.target.closest('[data-cancel]'), u = e.target.closest('[data-unit]');
-        if (q && this.sel[0]) this.game.cancelTrain(this.sel[0], +q.dataset.cancel);
+        if (q && this.sel[0]) this.order({ type: 'cancel', id: this.sel[0].id, index: +q.dataset.cancel });
         if (u) { const x = this.game.byId.get(+u.dataset.unit); if (x) this.select([x]); }
       });
       this.on($('b-idle'), 'click', () => this.idleWorker());
@@ -126,9 +127,9 @@
       const hit = this.r.pick(p.x, p.y), us = this.myUnits(), b = this.sel[0];
       if (us.length) {
         const ok = hit && !us.includes(hit) && (!attack || (hit.owner !== undefined && hit.owner !== this.me));
-        if (ok) { this.game.command(us, hit); const c = this.game.center(hit); this.marker(hit.kind === 'resource' ? { x: hit.x + 0.5, y: hit.y + 0.5 } : c, hit.owner !== undefined && hit.owner !== this.me ? '#ff5a48' : '#ffe28a'); } else { this.game.move(us, t.x, t.y, attack); this.marker(t, attack ? '#ff5a48' : '#7dff6a'); }
+        if (ok) { this.order({ type: 'target', units: us.map((u) => u.id), target: hit.id }); const c = this.game.center(hit); this.marker(hit.kind === 'resource' ? { x: hit.x + 0.5, y: hit.y + 0.5 } : c, hit.owner !== undefined && hit.owner !== this.me ? '#ff5a48' : '#ffe28a'); } else { this.order({ type: 'move', units: us.map((u) => u.id), x: t.x, y: t.y, attack }); this.marker(t, attack ? '#ff5a48' : '#7dff6a'); }
       } else if (b && b.kind === 'building' && b.owner === this.me && b.def.trains.length) {
-        b.rally = { x: t.x, y: t.y, target: hit && hit.kind === 'resource' ? hit.id : 0 }; this.marker(t, '#ffffff');
+        this.order({ type: 'rally', id: b.id, x: t.x, y: t.y, target: hit && hit.kind === 'resource' ? hit.id : 0 }); this.marker(t, '#ffffff');
       }
     }
 
@@ -137,7 +138,7 @@
       return { x: Math.round(t.x - w / 2), y: Math.round(t.y - w / 2) };
     }
     place(p, keep) {
-      const s = this.spotFor(p), res = this.game.placeBuilding(this.placing, s.x, s.y, this.me, this.myUnits());
+      const s = this.spotFor(p), res = this.order({ type: 'place', building: this.placing, x: s.x, y: s.y, units: this.myUnits().map((u) => u.id) });
       if (res.error) { this.toast(res.error, true); return; }
       if (!keep) this.cancelMode();
     }
@@ -217,15 +218,15 @@
           acts.push({ label: d.name, key: KEYS[i], cost: d.cost, desc: d.desc, pic: ['b', t], run: () => { if (!g.canAfford(this.me, d.cost)) this.toast('Nemáš dost surovin.', true); else { this.placing = t; this.dirty = true; } } });
         });
         if (us.some((u) => !u.def.worker)) acts.push({ label: 'Útočný pochod', key: 'A', glyph: '⚔', desc: 'Vojáci půjdou na místo a cestou zaútočí na vše nepřátelské.', run: () => { this.attackMode = true; this.dirty = true; } });
-        acts.push({ label: 'Zastavit', key: 'S', glyph: '■', desc: 'Jednotky nechají práce a zůstanou stát.', run: () => us.forEach((u) => g.stop(u)) });
+        acts.push({ label: 'Zastavit', key: 'S', glyph: '■', desc: 'Jednotky nechají práce a zůstanou stát.', run: () => this.order({ type: 'stop', units: us.map((u) => u.id) }) });
       } else if (b && b.kind === 'building' && b.owner === this.me && b.progress >= 1) {
         b.def.trains.forEach((t, i) => {
           const type = VV.unitType(p.country, t), d = VV.UNITS[type];
-          acts.push({ label: d.name, key: KEYS[i], cost: d.cost, desc: d.desc, pic: ['u', type], run: () => { const r = g.train(b, type); if (r.error) this.toast(r.error, true); this.dirty = true; } });
+          acts.push({ label: d.name, key: KEYS[i], cost: d.cost, desc: d.desc, pic: ['u', type], run: () => { const r = this.order({ type: 'train', id: b.id, unit: type }); if (r.error) this.toast(r.error, true); this.dirty = true; } });
         });
       }
       const own = this.sel.length === 1 && b.owner === this.me;
-      if (own && !this.placing) acts.push({ label: b.kind === 'unit' ? 'Propustit' : 'Zbourat', code: 'Delete', keyLabel: 'Del', glyph: '☠', desc: b.kind === 'unit' ? 'Odstraní jednotku.' : 'Zboří budovu. Suroviny se nevrátí.', run: () => { if (this.arm === b.id && performance.now() - this.armT < 2500) g.demolish(b); else { this.arm = b.id; this.armT = performance.now(); this.toast('Pro potvrzení stiskni ještě jednou.'); } } });
+      if (own && !this.placing) acts.push({ label: b.kind === 'unit' ? 'Propustit' : 'Zbourat', code: 'Delete', keyLabel: 'Del', glyph: '☠', desc: b.kind === 'unit' ? 'Odstraní jednotku.' : 'Zboří budovu. Suroviny se nevrátí.', run: () => { if (this.arm === b.id && performance.now() - this.armT < 2500) this.order({ type: 'demolish', id: b.id }); else { this.arm = b.id; this.armT = performance.now(); this.toast('Pro potvrzení stiskni ještě jednou.'); } } });
       this.actions = acts;
       const html = acts.map((a, i) => `<button data-i="${i}" class="${a.cost && !g.canAfford(this.me, a.cost) ? 'poor' : ''}" aria-label="${a.label}">${a.pic ? `<canvas width="112" height="88" data-pic="${a.pic.join('|')}"></canvas>` : `<b class="glyph">${a.glyph}</b>`}<kbd>${a.keyLabel || a.key}</kbd><span>${a.label}</span></button>`).join('');
       if (this.html('commands', html)) { $('tip').hidden = true; for (const c of $('commands').querySelectorAll('canvas')) { const [k, t] = c.dataset.pic.split('|'); VV.portrait(c, k, t, p.country); } }
