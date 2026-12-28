@@ -70,6 +70,19 @@ test('rozkazy připojeného hráče se provedou u zakladatele', () => {
   same(host, guest);
 });
 
+test('průchod lesem vidí oba hráči stejně', () => {
+  const { host, guest, run } = pair();
+  run(1);
+  const u = guest.units.find((x) => x.owner === 1);
+  const inner = guest.nearest(guest.resources, u, (r) => r.res === 'wood' && !guest.openResource(r));
+  guest.order(1, { type: 'move', units: [u.id], x: inner.x + 0.5, y: inner.y + 0.5 });
+  let steps = 0;
+  run(40, () => { const h = host.byId.get(u.id); if (host.ground(h.x, h.y) === VV.FOREST) steps++; same(host, guest); });
+  assert.ok(steps > 0);
+  assert.equal(host.byId.get(u.id).order.type, 'idle');
+  assert.equal(guest.ground(u.x, u.y), VV.FOREST);
+});
+
 test('soupeř nemůže ovládat cizí jednotky ani shodit hru nesmyslem', () => {
   const { host, run } = pair();
   const foe = host.units.find((u) => u.owner === 0), own = host.units.find((u) => u.owner === 1);

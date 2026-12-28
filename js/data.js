@@ -5,6 +5,7 @@
   VV.MAP_SIZE = 72;
   VV.POP_MAX = 60;
   VV.CARRY_MAX = 10;
+  VV.FOREST_SPEED = 0.5; // rychlost chůze mezi stromy proti volné zemi
   VV.START = { food: 200, wood: 200, gold: 100 };
 
   VV.RES = {
