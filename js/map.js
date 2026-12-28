@@ -96,6 +96,13 @@
     return Math.hypot(dx, dy);
   };
 
+  // Průchodnost políčka: 0 volno, SOLID neprůchozí (voda, budova, zlato, keř), FOREST strom, kolem kterého se dá pomalu projít.
+  const SOLID = VV.SOLID = 1, FOREST = VV.FOREST = 2;
+  const SLOW = 1 / VV.FOREST_SPEED;
+  // Kmeny stojí uprostřed políček, proto se lesem chodí po jejich rozích.
+  const spotIn = (blocked, i) => { const o = blocked[i] === FOREST ? 0.08 : 0.5; return { x: (i % N) + o, y: ((i / N) | 0) + o }; };
+  VV.hitsTrunk = (x, y) => Math.hypot(x - Math.floor(x) - 0.5, y - Math.floor(y) - 0.5) < 0.3;
+
   // Najde cestu z (sx,sy) k obdélníku r tak, aby byl konec nejvýš `reach` od něj.
   // Když se tam dojít nedá, vrátí cestu na nejbližší dosažitelné místo.
   VV.findPath = function (blocked, sx, sy, r, reach) {
@@ -126,52 +133,55 @@
       }
       return top;
     };
-    const h = (x, y) => Math.max(0, VV.rectDist(x + 0.5, y + 0.5, r) - reach);
+    const h = (i) => { const p = spotIn(blocked, i); return Math.max(0, VV.rectDist(p.x, p.y, r) - reach); };
     gCost[start] = 0; from[start] = -1; mark[start] = stamp;
-    push(start, h(start % N, (start / N) | 0));
+    push(start, h(start));
     let best = start, bestH = Infinity, reached = false;
     while (heap.length) {
       const i = pop();
       if (closed[i] === stamp) continue;
       closed[i] = stamp;
-      const x = i % N, y = (i / N) | 0, d = h(x, y);
+      const x = i % N, y = (i / N) | 0, d = h(i), wood = blocked[i] === FOREST;
       if (d < bestH) { bestH = d; best = i; }
-      if (d <= 0.001 && !blocked[i]) { best = i; reached = true; break; }
+      if (d <= 0.001 && blocked[i] !== SOLID) { best = i; reached = true; break; }
       for (const [dx, dy, c] of DIRS) {
         const nx = x + dx, ny = y + dy;
         if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
         const j = ny * N + nx;
-        if (blocked[j] || closed[j] === stamp) continue;
-        if (dx && dy && (blocked[y * N + nx] || blocked[ny * N + x])) continue;
-        const g = gCost[i] + c;
+        if (blocked[j] === SOLID || closed[j] === stamp) continue;
+        const wood2 = blocked[j] === FOREST;
+        if (dx && dy && (wood || wood2 || blocked[y * N + nx] || blocked[ny * N + x])) continue;
+        const g = gCost[i] + c * ((wood ? SLOW : 1) + (wood2 ? SLOW : 1)) / 2;
         if (mark[j] === stamp && g >= gCost[j]) continue;
         mark[j] = stamp; gCost[j] = g; from[j] = i;
-        push(j, g + h(nx, ny));
+        push(j, g + h(j));
       }
     }
     const tiles = [];
-    for (let i = best; i !== -1 && i !== start; i = from[i]) tiles.push({ x: (i % N) + 0.5, y: ((i / N) | 0) + 0.5 });
+    for (let i = best; i !== -1 && i !== start; i = from[i]) tiles.push({ ...spotIn(blocked, i), g: gCost[i] });
     tiles.reverse();
-    // Narovnání cesty: přeskočí body, mezi kterými je volná přímka.
+    // Narovnání cesty: přeskočí body, mezi kterými je volná přímka. Lesem jen tehdy, když to není pomalejší.
     const path = [];
-    let cur = { x: sx, y: sy }, k = 0;
+    let cur = { x: sx, y: sy, g: 0 }, k = 0;
     while (k < tiles.length) {
       let n = k;
-      while (n + 1 < tiles.length && n - k < 24 && clearLine(blocked, cur, tiles[n + 1])) n++;
-      path.push(tiles[n]); cur = tiles[n]; k = n + 1;
+      while (n + 1 < tiles.length && n - k < 24 && clearLine(blocked, cur, tiles[n + 1], tiles[n + 1].g - cur.g)) n++;
+      path.push({ x: tiles[n].x, y: tiles[n].y }); cur = tiles[n]; k = n + 1;
     }
     return { path, reached };
   };
 
-  function clearLine(blocked, a, b) {
+  function clearLine(blocked, a, b, budget) {
     const d = Math.hypot(b.x - a.x, b.y - a.y), steps = Math.ceil(d * 5);
     if (!d) return true;
     const ox = (-(b.y - a.y) / d) * 0.28, oy = ((b.x - a.x) / d) * 0.28;
+    let wood = 0;
     for (let i = 1; i <= steps; i++) {
       const x = a.x + ((b.x - a.x) * i) / steps, y = a.y + ((b.y - a.y) * i) / steps;
-      if (blocked[Math.floor(y + oy) * N + Math.floor(x + ox)] || blocked[Math.floor(y - oy) * N + Math.floor(x - ox)]) return false;
+      if (blocked[Math.floor(y + oy) * N + Math.floor(x + ox)] === SOLID || blocked[Math.floor(y - oy) * N + Math.floor(x - ox)] === SOLID) return false;
+      if (blocked[Math.floor(y) * N + Math.floor(x)] === FOREST) { if (VV.hitsTrunk(x, y)) return false; wood++; }
     }
-    return true;
+    return !wood || d * (1 + (wood / steps) * (SLOW - 1)) <= budget + 0.01;
   }
 
   VV.createMap = function (seed) {

@@ -10,6 +10,7 @@ Stáhni repozitář a otevři `index.html` v prohlížeči.
 
 - **3D grafika**: budovy, lidé, stromy i krajina jsou 3D modely se stíny, pohled zůstává shora.
 - Náhodná mapa s lesy a jezery, mlha války a minimapa.
+- Lesem se dá projít mezi stromy, ale jen poloviční rychlostí. Stavět se v něm nedá.
 - **Tři země**, každá má vlastní vzhled budov, bonus a zvláštní jednotku:
 
   | Země | Bonus | Zvláštní jednotka | Jezdec |
