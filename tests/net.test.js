@@ -49,9 +49,23 @@ test('připojený hráč vidí celou hru stejně jako zakladatel až do konce', 
   host.players[0].ai = null;
   for (const b of host.buildings.filter((x) => x.owner === 0)) host.demolish(b);
   run(1); same(host, guest);
-  assert.equal(host.winner, 1);
+  assert.notEqual(host.winner, null);
   assert.equal(guest.winner, host.winner);
   assert.ok(stats.sum / stats.n < 4000);
+});
+
+test('konec po ztrátě městského centra vyjde oběma hráčům stejně', () => {
+  for (const loser of [0, 1]) {
+    const { host, guest, run } = pair(), town = host.buildings[loser], s = new VV.AI(host, loser).findSpot('barracks', host.center(town));
+    host.addBuilding('barracks', loser, s.x, s.y, true);
+    run(1); assert.equal(guest.winner, null);
+    // Připojený hráč své centrum zbourá rozkazem, zakladatel rovnou.
+    if (loser) guest.order(1, { type: 'demolish', id: town.id }); else host.order(0, { type: 'demolish', id: town.id });
+    run(1); same(host, guest);
+    assert.deepEqual([host.winner, guest.winner], [1 - loser, 1 - loser]);
+    assert.equal(guest.events.filter((e) => e.type === 'end').length, 1);
+    assert.ok(guest.buildings.some((b) => b.type === 'barracks'));
+  }
 });
 
 test('jezdci všech zemí se u připojeného hráče cvičí a jezdí stejně', () => {

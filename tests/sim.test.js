@@ -219,6 +219,35 @@ test('vojáci zničí nepřátelské centrum a hra skončí vítězstvím', () =
   assert.equal(g.winner, 0);
 });
 
+test('kdo přijde o městské centrum, prohrál, i když má další budovy a vojsko', () => {
+  for (const loser of [0, 1]) {
+    const g = make(), town = g.buildings[loser], s = new VV.AI(g, loser).findSpot('barracks', g.center(town));
+    const b = g.addBuilding('barracks', loser, s.x, s.y, true); g.addUnit('pesak', loser, town.x - 1, town.y - 1);
+    run(g, 1); assert.equal(g.winner, null);
+    g.demolish(town); run(g, 1);
+    assert.equal(g.winner, 1 - loser);
+    assert.ok(g.buildings.includes(b));
+    assert.equal(g.events.filter((e) => e.type === 'end').length, 1);
+  }
+});
+
+test('ztráta jiných budov hru neukončí, druhé centrum zachrání jen dostavěné', () => {
+  for (const done of [true, false]) {
+    const g = make(), town = g.buildings[0], ai = new VV.AI(g, 0), place = (type, ok) => { const s = ai.findSpot(type, g.center(town)); return g.addBuilding(type, 0, s.x, s.y, ok); };
+    g.demolish(place('barracks', true)); assert.equal(g.winner, null);
+    const second = place('town', done);
+    g.demolish(town); assert.equal(g.winner, done ? null : 1);
+    g.demolish(second); assert.equal(g.winner, 1);
+  }
+});
+
+test('když padnou obě centra naráz, prohrává to, které spadlo dřív', () => {
+  const g = make(), [a, b] = g.buildings;
+  g.demolish(b); g.demolish(a); run(g, 1);
+  assert.equal(g.winner, 0);
+  assert.equal(g.events.filter((e) => e.type === 'end').length, 1);
+});
+
 test('vylepšení stojí suroviny, trvá, hlídá pořadí a platí pro celou zemi', () => {
   const g = make(), p = g.players[0], u = mine(g)[0], soldier = g.addUnit('pesak', 0, u.x, u.y), town = g.buildings[0];
   for (const k in p.res) p.res[k] = 1000;

@@ -19,14 +19,16 @@ Stáhni repozitář a otevři `index.html` v prohlížeči.
   | Francouzské království | jídlo o 25 % rychleji | Kušník | Jízdní zvěd (dál vidí) |
   | Osmanská říše | výcvik vojáků o 25 % rychleji | Janičář | Akindži (nejrychlejší) |
 
-- **Tři budovy**: Městské centrum (vesničané, sklad surovin, obrana), Dům (+5 obyvatel), Kasárna (vojáci).
+- **Budovy**: Městské centrum (vesničané, sklad surovin, obrana), Dům (+5 obyvatel), Kasárna (vojáci).
+- **Hradby a brána**: hradby se stavějí tažením po mapě a samy se napojí. Brána pouští jen vlastní lidi a dá se vsadit i do hotových hradeb. Vojáci v útočném pochodu hradby prorazí, jen když jim stojí v cestě.
 - **Lehký jezdec** v kasárnách každé země: rychlý průzkumník, daleko vidí, v boji je slabší než pěšák.
 - Stavba po krocích: výkop, zdi v lešení, krov, krytina, každý kámen a taška zvlášť; u větších budov pracuje jeřáb.
 - Vesničané a vesničanky ve čtyřech podobách pro každou zemi, s nářadím a nákladem.
 - Tři suroviny: jídlo, dřevo a zlato.
 - **Strom vylepšení** (tlačítko nahoře nebo T): větve Hospodářství, Vojsko a Město. První vylepšení větve odemkne další dvě. Zkoumá se v městském centru, vždy jedno najednou, a platí pro celou zemi.
 - **Hra dvou hráčů přes internet** s lobby: kód hry, jména, výběr země, suroviny na začátku.
-- Počítačový protivník, který hraje podle stejných pravidel. Vyhrává ten, kdo zničí všechny budovy soupeře.
+- Počítačový protivník, který hraje podle stejných pravidel.
+- **Kdo přijde o městské centrum, prohrál**, i když mu zbývají jiné budovy a vojsko. Platí to pro hráče i počítač. Kdo má dostavěných center víc, prohraje až s posledním; rozestavěné se nepočítá.
 
 ## Hra s kamarádem
 
@@ -47,7 +49,8 @@ Hru počítá prohlížeč zakladatele, druhý hráč posílá rozkazy a dostáv
 | Pravé tlačítko | jít, sbírat, stavět, útočit; u budovy nastaví shromaždiště |
 | Šipky, okraj obrazovky, prostřední tlačítko | posun mapy |
 | Kolečko | přiblížení |
-| Q W E | tlačítka v panelu (stavba, výcvik) |
+| Q W E R D | tlačítka v panelu (stavba, výcvik) |
+| Tažení s vybranými hradbami | postaví hradby v čáře, Shift nechá stavbu hradeb zapnutou |
 | A / S | útočný pochod / zastavit |
 | T | strom vylepšení |
 | H / I / M | městské centrum / nečinný vesničan / celé vojsko |

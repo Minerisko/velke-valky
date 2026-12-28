@@ -391,6 +391,8 @@
   function rampart(g, a, b, st, k) {
     const r = [a, -THICK, b, THICK], len = b - a, n = Math.max(1, Math.round(len / 0.25));
     for (const s of ['back', 'front']) side(g, s, r, (l) => wall(g, l, 0, WALL_H, st, k === 'os' ? 'plaster' : 'stone', []));
+    // Kameny přes spáru mezi díly, aby zdivo pokračovalo
+    if (k !== 'os') for (let i = 0; i < 7; i += 2) for (const u of [a, b]) for (const z of [-1, 1]) g.box(u + (u === a ? 0.055 : -0.055), (i + 0.5) * (WALL_H / 7), z * (THICK - 0.009), 0.11, WALL_H / 7 - 0.013, 0.05, st.stone, { skip: 'ulr' });
     g.box((a + b) / 2, WALL_H - 0.02, 0, len, 0.07, THICK * 2 + 0.09, st.trim); g.box((a + b) / 2, WALL_H + 0.02, 0, len, 0.03, THICK * 2 - 0.08, blend(st.stone, '#5f4a30', 0.3));
     for (const z of [-1, 1]) for (let i = 0; i < n; i++) merlon(g, a + ((i + 0.5) * len) / n, WALL_H + 0.015, z * THICK, (len / n) * 0.56, 0.15, st);
   }
