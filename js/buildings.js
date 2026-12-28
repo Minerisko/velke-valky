@@ -162,7 +162,7 @@
     const rows = Math.round(h / 0.13);
     for (let i = 0; i < rows; i++) {
       const y0 = y + (h * i) / rows, ra = r * (1 - i / rows), rb = r * (1 - (i + 1) / rows), n = Math.max(6, Math.round((ra * 6.28) / 0.12));
-      g.cyl(x, y0, z, ra * 0.96, rb * 0.96 + 1e-3, h / rows, 12, '#33404f');
+      g.cyl(x, y0, z, ra * 0.96, rb * 0.96 + 1e-3, h / rows, 12, blend(st.roof, '#000000', 0.65));
       for (let k = 0; k < n; k++) { const q = ((k + (i % 2) / 2) / n) * 6.283; g.in(x + Math.cos(q) * (ra + rb) * 0.5, y0 + h / rows / 2, z + Math.sin(q) * (ra + rb) * 0.5, Math.PI / 2 - q, () => g.box(0, 0.004, 0.006, (ra * 6.28) / n - 0.006, 0.02, (h / rows) * 1.35, st.roof, { j: 0.13, skip: 'ub' }), Math.atan2(h, r) - 0.09); }
     }
     g.piece(x, y + h, z, () => { g.cyl(x, y + h - 0.04, z, 0.02, 0.008, 0.18, 6, GOLD, { shine: 1 }); g.ball(x, y + h + 0.03, z, 0.03, 0.03, 0.03, GOLD, { shine: 1 }); });
