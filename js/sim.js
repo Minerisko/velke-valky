@@ -253,6 +253,7 @@
       if (!u.def.worker) return;
       const last = u.order.type === 'gather' ? { ...u.order, state: 'go' } : u.lastGather;
       this.setOrder(u, { type: 'build', target: b.id });
+      b.waiting = false;
       u.lastGather = last;
     }
     stop(u) { if (!u.post) this.setOrder(u, { type: 'idle' }); }
@@ -301,6 +302,7 @@
       const old = def.gate && this.ownWall(x, y, owner);
       if (old) { this.byId.delete(old.id); this.buildings.splice(this.buildings.indexOf(old), 1); this.occupy(old, false); }
       const b = this.addBuilding(type, owner, x, y);
+      b.waiting = !builders.some((u) => u.def.worker);
       for (const u of builders) this.build(u, b);
       return { building: b };
     }
@@ -326,6 +328,7 @@
         this.pay(owner, VV.BUILDINGS.wall.cost);
         return this.addBuilding('wall', owner, t.x, t.y);
       });
+      if (!builders.some((u) => u.def.worker)) for (const b of parts) b.waiting = true;
       // Stavitelé se rozdělí po délce, na další díl pak přejdou sami.
       builders.forEach((u, i) => this.build(u, parts[Math.floor((i * parts.length) / builders.length)]));
       return { buildings: parts };
@@ -616,7 +619,7 @@
 
     updateBuild(u, o, dt) {
       const b = this.byId.get(o.target);
-      if (!b || (b.progress >= 1 && b.hp >= b.maxHp)) { this.afterBuild(u); return; }
+      if (!b || (b.progress >= 1 && b.hp >= b.maxHp)) { this.afterBuild(u, b); return; }
       if (this.dist(u, b) > REACH) {
         if (!u.path && !this.goTo(u, this.rect(b), 0.75) && !u.path.length) { this.stop(u); return; }
         this.follow(u, dt);
@@ -641,8 +644,10 @@
       }
     }
 
-    afterBuild(u) {
-      const site = this.nearest(this.buildings, u, (b) => b.owner === u.owner && b.progress < 1, 10);
+    // Na staveniště bez přiřazených lidí (waiting) nikdo sám nejde. Jen u hradeb stačí poslat někoho na jeden díl.
+    afterBuild(u, done) {
+      const walls = !!done && !!done.def.barrier;
+      const site = this.nearest(this.buildings, u, (b) => b.owner === u.owner && b.progress < 1 && (!b.waiting || (walls && b.def.barrier)), 10);
       if (site) { this.build(u, site); return; }
       const last = u.lastGather;
       this.setOrder(u, last ? { ...last, state: 'go' } : { type: 'idle' });
