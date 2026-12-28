@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 globalThis.THREE = new Function(fs.readFileSync(path.join(__dirname, '../js/vendor/three.min.js'), 'utf8') + '\nreturn THREE;')();
-for (const f of ['data', 'map', 'gfx', 'buildings', 'nature', 'people', 'skills']) require('../js/' + f + '.js');
+for (const f of ['data', 'map', 'gfx', 'buildings', 'towns', 'nature', 'people', 'skills']) require('../js/' + f + '.js');
 const VV = globalThis.VV;
 
 function check(geo, name, max) {

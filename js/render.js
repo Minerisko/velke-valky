@@ -227,7 +227,7 @@
       h.body = mesh(model.geo, VV.MAT.solid);
       if (b.progress < 1) {
         h.mat = VV.buildMaterial(); h.body.material = h.mat.m; h.body.customDepthMaterial = h.mat.d;
-        h.scaf = mesh(VV.scaffoldModel(b.type, this.game.players[b.owner].country), h.mat.m); h.scaf.customDepthMaterial = h.mat.d;
+        h.scaf = mesh(VV.scaffoldModel(b.type, country), h.mat.m); h.scaf.customDepthMaterial = h.mat.d;
         if (b.w > 2) { h.crane = VV.craneModel(b.w); h.crane.root.position.set(b.w * 0.66, 0, b.w * 0.66); root.add(h.crane.root); }
       }
       for (const f of model.flags) { const m = new T.Mesh(shapes().cloth, this.clothOf(b.owner)); m.customDepthMaterial = VV.clothDepth; m.castShadow = true; m.rotation.y = 0.6; m.position.set(f.x, f.y, f.z); const s = b.w > 2 ? 1.15 : 0.9; m.scale.set(s, s, s); root.add(m); h.flags.push(m); }
@@ -287,7 +287,7 @@
         if (b.def.gate) this.gate(h, b, dt);
         const hurt = 1 - b.hp / b.maxHp;
         if (hurt > 0.35 && b.type !== 'wall') for (let i = 0, n = Math.ceil((hurt - 0.3) * 7); i < n; i++) {
-          const a = 0.1 + ((i * 0.618 + b.id * 0.31) % 1) * 0.8, s = i % 2, walls = (VV.SHELL[b.type + g.players[b.owner].country] || VV.SHELL[b.type]).r, r = walls[(i + (walls.length > 1 ? 1 : 0)) % walls.length]; // plameny šlehají ze zdí a střech
+          const a = 0.1 + ((i * 0.618 + b.id * 0.31) % 1) * 0.8, s = i % 2, walls = VV.shell(b.type, g.players[b.owner].country).r, r = walls[(i + (walls.length > 1 ? 1 : 0)) % walls.length]; // plameny šlehají ze zdí a střech
           const x = b.x + (s ? r[0] + (r[2] - r[0]) * a : r[2] + 0.02), z = b.y + (s ? r[3] + 0.02 : r[1] + (r[3] - r[1]) * a), y = r[4] * (0.45 + ((i * 0.37) % 1) * 0.6), k = 0.2 + hurt * 0.12, w = Math.sin(this.time * 11 + i * 2);
           for (const [dx, dz, q] of [[0, 0, 1], [0.09, -0.06, 0.65], [-0.07, 0.09, 0.55]]) this.flameB.add(place(x + dx, y, z + dz, this.time * 3 + i, k * q, k * q * (1.15 + w * 0.22), k * q));
           if (Math.random() < dt * 3.5) this.puffs.push({ x, y: y + 0.4, z, vx: 0.15, vy: 0.55 + Math.random() * 0.3, vz: -0.1, t: 0, life: 2.6, r: 0.1 + Math.random() * 0.1, c: 0.13 + Math.random() * 0.1 });
