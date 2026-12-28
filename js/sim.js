@@ -192,8 +192,9 @@
     visible(p, e) { const c = this.center(e); return this.players[p].fog[Math.floor(c.y) * N + Math.floor(c.x)] === 2; }
 
     canPlace(type, x, y, owner) {
-      const w = VV.BUILDINGS[type].size;
-      if (x < 1 || y < 1 || x + w > N - 1 || y + w > N - 1) return false;
+      // Hradby a brána smí až na okraj mapy, jinak by se daly obejít. Kolem ostatních budov tam zůstává cesta.
+      const { size: w, barrier } = VV.BUILDINGS[type], edge = barrier ? 0 : 1;
+      if (x < edge || y < edge || x + w > N - edge || y + w > N - edge) return false;
       for (let j = y; j < y + w; j++) for (let i = x; i < x + w; i++) {
         if (!this.players[owner].fog[j * N + i]) return false;
         if (this.blocked[j * N + i] && !(VV.BUILDINGS[type].gate && this.ownWall(i, j, owner))) return false;
