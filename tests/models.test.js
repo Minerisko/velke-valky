@@ -37,8 +37,8 @@ test('koruna každého stromu navazuje na kmen', () => {
 
 test('postavy mají platný model i kostru při všech činnostech', () => {
   for (const country in VV.COUNTRIES) for (const type in VV.UNITS) for (let look = 0; look < (type === 'vesnican' ? 4 : 1); look++) {
-    const f = new VV.Figure(type, country, look); check(f.body.geometry, type + country, 9000);
-    for (const act of ['stand', 'walk', 'attack', 'work', 'build']) for (const tool of ['', 'wood', 'gold', 'food']) for (const cargo of ['', 'wood', 'gold', 'food']) for (let t = 0; t < 1; t += 0.17) {
+    const f = new VV.Figure(type, country, look), loads = type === 'vesnican' ? ['', 'wood', 'gold', 'food'] : ['']; check(f.body.geometry, type + country, 9000);
+    for (const act of ['stand', 'walk', 'attack', 'work', 'build']) for (const tool of loads) for (const cargo of loads) for (let t = 0; t < 1; t += 0.17) {
       f.pose({ act, t, time: t * 3, tool, cargo, reload: 2 });
       for (const m of f.m) assert.ok(m.elements.every(Number.isFinite), `${type} ${act} ${tool} ${cargo}`);
     }

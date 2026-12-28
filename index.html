@@ -94,24 +94,45 @@
   </section>
 </div>
 
-<script src="js/data.js"></script>
-<script src="js/map.js"></script>
-<script src="js/sim.js"></script>
-<script src="js/orders.js"></script>
-<script src="js/sync.js"></script>
-<script src="js/ai.js"></script>
-<script src="js/vendor/three.min.js"></script>
-<script src="js/gfx.js"></script>
-<script src="js/buildings.js"></script>
-<script src="js/nature.js"></script>
-<script src="js/people.js"></script>
-<script src="js/terrain.js"></script>
-<script src="js/shield.js"></script>
-<script src="js/portrait.js"></script>
-<script src="js/render.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/vendor/peerjs.min.js"></script>
-<script src="js/net.js"></script>
-<script src="js/main.js"></script>
+<script>
+// Web si soubory pamatuje i po vydání nové verze. Než se hra spustí, prohlížeč se proto
+// u každého zeptá, jestli je pořád aktuální (nezměněné se znovu nestahují).
+(async () => {
+  const scripts = [
+    'js/data.js',
+    'js/map.js',
+    'js/sim.js',
+    'js/orders.js',
+    'js/sync.js',
+    'js/ai.js',
+    'js/vendor/three.min.js',
+    'js/gfx.js',
+    'js/buildings.js',
+    'js/nature.js',
+    'js/people.js',
+    'js/terrain.js',
+    'js/shield.js',
+    'js/portrait.js',
+    'js/render.js',
+    'js/ui.js',
+    'js/vendor/peerjs.min.js',
+    'js/net.js',
+    'js/main.js',
+  ];
+  const css = document.querySelector('link[rel=stylesheet]');
+  if (location.protocol.startsWith('http')) {
+    const check = (url) => fetch(url, { cache: 'no-cache', signal: AbortSignal.timeout(8000) }).then((r) => r.blob()).catch(() => {});
+    await Promise.all([location.pathname, 'css/style.css', ...scripts].map(check));
+    const fresh = css.cloneNode();
+    fresh.onload = () => css.remove();
+    css.after(fresh);
+  }
+  for (const src of scripts) {
+    const s = document.createElement('script');
+    s.src = src; s.async = false; // zachová pořadí
+    document.body.append(s);
+  }
+})();
+</script>
 </body>
 </html>
