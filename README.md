@@ -18,6 +18,8 @@ Stáhni repozitář a otevři `index.html` v prohlížeči.
   | Osmanská říše | výcvik vojáků o 25 % rychleji | Janičář |
 
 - **Tři budovy**: Městské centrum (vesničané, sklad surovin, obrana), Dům (+5 obyvatel), Kasárna (vojáci).
+- Stavba po krocích: výkop, zdi v lešení, krov, krytina; u větších budov pracuje jeřáb.
+- Vesničané a vesničanky ve čtyřech podobách pro každou zemi, s nářadím a nákladem.
 - Tři suroviny: jídlo, dřevo a zlato.
 - **Hra dvou hráčů přes internet** s lobby: kód hry, jména, výběr země, suroviny na začátku.
 - Počítačový protivník, který hraje podle stejných pravidel. Vyhrává ten, kdo zničí všechny budovy soupeře.

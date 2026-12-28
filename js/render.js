@@ -55,7 +55,7 @@
       this.fogC = VV.canvas(N + 2, N + 2); this.fogG = this.fogC.getContext('2d');
       this.fogImg = this.fogG.createImageData(N, N); this.fogA = new Float32Array(N * N).fill(1);
       this.fogG.fillStyle = 'rgb(7,6,4)'; this.fogG.fillRect(0, 0, N + 2, N + 2);
-      this.smoke = []; this.markers = []; this.last = 0;
+      this.smoke = []; this.sites = new WeakMap(); this.markers = []; this.last = 0;
       this.waves = [];
       const rnd = VV.rng(game.map.seed + 9);
       for (let i = 0; i < 1500 && this.waves.length < 260; i++) { const x = rnd() * N, y = rnd() * N; if (VV.waterLevel(x, y, game.map.seed) > 0.025) this.waves.push({ x, y, t: rnd() * 6.28 }); }
@@ -156,7 +156,7 @@
       for (const it of items) if (it.e && it.e.maxHp) {
         const e = it.e; if (!selected.has(e) && !(e.hitT !== undefined && game.time - e.hitT < 3)) continue;
         if (e.kind === 'unit') this.bar(it.x, it.y - 40, 20, e.hp / e.maxHp, e.owner);
-        else { const s = this.spriteOf(e); this.bar(it.x, it.y + e.w * HH - (e.progress < 1 ? 40 : s.oy * 0.72), 24 + e.w * 14, e.hp / e.maxHp, e.owner); }
+        else { const s = this.spriteOf(e); this.bar(it.x, it.y + e.w * HH - (40 + (s.oy * 0.72 - 40) * e.progress), 24 + e.w * 14, e.hp / e.maxHp, e.owner); }
       }
       this.markers = this.markers.filter((m) => (m.t += dt) < 0.6);
       for (const m of this.markers) {
@@ -184,12 +184,11 @@
       if (u.act === 'attack' && u.def.range && u.actT > 1.2) phase = 0.9;
       if (u.act === 'attack' && !u.def.range) phase = (phase + 0.62) % 1; // úder dopadne ve chvíli zásahu
       const tool = u.def.worker && u.act === 'work' ? u.order.res || '' : '';
-      const s = VV.unitSprite(u.type, this.game.players[u.owner].country, dir, u.act, phase, tool), g = this.g;
+      const g = this.g, worker = u.def.worker, cargo = worker && u.carry && u.carry.n > 3 && (u.act === 'walk' || u.act === 'stand') ? u.carry.res : '';
+      if (worker && u.act === 'stand') phase = (u.actT * 0.28 + u.id * 0.37) % 1;
+      if (u.act === 'build' && phase > 0.68 && phase < 0.76 && Math.random() < 0.25) this.dust(x + Math.cos(dir * Math.PI / 4) * 13, y + Math.sin(dir * Math.PI / 4) * 7 - 9, 1.5);
+      const s = VV.unitSprite(u.type, this.game.players[u.owner].country, dir, u.act, phase, tool, worker ? u.id % 4 : 0, cargo);
       g.drawImage(s.c, x - s.ox, y - s.oy, s.w, s.h);
-      if (u.carry && u.carry.n > 3 && u.act !== 'work') {
-        g.fillStyle = { wood: '#8a5c31', gold: '#f0c23c', food: '#b01f45' }[u.carry.res];
-        if (u.carry.res === 'wood') { g.fillRect(x - 7, y - 24, 14, 3); g.fillStyle = '#a87640'; g.fillRect(x - 6, y - 26.5, 13, 2.5); } else { for (const [a, b] of [[-3, 0], [0, -1.5], [3, 0]]) { g.beginPath(); g.arc(x + a, y - 12 + b, 2.3, 0, 7); g.fill(); } }
-      }
     }
     flag(x, y, now, owner, pole) {
       const g = this.g, c = VV.COUNTRIES[this.game.players[owner].country];
@@ -201,21 +200,23 @@
     building(b, x, y, now, dt) {
       const g = this.g, country = this.game.players[b.owner].country, s = this.spriteOf(b);
       if (b.progress < 1) {
-        const f = VV.buildingSprite(b.type, country, true); g.drawImage(f.c, x - f.ox, y - f.oy, f.w, f.h);
-        const k = Math.max(0, (b.progress - 0.12) / 0.88);
-        if (k > 0) { // stavba roste odspodu
-          const base = s.oy + b.w * HH * 2, cut = base * (1 - k);
-          g.save(); g.beginPath(); g.rect(x - s.ox, y - s.oy + cut, s.w, s.h - cut); g.clip(); g.drawImage(s.c, x - s.ox, y - s.oy, s.w, s.h); g.restore();
-          g.strokeStyle = '#7a5630'; g.lineWidth = 2.2; g.beginPath();
-          const top = 14 + k * 46 + b.w * 5;
-          for (const [a, c] of [[0.12, b.w - 0.12], [b.w / 2, b.w - 0.12], [b.w - 0.12, b.w - 0.12], [b.w - 0.12, b.w / 2], [b.w - 0.12, 0.12]]) { const px = x + (a - c) * HW, py = y + (a + c) * HH; g.moveTo(px, py); g.lineTo(px, py - top); }
-          for (const h of [0.45, 0.9]) { g.moveTo(x + (0.24 - b.w) * HW, y + b.w * HH - top * h); g.lineTo(x, y + (b.w * 2 - 0.24) * HH - top * h); g.lineTo(x + (b.w - 0.24) * HW, y + b.w * HH - top * h); }
-          g.stroke();
+        const f = VV.siteSprite(b.type, country, b.progress), busy = this.siteTick(b, dt);
+        g.drawImage(f.c, x - f.ox, y - f.oy, f.w, f.h);
+        if (b.w > 2) this.crane(b, x, y);
+        if (busy && Math.random() < dt * 2.2 * b.w) { // prach kolem zdí
+          const u = Math.random() * b.w, [a, c] = Math.random() < 0.5 ? this.world(u, b.w - 0.1) : this.world(b.w - 0.1, u);
+          this.dust(x + a, y + c - 2, 3 + Math.random() * 3);
         }
         return;
       }
       g.drawImage(s.c, x - s.ox, y - s.oy, s.w, s.h);
-      for (const f of s.flags) this.flag(x + f.x, y + f.y, now, b.owner);
+      const site = this.sites.get(b);
+      if (site && site.done === undefined) { // právě dostavěno
+        site.done = this.game.time;
+        for (let i = 0; i < b.w * 9; i++) { const u = Math.random() * b.w, [a, c] = i % 2 ? this.world(u, b.w) : this.world(b.w, u); this.dust(x + a, y + c, 5 + Math.random() * 6); }
+      }
+      const raise = site ? Math.max(0, 1 - (this.game.time - site.done) / 1.4) : 0; // vztyčení vlajky
+      for (const f of s.flags) this.flag(x + f.x, y + f.y + raise * 14, now, b.owner);
       const hurt = 1 - b.hp / b.maxHp;
       if (hurt > 0.35) {
         const n = Math.ceil((hurt - 0.3) * 6);
@@ -226,6 +227,36 @@
         }
       }
     }
+    // Hodiny stavby běží, jen když na ní někdo pracuje. Vrací, jestli se staví.
+    siteTick(b, dt) {
+      const time = this.game.time;
+      let s = this.sites.get(b);
+      if (!s) this.sites.set(b, (s = { progress: b.progress, at: -9, time, clock: 0 }));
+      if (b.progress > s.progress) { s.progress = b.progress; s.at = time; }
+      if (time > s.time) s.moved = 0; else s.moved = (s.moved || 0) + dt; // pauza zastaví i jeřáb
+      s.time = time;
+      const busy = time - s.at < 0.3 && s.moved < 0.2;
+      if (busy) s.clock += dt;
+      return busy;
+    }
+    dust(x, y, r) { this.smoke.push({ x, y, t: 0.6, v: 5 + Math.random() * 6, r, color: '168,146,106' }); }
+    // Dřevěný jeřáb u větších staveb: nabere kámen, zvedne ho, otočí se ke zdi a vrátí se.
+    crane(b, x, y) {
+      const q = b.progress; if (q < 0.05 || q > 0.9) return;
+      const g = this.g, H = b.w * 27 * Math.min(1, (q - 0.05) * 25), R = b.w * 11;
+      const c = ((this.sites.get(b).clock / 6) % 1), ease = (a, z) => { const t = Math.max(0, Math.min(1, (c - a) / (z - a))); return t * t * (3 - 2 * t); };
+      const turn = ease(0.32, 0.5) - ease(0.72, 0.92), lift = ease(0.08, 0.36) - ease(0.5, 0.6) * 0.35 + ease(0.66, 0.74) * 0.35 - ease(0.9, 1);
+      const an = 1.2 + turn * 2.5, [mx, my] = [x, y + b.w * 0.66 * 2 * HH], top = my - H;
+      const tx = mx + Math.cos(an) * R, ty = top + Math.sin(an) * R * 0.5 - 8, bx = mx - Math.cos(an) * R * 0.45, by = top - Math.sin(an) * R * 0.22 + 5;
+      const L = (a, d, e, f, w) => { for (const [col, k] of [['#442c15', w + 1.2], ['#b08149', w * 0.7]]) { g.strokeStyle = col; g.lineWidth = k; g.beginPath(); g.moveTo(a, d); g.lineTo(e, f); g.stroke(); } };
+      for (const [a, d] of [[-11, 0], [11, 0], [0, 6]]) L(mx + a, my + d, mx, my - 20, 1.6);
+      L(mx, my, mx, top, 3); L(bx, by, tx, ty, 2.4); L(mx, top - 9, mx, top, 2);
+      g.strokeStyle = '#2f2417'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(bx, by); g.lineTo(mx, top - 9); g.lineTo(tx, ty);
+      const ground = my + Math.sin(an) * R * 0.5, hy = ground - 7 - (ground - ty - 16) * Math.max(0, lift), sway = Math.sin(c * 40) * 1.2 * lift;
+      g.lineTo(tx + sway, hy - 5); g.stroke();
+      g.fillStyle = '#5b4527'; g.beginPath(); g.arc(bx, by + 3, 4, 0, 7); g.fill();
+      if (c > 0.06 && c < 0.62) { const X = tx + sway; for (const [col, p] of [['#d6ccb4', [-5, -3, 0, -5.5, 5, -3, 0, -0.5]], ['#b5aa90', [-5, -3, 0, -0.5, 0, 5, -5, 2.5]], ['#857a64', [5, -3, 0, -0.5, 0, 5, 5, 2.5]]]) { g.fillStyle = col; g.beginPath(); for (let i = 0; i < 8; i += 2) g.lineTo(X + p[i], hy + p[i + 1]); g.fill(); } } else { g.strokeStyle = '#3b4045'; g.lineWidth = 1.3; g.beginPath(); g.arc(tx + sway, hy - 3, 2, -1, 3); g.stroke(); }
+    }
     corpse(k, x, y) {
       const g = this.g;
       if (k.building) {
@@ -234,7 +265,7 @@
         for (let i = 0; i < k.w * k.w * 9; i++) { const [a, b] = this.world(r() * k.w, r() * k.w), s = 4 + r() * 8; g.fillStyle = ['#6d6352', '#8b7f69', '#4a3c2d', '#3a3028'][Math.floor(r() * 4)]; g.beginPath(); g.moveTo(x + a - s, y + b); g.lineTo(x + a - s * 0.2, y + b - s * 0.8); g.lineTo(x + a + s, y + b - s * 0.1); g.lineTo(x + a, y + b + s * 0.45); g.fill(); }
         if (k.t < 0.1) for (let i = 0; i < 3; i++) { const [a, b] = this.world(Math.random() * k.w, Math.random() * k.w); this.smoke.push({ x: x + a, y: y + b, t: 0, v: 8, r: 12 + Math.random() * 10 }); }
       } else {
-        const s = VV.unitSprite(k.type, this.game.players[k.owner].country, 1, 'stand', 0), a = Math.min(1, k.t * 3.5) * 1.45;
+        const s = VV.unitSprite(k.type, this.game.players[k.owner].country, 1, 'stand', 0, '', k.type === 'vesnican' ? k.id % 4 : 0), a = Math.min(1, k.t * 3.5) * 1.45;
         g.globalAlpha = Math.min(1, (8 - k.t) / 3); g.save(); g.translate(x, y); g.scale(1, 1 - Math.min(1, k.t * 3.5) * 0.25); g.rotate(a); g.drawImage(s.c, -s.ox, -s.oy, s.w, s.h); g.restore();
       }
       g.globalAlpha = 1;
@@ -251,7 +282,7 @@
     }
     drawSmoke(dt) {
       const g = this.g; this.smoke = this.smoke.filter((s) => (s.t += dt) < 2.4);
-      for (const s of this.smoke) { g.fillStyle = `rgba(62,56,50,${0.36 * (1 - s.t / 2.4)})`; g.beginPath(); g.arc(s.x + s.t * 7, s.y - s.v * s.t, s.r * (1 + s.t), 0, 7); g.fill(); }
+      for (const s of this.smoke) { g.fillStyle = `rgba(${s.color || '62,56,50'},${0.36 * (1 - s.t / 2.4)})`; g.beginPath(); g.arc(s.x + s.t * 7, s.y - s.v * s.t, s.r * (1 + s.t), 0, 7); g.fill(); }
     }
     ghost(gh) {
       const g = this.g, s = VV.buildingSprite(gh.type, this.game.players[this.me].country), [x, y] = this.world(gh.x, gh.y), w = VV.BUILDINGS[gh.type].size;
