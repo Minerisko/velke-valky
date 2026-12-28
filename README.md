@@ -30,7 +30,7 @@ Stáhni repozitář a otevři `index.html` v prohlížeči.
 
 1. Oba otevřou hru a dají **Hrát s kamarádem**.
 2. Jeden zvolí **Založit hru** a pošle druhému šestimístný kód. Druhý ho zadá a připojí se.
-3. V lobby si každý vybere jinou zemi. Druhý hráč dá **Jsem připraven**, zakladatel **Začít hru**.
+3. V lobby si každý vybere jinou zemi z karet s náhledem města. Druhý hráč dá **Jsem připraven**, zakladatel **Začít hru**.
 
 Oba potřebují stejnou verzi hry a internet. Když hra běží na webu, jde místo kódu poslat rovnou odkaz.
 
