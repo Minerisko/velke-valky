@@ -21,6 +21,8 @@ Stáhni repozitář a otevři `index.html` v prohlížeči.
 
 - **Budovy**: Městské centrum (vesničané, sklad surovin, obrana), Dům (+5 obyvatel), Kasárna (vojáci).
 - **Hradby a brána**: hradby se stavějí tažením po mapě a samy se napojí. Brána pouští jen vlastní lidi a dá se vsadit i do hotových hradeb. Vojáci v útočném pochodu hradby prorazí, jen když jim stojí v cestě.
+- **Pozorovací věž**: pošli na ni pravým tlačítkem jednoho vojáka nebo vesničana a uvidíš daleko do okolí. Prázdná nevidí skoro nic. Hlídka je nahoře v bezpečí, dolů sleze tlačítkem nebo jakýmkoliv rozkazem.
+- **Druhá úroveň městského centra** (300 jídla, 200 dřeva, 150 zlata) odemkne **odstřelovací věž**, která sama střílí na nepřátele.
 - **Lehký jezdec** v kasárnách každé země: rychlý průzkumník, daleko vidí, v boji je slabší než pěšák.
 - Stavba po krocích: výkop, zdi v lešení, krov, krytina, každý kámen a taška zvlášť; u větších budov pracuje jeřáb.
 - Vesničané a vesničanky ve čtyřech podobách pro každou zemi, s nářadím a nákladem.
@@ -49,7 +51,7 @@ Hru počítá prohlížeč zakladatele, druhý hráč posílá rozkazy a dostáv
 | Pravé tlačítko | jít, sbírat, stavět, útočit; u budovy nastaví shromaždiště |
 | Šipky, okraj obrazovky, prostřední tlačítko | posun mapy |
 | Kolečko | přiblížení |
-| Q W E R D | tlačítka v panelu (stavba, výcvik) |
+| Q W E R D F G | tlačítka v panelu (stavba, výcvik, vylepšení budovy) |
 | Tažení s vybranými hradbami | postaví hradby v čáře, Shift nechá stavbu hradeb zapnutou |
 | A / S | útočný pochod / zastavit |
 | T | strom vylepšení |

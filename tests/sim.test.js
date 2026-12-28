@@ -315,3 +315,47 @@ test('protivník rozvíjí hospodářství a porazí nečinného hráče', () =>
   }
   assert.ok(learned, 'protivník nic nevylepšil');
 });
+
+// Hotová budova na volném místě u centra
+const near = (g, type, p = 0) => { const s = new VV.AI(g, p).findSpot(type, g.center(g.buildings[p])); return g.addBuilding(type, p, s.x, s.y, true); };
+const sight = (g) => g.players[0].fog.reduce((n, f) => n + (f === 2), 0);
+
+test('pozorovací věž dává rozhled, jen když na ní někdo je', () => {
+  const g = make(), b = near(g, 'lookout'), [u, v] = mine(g);
+  run(g, 1); const empty = sight(g);
+  g.command([u, v], b); run(g, 20);
+  const guard = g.crew(b), other = guard === u ? v : u;
+  assert.ok(guard && !other.post && g.pop(0) === 4);
+  const full = sight(g); assert.ok(full > empty * 1.8, `${empty} ${full}`);
+  g.command([other], b); run(g, 5); assert.equal(g.crew(b), guard); // vejde se jen jeden
+  g.stop(guard); run(g, 1); assert.equal(g.crew(b), guard);
+  g.leave(b); run(g, 1);
+  assert.equal(g.crew(b), null); assert.equal(g.ground(guard.x, guard.y), 0); assert.ok(sight(g) < full * 0.7);
+  g.command([guard], b); run(g, 5); g.move([guard], b.x - 2, b.y - 2); run(g, 5);
+  assert.ok(!guard.post && guard.order.type === 'idle' && Math.hypot(guard.x - b.x + 2, guard.y - b.y + 2) < 1.5);
+});
+
+test('cizí jednotka na věž nevyleze, hlídka je v bezpečí a pád věže přežije', () => {
+  const g = make(), b = near(g, 'lookout'), u = g.addUnit('pesak', 0, b.x - 1, b.y), foe = g.addUnit('kusnik', 1, b.x - 4, b.y);
+  assert.ok(!g.canEnter(foe, b));
+  foe.def = { ...foe.def, attack: 0.01, siege: 1000 };
+  g.command([u], b); g.attack(foe, u); run(g, 4);
+  assert.equal(u.post, b.id); assert.equal(foe.order.target, b.id); assert.ok(u.hp > 50);
+  g.demolish(b); assert.ok(u.hp > 0 && !u.post); foe.hp = 0; g.kill(foe, null);
+  const h = u.hp; g.move([u], b.x + 1, b.y + 4); run(g, 5); assert.ok(u.hp === h && u.order.type === 'idle');
+});
+
+test('odstřelovací věž odemkne až druhá úroveň centra a pak střílí', () => {
+  const g = make(), town = g.buildings[0], p = g.players[0], spot = new VV.AI(g, 0).findSpot('tower', g.center(town));
+  assert.match(g.upgrade(town).error, /surovin/);
+  for (const k in p.res) p.res[k] = 1000;
+  assert.match(g.placeBuilding('tower', spot.x, spot.y, 0, []).error, /2\. úroveň/);
+  assert.ok(!g.upgrade(town).error); assert.ok(g.upgrade(town).error);
+  assert.equal(p.res.gold, 850); run(g, 10); g.cancelUpgrade(town); g.cancelUpgrade(town); assert.equal(p.res.gold, 1000);
+  g.upgrade(town); run(g, 46);
+  assert.equal(town.level, 2); assert.equal(g.townLevel(0), 2); assert.equal(g.townLevel(1), 1); assert.ok(g.upgrade(town).error);
+  const { building } = g.placeBuilding('tower', spot.x, spot.y, 0, mine(g)); run(g, 30); assert.equal(building.progress, 1);
+  town.def = { ...town.def, attack: 0 }; // ať střílí jen věž
+  const foe = g.addUnit('pesak', 1, building.x + 1, building.y + 6); g.setOrder(foe, { type: 'guard' });
+  run(g, 20); assert.ok(foe.hp <= 0); assert.equal(p.stats.killed, 1);
+});

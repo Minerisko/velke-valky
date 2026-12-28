@@ -48,6 +48,7 @@
       cost: { wood: 275, gold: 100 }, trains: ['vesnican'], dropoff: true,
       attack: 6, range: 6, reload: 1.6,
       desc: 'Cvičí vesničany, odnášejí se sem suroviny a střílí na nepřátele. Kdo o něj přijde, prohrál.',
+      upgrade: { name: 'Vylepšit na 2. úroveň', time: 45, cost: { food: 300, wood: 200, gold: 150 }, desc: 'Odemkne stavbu odstřelovací věže.' },
     },
     house: {
       name: 'Dům', size: 2, hp: 500, time: 14, pop: 5, vision: 4,
@@ -58,6 +59,19 @@
       name: 'Kasárna', size: 3, hp: 1100, time: 30, pop: 0, vision: 6,
       cost: { wood: 150 }, trains: ['pesak', 'unique', 'rider'],
       desc: 'Cvičí pěšáky, jezdce a zvláštní jednotku tvé země.',
+    },
+    // post = dohled, když na věži někdo stojí; prázdná vidí jen kolem sebe
+    lookout: {
+      name: 'Pozorovací věž', size: 2, hp: 450, time: 20, pop: 0, vision: 2, post: 14,
+      cost: { wood: 80 }, trains: [],
+      desc: 'Pošli na ni jednoho vojáka nebo vesničana a uvidíš daleko do okolí.',
+    },
+    // town = potřebná úroveň městského centra
+    tower: {
+      name: 'Odstřelovací věž', size: 2, hp: 900, time: 35, pop: 0, vision: 8, town: 2,
+      cost: { wood: 120, gold: 60 }, trains: [],
+      attack: 8, range: 7, reload: 1.5,
+      desc: 'Sama střílí na nepřátele v okolí.',
     },
     // barrier = opevnění: vojáci ho sami od sebe neničí, jen když jim stojí v cestě
     wall: {
@@ -147,7 +161,7 @@
     },
     strelci: {
       name: 'Hradní střelci', branch: 'town', needs: 'stavitele', time: 35, cost: { wood: 100, gold: 100 },
-      desc: 'Centrum střílí silněji a dál', buildings: { who: 'armed', add: { attack: 4, range: 1.5 } },
+      desc: 'Centrum a věže střílí silněji a dál', buildings: { who: 'armed', add: { attack: 4, range: 1.5 } },
     },
   };
 
