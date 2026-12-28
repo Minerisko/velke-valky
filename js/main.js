@@ -37,6 +37,7 @@
   // Zobrazí hru z pohledu hráče `player`.
   function open(g, player) {
     if (ui) ui.destroy();
+    if (renderer) renderer.dispose();
     game = g; me = player;
     for (const id of ['menu', 'lobby', 'end', 'pause', 'wait']) $(id).hidden = true;
     $('hud').hidden = false; $('toasts').innerHTML = '';
@@ -81,6 +82,7 @@
   }
   function closeGame() {
     if (ui) ui.destroy();
+    if (renderer) renderer.dispose();
     game = ui = renderer = VV.current = null; paused = over = false;
     for (const id of ['end', 'pause', 'hud', 'wait']) $(id).hidden = true;
     $('menu').hidden = false;
@@ -253,9 +255,23 @@
     ui.update(dt);
     return dt;
   }
+  // V menu se vybrané město pomalu otáčí.
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  let spinT = 0, spinAt = 0, spinning = '';
+  function spin(now) {
+    if (still.matches || $('menu').hidden || !$('lobby').hidden || now - spinT < 33) return;
+    const dt = Math.min(0.1, (now - spinT) / 1000); spinT = now;
+    if (spinning !== chosen) { // předchozí karta se vrátí do základního pohledu
+      const old = spinning && document.querySelector(`#countries input[value=${spinning}] ~ .town`); if (old) VV.portrait(old, 'b', 'town', spinning);
+      spinning = chosen; spinAt = 0;
+    }
+    spinAt += dt * 0.35;
+    const c = document.querySelector(`#countries input[value=${chosen}] ~ .town`); if (c) VV.portrait(c, 'b', 'town', chosen, spinAt);
+  }
+
   function frame(now) {
     step(now);
-    if (renderer) renderer.draw(now, ui.sel, over ? null : ui.ghost());
+    if (renderer) renderer.draw(now, ui.sel, over ? null : ui.ghost()); else spin(now);
     requestAnimationFrame(frame);
   }
 
@@ -269,13 +285,16 @@
   document.addEventListener('contextrestored', () => {
     clearTimeout(redraw);
     redraw = setTimeout(() => {
-      VV.forgetSprites();
       if (renderer) renderer.restore();
-      for (const c of document.querySelectorAll('canvas')) if (c.redraw) c.redraw();
+      VV.redrawAll();
     }, 100);
   }, true);
 
-  menu();
+  try { menu(); } catch (e) { // bez WebGL se 3D nedá kreslit
+    console.error(e);
+    $('menu').innerHTML = '<h1>Velké války</h1><p class="lead">Hra potřebuje 3D grafiku (WebGL) a tvůj prohlížeč ji nemá zapnutou. V nastavení prohlížeče zapni hardwarovou akceleraci, nebo hru otevři v jiném prohlížeči.</p>';
+    return;
+  }
   $('b-start').onclick = () => start();
   $('b-net').onclick = openLobby;
   $('b-host').onclick = hostGame;

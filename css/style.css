@@ -2,6 +2,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #070604; color: var(--ink); font: 15px/1.4 "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; -webkit-user-select: none; user-select: none; }
+#bars { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
 h1, h2, h3, p { margin: 0; }
 button { font: inherit; color: var(--ink); cursor: pointer; border: 1px solid #1a0f05; border-radius: 3px; background: linear-gradient(#6d4824, #452b13); box-shadow: inset 0 0 0 1px rgba(240, 204, 106, .28); padding: 5px 12px; }

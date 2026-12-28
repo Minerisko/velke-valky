@@ -1,0 +1,46 @@
+// Obrázky budov a jednotek do menu a panelu: vyfotí 3D model do obyčejného plátna.
+(function (VV) {
+  'use strict';
+  const T = THREE, cache = new Map();
+  let gl = null, scene, cam, sun, holder, figures;
+
+  function setup() {
+    gl = VV.makeRenderer(document.createElement('canvas'), true); gl.setClearColor(0, 0);
+    gl.domElement.addEventListener('webglcontextrestored', () => setTimeout(VV.redrawAll, 50));
+    scene = new T.Scene(); sun = VV.lights(scene, 1024); cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 60); holder = new T.Group(); figures = {}; scene.add(holder);
+  }
+  // Nakreslí model natočený o `turn` do plátna gl
+  function shoot(kind, type, country, W, H, turn) {
+    if (!gl) setup();
+    holder.clear(); holder.rotation.y = 0;
+    let w, h, mid, el, r;
+    if (kind === 'b') {
+      const m = VV.buildingModel(type, country), n = VV.BUILDINGS[type].size, pivot = new T.Group(), body = new T.Mesh(m.geo, VV.MAT.solid), pad = new T.Mesh(VV.padModel(n), VV.MAT.dirt);
+      body.castShadow = body.receiveShadow = pad.receiveShadow = true; pivot.add(body, pad); pivot.position.set(-n / 2, 0, -n / 2); holder.add(pivot); holder.rotation.y = turn;
+      el = Math.PI / 6; w = n * 1.5; h = n * 0.75 + m.h * Math.cos(el) * 0.98; mid = (m.h * 0.98 - (n * 0.02)) / 2; r = n * 1.3;
+    } else {
+      const key = type + country, f = figures[key] || (figures[key] = new VV.Figure(type, country, 0));
+      f.shade.visible = false; f.pose({ act: 'stand', t: 0.1, time: 9, tool: '', cargo: '', reload: 1 }); f.root.rotation.y = -Math.PI / 4 + 0.35 + turn; holder.add(f.root);
+      el = 0.26; w = 0.7; h = 1.14; mid = 0.5; r = 1.4;
+    }
+    const k = Math.max(w / W, h / H) * 0.52; cam.left = -W * k; cam.right = W * k; cam.top = H * k; cam.bottom = -H * k;
+    cam.position.set(Math.cos(el) / Math.SQRT2, Math.sin(el), Math.cos(el) / Math.SQRT2).multiplyScalar(25).add(new T.Vector3(0, mid, 0)); cam.lookAt(0, mid, 0); cam.updateProjectionMatrix();
+    sun.position.copy(VV.SUN).multiplyScalar(20); const s = sun.shadow.camera; s.left = s.bottom = -r; s.right = s.top = r; s.near = 1; s.far = 40; s.updateProjectionMatrix();
+    const fog = VV.U.uFogOn.value; VV.U.uFogOn.value = 0;
+    gl.setPixelRatio(1); gl.setSize(W, H, false); gl.render(scene, cam); VV.U.uFogOn.value = fog;
+    return gl.domElement;
+  }
+
+  VV.portrait = function (c, kind, type, country, turn = 0) {
+    c.redraw = () => VV.portrait(c, kind, type, country, turn);
+    const g = c.getContext('2d'), W = c.width, H = c.height, key = [kind, type, country, W, H].join('|');
+    let pic = !turn && cache.get(key);
+    if (!pic) {
+      pic = shoot(kind, type, country, W, H, turn);
+      if (!turn) { const keep = VV.canvas(W, H); keep.getContext('2d').drawImage(pic, 0, 0); cache.set(key, keep); }
+    }
+    g.clearRect(0, 0, W, H); g.drawImage(pic, 0, 0);
+  };
+  // Po výpadku grafické karty jsou uložené obrázky prázdné.
+  VV.redrawAll = function () { cache.clear(); for (const c of document.querySelectorAll('canvas')) if (c.redraw) c.redraw(); };
+})(globalThis.VV = globalThis.VV || {});
