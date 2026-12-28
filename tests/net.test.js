@@ -1,0 +1,89 @@
+'use strict';
+// Síťová hra bez sítě: zprávy projdou přes JSON stejně jako mezi dvěma počítači.
+const test = require('node:test');
+const assert = require('node:assert');
+for (const f of ['data', 'map', 'sim', 'orders', 'sync', 'ai']) require('../js/' + f + '.js');
+const VV = globalThis.VV;
+const wire = (m) => JSON.parse(JSON.stringify(m));
+
+function pair(seed = 5, countries = ['cz', 'fr']) {
+  const host = new VV.Game({ countries, seed });
+  const guest = new VV.RemoteGame({ countries, map: VV.unpackMap(wire(VV.packMap(host.map))), me: 1, send: (m) => host.order(1, wire(m).order) });
+  const snap = new VV.Snapshot(host, 1);
+  const stats = { max: 0, sum: 0, n: 0 };
+  const run = (s, each) => {
+    for (let i = 0; i < s * 10; i++) {
+      host.tick(0.05); host.tick(0.05);
+      const m = wire(snap.take()), size = JSON.stringify(m).length;
+      stats.max = Math.max(stats.max, size); stats.sum += size; stats.n++;
+      guest.apply(m); guest.update(0.1);
+      if (each) each();
+    }
+  };
+  return { host, guest, run, stats };
+}
+
+function same(host, guest) {
+  const ids = (l) => l.map((e) => e.id).sort((a, b) => a - b);
+  for (const k of ['units', 'buildings', 'resources']) assert.deepEqual(ids(guest[k]), ids(host[k]), k);
+  for (const u of host.units) {
+    const v = guest.byId.get(u.id);
+    assert.ok(v.type === u.type && v.owner === u.owner && Math.hypot(v.x - u.x, v.y - u.y) < 0.02 && Math.abs(v.hp - u.hp) < 0.02, `jednotka ${u.id}`);
+  }
+  for (const b of host.buildings) assert.ok(Math.abs(guest.byId.get(b.id).hp - b.hp) < 0.02, `budova ${b.id}`);
+  assert.deepEqual(Array.from(guest.blocked), Array.from(host.blocked), 'průchodnost');
+  for (const k in host.players[1].res) assert.ok(Math.abs(host.players[1].res[k] - guest.players[1].res[k]) < 0.02, k);
+}
+
+test('připojený hráč vidí celou hru stejně jako zakladatel až do konce', () => {
+  const { host, guest, run, stats } = pair(3, ['os', 'cz']);
+  host.players[0].ai = new VV.AI(host, 0);
+  host.players[1].ai = new VV.AI(host, 1, { wave: 9 });
+  let shots = 0, corpses = 0;
+  for (let i = 0; i < 20 && host.winner === null; i++) { run(30, () => { shots = Math.max(shots, guest.projectiles.length); corpses = Math.max(corpses, guest.corpses.length); }); same(host, guest); }
+  console.log('čas', Math.round(host.time), 'průměr', Math.round(stats.sum / stats.n), 'B, nejvíc', stats.max, 'B');
+  assert.ok(shots && corpses);
+  host.players[0].ai = null;
+  for (const b of host.buildings.filter((x) => x.owner === 0)) host.demolish(b);
+  run(1); same(host, guest);
+  assert.equal(host.winner, 1);
+  assert.equal(guest.winner, host.winner);
+  assert.ok(stats.sum / stats.n < 4000);
+});
+
+test('rozkazy připojeného hráče se provedou u zakladatele', () => {
+  const { host, guest, run } = pair();
+  run(1);
+  const workers = guest.units.filter((u) => u.owner === 1), town = guest.buildings.find((b) => b.owner === 1);
+  const gold = guest.nearestResource(workers[0], 'gold');
+  guest.order(1, { type: 'target', units: workers.map((u) => u.id), target: gold.id });
+  assert.ok(!guest.order(1, { type: 'train', id: town.id, unit: 'vesnican' }).error);
+  guest.order(1, { type: 'rally', id: town.id, x: 50, y: 15, target: 0 });
+  run(60);
+  assert.ok(host.players[1].res.gold > 100);
+  assert.equal(host.units.filter((u) => u.owner === 1).length, 5);
+  const spot = new VV.AI(host, 1).findSpot('house', host.center(host.buildings[1]));
+  assert.ok(!guest.order(1, { type: 'place', building: 'house', ...spot, units: [workers[0].id] }).error);
+  run(40);
+  assert.equal(guest.popCap(1), 10);
+  assert.ok(guest.events.some((e) => e.type === 'built' && e.owner === 1));
+  same(host, guest);
+});
+
+test('soupeř nemůže ovládat cizí jednotky ani shodit hru nesmyslem', () => {
+  const { host, run } = pair();
+  const foe = host.units.find((u) => u.owner === 0), own = host.units.find((u) => u.owner === 1);
+  const town = host.buildings[0];
+  const bad = [
+    { type: 'move', units: [foe.id], x: 5, y: 5 }, { type: 'demolish', id: town.id }, { type: 'train', id: town.id, unit: 'vesnican' },
+    { type: 'move', units: [own.id], x: NaN, y: 5 }, { type: 'move', units: [own.id], x: -4, y: 1e9 }, { type: 'move', units: 'x' }, {},
+    { type: 'place', building: 'constructor', x: 1, y: 1 }, { type: 'place', building: 'house', x: 1.5, y: 'a', units: [] },
+    { type: 'cancel', id: host.buildings[1].id, index: -1 }, { type: 'target', units: [own.id], target: 99999 },
+    { type: 'train', id: host.buildings[1].id, unit: 'toString' },
+  ];
+  for (const o of bad) host.order(1, wire(o));
+  assert.equal(foe.order.type, 'idle'); assert.equal(own.order.type, 'idle');
+  assert.equal(town.queue.length, 0);
+  run(5);
+  assert.equal(host.buildings.length, 2);
+});

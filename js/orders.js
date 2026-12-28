@@ -1,0 +1,25 @@
+// Rozkazy hráčů jako prostá data. Stejnou cestou jdou rozkazy z myši i ty, které přijdou po síti.
+(function (VV) {
+  'use strict';
+  const N = VV.MAP_SIZE;
+  const spot = (o) => Number.isFinite(o.x) && Number.isFinite(o.y) && o.x >= 0 && o.y >= 0 && o.x <= N && o.y <= N;
+
+  // Provede rozkaz hráče p. Cizím jednotkám ani nesmyslům nevyhoví, protože rozkaz může přijít od soupeře.
+  VV.Game.prototype.order = function (p, o) {
+    const own = (id, kind) => { const e = this.byId.get(id); return e && e.owner === p && (!kind || e.kind === kind) ? e : null; };
+    const units = Array.isArray(o.units) ? [...new Set(o.units)].map((id) => own(id, 'unit')).filter(Boolean) : [];
+    switch (o.type) {
+      case 'move': if (units.length && spot(o)) this.move(units, o.x, o.y, !!o.attack); break;
+      case 'target': { const t = this.byId.get(o.target); if (units.length && t) this.command(units, t); break; }
+      case 'stop': units.forEach((u) => this.stop(u)); break;
+      case 'place':
+        if (!Object.hasOwn(VV.BUILDINGS, o.building) || !Number.isInteger(o.x) || !Number.isInteger(o.y)) break;
+        return this.placeBuilding(o.building, o.x, o.y, p, units);
+      case 'train': { const b = own(o.id, 'building'); if (b && Object.hasOwn(VV.UNITS, o.unit)) return this.train(b, o.unit); break; }
+      case 'cancel': { const b = own(o.id, 'building'); if (b && Number.isInteger(o.index) && o.index >= 0) this.cancelTrain(b, o.index); break; }
+      case 'rally': { const b = own(o.id, 'building'); if (b && spot(o)) b.rally = { x: o.x, y: o.y, target: Number.isInteger(o.target) ? o.target : 0 }; break; }
+      case 'demolish': { const e = own(o.id); if (e) this.demolish(e); break; }
+    }
+    return {};
+  };
+})(globalThis.VV = globalThis.VV || {});

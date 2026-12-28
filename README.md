@@ -19,7 +19,18 @@ Stáhni repozitář a otevři `index.html` v prohlížeči.
 
 - **Tři budovy**: Městské centrum (vesničané, sklad surovin, obrana), Dům (+5 obyvatel), Kasárna (vojáci).
 - Tři suroviny: jídlo, dřevo a zlato.
+- **Hra dvou hráčů přes internet** s lobby: kód hry, jména, výběr země, suroviny na začátku.
 - Počítačový protivník, který hraje podle stejných pravidel. Vyhrává ten, kdo zničí všechny budovy soupeře.
+
+## Hra s kamarádem
+
+1. Oba otevřou hru a dají **Hrát s kamarádem**.
+2. Jeden zvolí **Založit hru** a pošle druhému šestimístný kód. Druhý ho zadá a připojí se.
+3. V lobby si každý vybere jinou zemi. Druhý hráč dá **Jsem připraven**, zakladatel **Začít hru**.
+
+Oba potřebují stejnou verzi hry a internet. Když hra běží na webu, jde místo kódu poslat rovnou odkaz.
+
+Hru počítá prohlížeč zakladatele, druhý hráč posílá rozkazy a dostává změny. Hráči se najdou přes veřejný server [PeerJS](https://peerjs.com/), samotná hra pak běží mezi nimi. Pauza platí pro oba. Po změně zpráv mezi hráči zvyš `VERSION` v `js/net.js`.
 
 ## Ovládání
 
@@ -45,9 +56,13 @@ Na dotyku: ťuknutí označí a pošle, tažení posouvá mapu, dva prsty přibl
 | `js/data.js` | země, budovy, jednotky, ceny; tady se hra vyvažuje |
 | `js/map.js` | generování mapy a hledání cesty |
 | `js/sim.js` | pravidla hry, nezávislá na prohlížeči |
+| `js/orders.js` | rozkazy hráčů z myši i ze sítě |
+| `js/sync.js` | posílání stavu hry druhému hráči |
+| `js/net.js` | spojení dvou prohlížečů a kód hry |
 | `js/ai.js` | počítačový protivník |
 | `js/sprites.js` | grafika budov, jednotek a přírody kreslená kódem |
 | `js/render.js` | vykreslování světa |
-| `js/ui.js`, `js/main.js` | ovládání, panel, menu |
+| `js/ui.js`, `js/main.js` | ovládání, panel, menu, lobby |
+| `js/vendor/` | knihovna PeerJS (MIT) |
 
-Testy pravidel (Node 20 a novější): `node --test tests/sim.test.js`
+Testy pravidel (Node 20 a novější): `node --test tests/*.test.js`

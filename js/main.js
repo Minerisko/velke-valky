@@ -1,8 +1,11 @@
-// Start hry: výběr země, herní smyčka, pauza a konec.
+// Start hry: výběr země, lobby, herní smyčka, pauza a konec.
 (function (VV) {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  let game = null, ui = null, renderer = null, paused = false, over = false, speed = 1, last = 0, chosen = 'cz';
+  const SNAP = 0.1; // jak často zakladatel posílá stav (s)
+  const HOLD = 3, GIVE_UP = 30; // po kolika sekundách ticha se hra zastaví a kdy se vzdá čekání
+  let game = null, ui = null, renderer = null, me = 0, paused = false, over = false, speed = 1, last = 0, chosen = 'cz';
+  let net = null; // síťová hra: { link, role, id, room, snapshot, inRoom, stopTimer, ... }
 
   function menu() {
     $('countries').innerHTML = Object.entries(VV.COUNTRIES).map(([k, c]) => `
@@ -21,50 +24,271 @@
     $('countries').onchange = (e) => { chosen = e.target.value; };
   }
 
+  const randomSeed = () => Math.floor(Math.random() * 1e6);
+
   function start(seed) {
-    if (ui) ui.destroy();
     const others = Object.keys(VV.COUNTRIES).filter((k) => k !== chosen);
     const enemy = others[Math.floor(Math.random() * others.length)];
-    game = new VV.Game({ countries: [chosen, enemy], seed: seed || Math.floor(Math.random() * 1e6) });
-    game.players[1].ai = new VV.AI(game, 1);
-    $('menu').hidden = true; $('end').hidden = true; $('pause').hidden = true; $('hud').hidden = false; $('toasts').innerHTML = '';
-    paused = over = false; speed = 1; $('b-speed').textContent = '1×';
-    renderer = new VV.Renderer($('view'), game, 0);
-    ui = new VV.UI(game, renderer, 0, { paused: () => paused || over, togglePause: () => togglePause(), end });
-    const s = VV.STARTS[0]; renderer.centerOn(s.x + 2.5, s.y + 2.5);
-    VV.drawShield($('my-shield').getContext('2d'), chosen, 30, 32, 58);
+    const g = new VV.Game({ countries: [chosen, enemy], seed: seed || randomSeed() });
+    g.players[1].ai = new VV.AI(g, 1);
+    open(g, 0);
+  }
+
+  // Zobrazí hru z pohledu hráče `player`.
+  function open(g, player) {
+    if (ui) ui.destroy();
+    game = g; me = player;
+    for (const id of ['menu', 'lobby', 'end', 'pause', 'wait']) $(id).hidden = true;
+    $('hud').hidden = false; $('toasts').innerHTML = '';
+    paused = over = false; speed = 1; $('b-speed').textContent = '1×'; $('b-speed').hidden = !!net;
+    $('b-quit').textContent = net ? 'Vzdát se' : 'Ukončit hru';
+    $('b-again').textContent = net ? 'Zpět do lobby' : 'Hrát znovu'; $('b-again').disabled = $('b-again').hidden = false;
+    renderer = new VV.Renderer($('view'), game, me);
+    ui = new VV.UI(game, renderer, me, { paused: () => paused || over, togglePause: () => togglePause(), end });
+    const s = VV.STARTS[me]; renderer.centerOn(s.x + 2.5, s.y + 2.5);
+    const mine = game.players[me].country, enemy = game.players[1 - me].country;
+    const foe = net ? `${net.room.players[1 - me].name}, ${VV.COUNTRIES[enemy].name}` : VV.COUNTRIES[enemy].name;
+    VV.drawShield($('my-shield').getContext('2d'), mine, 30, 32, 58);
     VV.current = { game, ui, renderer };
-    ui.toast(`Proti tobě stojí ${VV.COUNTRIES[enemy].name}. Znič všechny jeho budovy.`.replace('jeho', enemy === 'os' ? 'její' : 'jeho'));
+    ui.toast(`Proti tobě stojí ${foe}. Znič všechny ${!net && enemy === 'os' ? 'její' : 'jeho'} budovy.`);
   }
 
-  function togglePause(v = !paused) { if (over || !game) return; paused = v; $('pause').hidden = !v; if (v) $('b-resume').focus(); }
-  function end(winner) {
-    over = true; const me = game.players[0], won = winner === 0, t = Math.floor(game.time);
+  // V síťové hře platí pauza pro oba a zrušit ji může kterýkoliv z hráčů.
+  function togglePause(v = !paused) {
+    if (over || !game) return;
+    setPause(v, false);
+    if (net) net.link.send({ type: 'pause', on: v });
+  }
+  function setPause(v, byFoe) {
+    paused = v; $('pause').hidden = !v;
+    $('pause-by').hidden = !(v && net); $('pause-by').textContent = byFoe ? 'Hru pozastavil soupeř. Pokračovat může kterýkoliv z vás.' : 'Hra stojí i soupeři.';
+    if (v) $('b-resume').focus();
+  }
+
+  function end(winner, left = false) {
+    if (over) return;
+    over = true; $('pause').hidden = $('wait').hidden = true;
+    const p = game.players[me], won = winner === me, t = Math.floor(game.time);
     $('end-title').textContent = won ? 'Vítězství' : 'Porážka';
-    $('end-text').textContent = won ? 'Nepřítel přišel o poslední budovu. Země je tvoje.' : 'Přišel jsi o poslední budovu.';
-    $('end-stats').innerHTML = [['Čas', `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`], ['Vycvičeno', me.stats.trained], ['Zničeno', me.stats.killed], ['Nasbíráno', Math.floor(me.stats.gathered)]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
-    $('end').hidden = false; $('b-again').focus();
+    $('end-text').textContent = left ? 'Soupeř opustil hru.' : won ? 'Nepřítel přišel o poslední budovu. Země je tvoje.' : 'Přišel jsi o poslední budovu.';
+    $('end-stats').innerHTML = [['Čas', `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`], ['Vycvičeno', p.stats.trained], ['Zničeno', p.stats.killed], ['Nasbíráno', Math.floor(p.stats.gathered)]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+    $('b-again').hidden = left;
+    $('end').hidden = false; (left ? $('b-menu') : $('b-again')).focus();
   }
-  function toMenu() { if (ui) ui.destroy(); game = ui = renderer = VV.current = null; for (const id of ['end', 'pause', 'hud']) $(id).hidden = true; $('menu').hidden = false; }
 
-  function frame(now) {
-    const dt = Math.min(0.1, (now - last) / 1000); last = now;
-    if (game) {
-      if (!paused && !over) game.update(dt * speed);
-      if (!paused && !over) ui.update(dt);
-      if (renderer) renderer.draw(now, ui.sel, over ? null : ui.ghost());
+  function toMenu() {
+    leaveNet(); closeGame(); $('lobby').hidden = true;
+  }
+  function closeGame() {
+    if (ui) ui.destroy();
+    game = ui = renderer = VV.current = null; paused = over = false;
+    for (const id of ['end', 'pause', 'hud', 'wait']) $(id).hidden = true;
+    $('menu').hidden = false;
+  }
+
+  // ---- lobby ----
+  // Stav lobby drží zakladatel: { wealth, players: [{ name, country, ready }, …] }. Připojený hráč jen posílá přání.
+  // Vložená ukázka na claude.ai spojení s jiným počítačem nedovolí.
+  const CAN_NET = typeof Peer !== 'undefined' && window.top === window.self;
+  const LANDS = Object.keys(VV.COUNTRIES);
+  const cleanName = (s, fallback) => (typeof s === 'string' && s.trim().slice(0, 16)) || fallback;
+  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { /* bez úložiště to jde taky */ } return null; };
+
+  function lobby(part, status = '', bad = false) {
+    $('lobby').hidden = false;
+    for (const id of ['l-choose', 'l-room']) $(id).hidden = id !== part;
+    $('l-status').textContent = status; $('l-status').classList.toggle('bad', bad);
+  }
+  function openLobby() {
+    if (!CAN_NET) {
+      lobby(null); $('l-status').innerHTML = 'V téhle ukázce hra po síti nefunguje, spojení s druhým počítačem tu není povolené. Stáhni si hru z <a href="https://github.com/Minerisko/velke-valky" target="_blank" rel="noopener">GitHubu</a> a otevři <b>index.html</b>.';
+      return;
     }
+    lobby('l-choose');
+  }
+  const lobbyError = (text) => { leaveNet(); lobby('l-choose', text, true); };
+
+  function hostGame() {
+    lobby(null, 'Zakládám hru…');
+    connect('host', (on) => VV.Link.host({ ...on, code: (code) => { net.code = code; showRoom(); } }));
+    net.room = { wealth: 1, players: [{ name: cleanName(store('vv-name'), 'Hráč 1'), country: chosen, ready: true }] };
+  }
+  function joinGame(raw) {
+    const code = VV.cleanCode(raw);
+    if (code.length !== VV.CODE_LENGTH) { lobby('l-choose', `Kód má ${VV.CODE_LENGTH} znaků.`, true); return; }
+    lobby(null, 'Připojuji se…');
+    connect('guest', (on) => VV.Link.join(code, on));
+  }
+
+  function connect(role, make) {
+    leaveNet();
+    const n = net = { role, id: role === 'host' ? 0 : 1, beat: 0, snapT: 0, inRoom: true };
+    const mine = (fn) => (...a) => { if (net === n) fn(...a); };
+    n.link = make({
+      open: mine(() => { if (role === 'guest') n.link.send({ type: 'hello', version: VV.NET_VERSION, name: cleanName(store('vv-name'), 'Hráč 2'), country: chosen }); }),
+      message: mine(receive),
+      closed: mine(foeLeft),
+      error: mine(lobbyError),
+    });
+    n.stopTimer = VV.steadyTimer(50, () => { if (net !== n) return; pulse(); if (net === n && document.hidden) step(performance.now()); });
+  }
+
+  function leaveNet() {
+    if (!net) return;
+    const n = net; net = null;
+    if (n.stopTimer) n.stopTimer();
+    if (n.link) { n.link.send({ type: 'bye' }); n.link.close(); }
+  }
+  function foeLeft() {
+    if (!game) { lobbyError(net.role === 'host' ? 'Kamarád odešel. Založ hru znovu a pošli mu nový kód.' : 'Zakladatel hru zrušil.'); return; }
+    if (over) { $('b-again').disabled = true; $('b-again').textContent = 'Soupeř odešel'; leaveNet(); return; }
+    end(me, true); leaveNet();
+  }
+
+  // Změní údaje hráče. Zemi, kterou už má druhý, nedostane.
+  function setPlayer(id, want) {
+    const room = net.room, p = room.players[id], other = room.players[1 - id];
+    if ('name' in want) p.name = cleanName(want.name, p.name);
+    if (Object.hasOwn(VV.COUNTRIES, want.country) && !(other && other.country === want.country)) p.country = want.country;
+    if (id === 1 && 'ready' in want) p.ready = !!want.ready;
+    share();
+  }
+  function change(want) {
+    if (!net || !net.room) return;
+    if (net.role === 'host') setPlayer(0, want); else net.link.send({ type: 'want', want });
+  }
+  function share() { net.link.send({ type: 'room', room: net.room }); showRoom(); }
+
+  function showRoom() {
+    if (!net || !net.room || !net.inRoom) return;
+    const { players, wealth } = net.room, host = net.role === 'host', self = players[net.id], foe = players[1 - net.id];
+    if ($('l-room').hidden) $('i-name').value = self.name;
+    lobby('l-room');
+    $('l-code').hidden = !host || !!foe;
+    if (host) { $('o-code').textContent = net.code; $('b-copy-link').hidden = !/^http/.test(location.protocol); }
+    $('l-players').replaceChildren(...[0, 1].map((i) => {
+      const p = players[i], el = document.createElement('div'), text = document.createElement('div'), name = document.createElement('b');
+      el.className = 'player';
+      const line = (t, cls) => { const s = document.createElement('small'); s.textContent = t; if (cls) s.className = cls; text.append(s); };
+      name.textContent = p ? p.name + (i === net.id ? ' (ty)' : '') : 'Volné místo'; text.append(name);
+      if (p) {
+        el.style.setProperty('--c', VV.COUNTRIES[p.country].color);
+        const c = document.createElement('canvas'); c.width = 120; c.height = 132; VV.drawShield(c.getContext('2d'), p.country, 60, 63, 118); el.append(c);
+        line(VV.COUNTRIES[p.country].name); line(i === 0 ? 'Zakladatel' : p.ready ? 'Připraven' : 'Ještě vybírá', i && p.ready ? 'ok' : '');
+      } else line('Čeká se na kamaráda…');
+      el.append(text); return el;
+    }));
+    $('l-countries').replaceChildren(...LANDS.map((k) => {
+      const b = document.createElement('button'); b.textContent = VV.COUNTRIES[k].name; b.style.setProperty('--c', VV.COUNTRIES[k].color);
+      b.setAttribute('aria-pressed', k === self.country); b.disabled = !!foe && foe.country === k; if (b.disabled) b.title = 'Tuhle zemi už má soupeř.';
+      b.onclick = () => { chosen = k; change({ country: k }); };
+      return b;
+    }));
+    const c = VV.COUNTRIES[self.country]; $('l-bonus').textContent = `${c.bonus}. Zvláštní jednotka: ${VV.UNITS[c.unique].name}.`;
+    $('i-wealth').value = String(wealth); $('i-wealth').disabled = !host;
+    $('b-go').textContent = host ? 'Začít hru' : self.ready ? 'Ještě počkat' : 'Jsem připraven';
+    $('b-go').disabled = host && !(foe && foe.ready);
+    if (foe) $('l-status').textContent = host ? (foe.ready ? '' : 'Začít půjde, až bude soupeř připravený.') : self.ready ? 'Čeká se, až zakladatel hru spustí.' : '';
+    else $('l-status').textContent = 'Pošli kamarádovi kód a nech tohle okno otevřené.';
+  }
+  function go() {
+    if (net.role === 'guest') { change({ ready: !net.room.players[1].ready }); return; }
+    const { players, wealth } = net.room;
+    if (!players[1] || !players[1].ready) return;
+    const countries = players.map((p) => p.country), g = new VV.Game({ countries, seed: randomSeed(), wealth });
+    net.link.send({ type: 'start', countries, map: VV.packMap(g.map) });
+    net.snapshot = new VV.Snapshot(g, 1); net.snapT = 0; net.inRoom = false;
+    players[1].ready = false; // do další hry se musí přihlásit znovu
+    open(g, 0);
+  }
+  function backToRoom() {
+    closeGame(); net.inRoom = true; showRoom();
+  }
+
+  // ---- zprávy od druhého hráče ----
+  function receive(m) {
+    const host = net.role === 'host';
+    switch (m.type) {
+      case 'hello':
+        if (!host || net.room.players[1]) return;
+        if (m.version !== VV.NET_VERSION) { net.link.send({ type: 'version' }); lobbyError('Kamarád má jinou verzi hry. Stáhněte si oba tu nejnovější.'); return; }
+        net.room.players[1] = { name: 'Hráč 2', country: LANDS.find((k) => k !== net.room.players[0].country), ready: false };
+        setPlayer(1, { name: m.name, country: m.country });
+        break;
+      case 'want': if (host && net.room.players[1] && m.want && typeof m.want === 'object') setPlayer(1, m.want); break;
+      case 'room': if (!host) { net.room = m.room; showRoom(); } break;
+      case 'full': if (!host) lobbyError('V téhle hře už dva hráči jsou.'); break;
+      case 'version': if (!host) lobbyError('Kamarád má jinou verzi hry. Stáhněte si oba tu nejnovější.'); break;
+      case 'start':
+        if (host) return;
+        net.inRoom = false; net.room.players[1].ready = false;
+        open(new VV.RemoteGame({ countries: m.countries, map: VV.unpackMap(m.map), me: 1, send: (o) => { if (net) net.link.send(o); } }), 1);
+        break;
+      case 'state': if (!host && game && !over) game.apply(m); break;
+      case 'order': if (host && game && !paused && !over && m.order && typeof m.order === 'object') game.order(1, m.order); break;
+      case 'pause': if (game && !over) setPause(!!m.on, true); break;
+      case 'bye': net.link.close(); foeLeft(); break;
+    }
+  }
+
+  // Dává o sobě vědět a hlídá, jestli se ozývá soupeř.
+  function pulse() {
+    const now = performance.now();
+    if (now - net.beat > 500) { net.beat = now; net.link.send({ type: 'ping' }); }
+    if (net.link.silence > GIVE_UP) { net.link.close(); foeLeft(); return; }
+    const wait = net.link.silence > HOLD && !!game && !over;
+    if (net.wait !== wait) { net.wait = wait; $('wait').hidden = !wait; }
+  }
+
+  // ---- smyčka ----
+  function step(now) {
+    // Na skryté kartě chodí kroky řidčeji, čas se ale nesmí ztratit.
+    const dt = Math.min(net ? 0.5 : 0.1, (now - last) / 1000); last = now;
+    if (!game || paused || over || (net && net.wait)) return dt;
+    game.update(dt * speed);
+    if (net && net.role === 'host') {
+      net.snapT -= dt;
+      if (net.snapT <= 0 || game.winner !== null) { net.snapT = Math.max(0, net.snapT + SNAP); net.link.send(net.snapshot.take()); }
+    }
+    ui.update(dt);
+    return dt;
+  }
+  function frame(now) {
+    step(now);
+    if (renderer) renderer.draw(now, ui.sel, over ? null : ui.ghost());
     requestAnimationFrame(frame);
   }
 
+  const copy = (btn, text) => {
+    const label = btn.textContent, done = (t) => { btn.textContent = t; setTimeout(() => { btn.textContent = label; }, 1600); };
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => done('Zkopírováno'), () => done('Nejde to, opiš kód'));
+  };
+
   menu();
   $('b-start').onclick = () => start();
+  $('b-net').onclick = openLobby;
+  $('b-host').onclick = hostGame;
+  $('f-join').onsubmit = (e) => { e.preventDefault(); joinGame($('i-code').value); };
+  $('i-name').onchange = (e) => { const name = cleanName(e.target.value, ''); if (name) { store('vv-name', name); change({ name }); } };
+  $('i-wealth').onchange = (e) => { if (net && net.role === 'host') { net.room.wealth = +e.target.value; share(); } };
+  $('b-go').onclick = go;
+  $('b-copy').onclick = (e) => copy(e.currentTarget, net.code);
+  $('b-copy-link').onclick = (e) => copy(e.currentTarget, `${location.href.split('#')[0]}#hra=${net.code}`);
+  $('b-lobby-back').onclick = toMenu;
   $('b-pause').onclick = () => togglePause();
   $('b-resume').onclick = () => togglePause(false);
   $('b-quit').onclick = $('b-menu').onclick = toMenu;
-  $('b-again').onclick = () => start();
+  $('b-again').onclick = () => (net ? backToRoom() : start());
   $('b-speed').onclick = () => { speed = speed === 1 ? 2 : 1; $('b-speed').textContent = speed + '×'; };
-  document.addEventListener('visibilitychange', () => { if (document.hidden && game && !over) togglePause(true); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && game && !over && !net) togglePause(true); });
+  window.addEventListener('pagehide', leaveNet);
+  // Odkaz od kamaráda vede rovnou do jeho lobby.
+  const invite = /^#hra=(\w+)$/.exec(location.hash);
+  if (invite) {
+    history.replaceState(null, '', location.pathname + location.search);
+    openLobby();
+    if (CAN_NET) joinGame(invite[1]);
+  }
   VV.start = start;
   requestAnimationFrame(frame);
 })(globalThis.VV = globalThis.VV || {});

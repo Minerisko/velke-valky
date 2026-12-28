@@ -6,8 +6,9 @@
   const STEP = 0.05;
 
   class Game {
-    constructor({ countries, seed = 1 }) {
-      this.map = VV.createMap(seed);
+    constructor({ countries, seed = 1, map = null, viewer = 0, wealth = 1 }) {
+      this.map = map || VV.createMap(seed);
+      this.viewer = viewer; // hráč, který se na hru dívá
       this.time = 0;
       this.acc = 0;
       this.nextId = 1;
@@ -22,7 +23,7 @@
       this.events = [];
       this.winner = null;
       this.players = countries.map((country, id) => ({
-        id, country, res: { ...VV.START }, fog: new Uint8Array(N * N),
+        id, country, res: Object.fromEntries(Object.entries(VV.START).map(([k, n]) => [k, n * wealth])), fog: new Uint8Array(N * N),
         stats: { trained: 0, killed: 0, gathered: 0, built: 0 },
       }));
       for (const r of this.map.res) {
@@ -153,10 +154,27 @@
       }
     }
 
+    // Proč stavba nebo výcvik nejde; null, když jde.
+    placeError(type, x, y, owner) {
+      if (!this.canAfford(owner, VV.BUILDINGS[type].cost)) return 'Nemáš dost surovin.';
+      if (!this.canPlace(type, x, y, owner)) return 'Tady se stavět nedá.';
+      return null;
+    }
+    trainError(b, type) {
+      const p = b.owner;
+      const allowed = b.def.trains.map((t) => VV.unitType(this.players[p].country, t));
+      if (b.progress < 1 || !allowed.includes(type)) return 'Tohle tady cvičit nejde.';
+      if (b.queue.length >= 5) return 'Fronta je plná.';
+      if (this.pop(p) + this.queued(p) >= this.popCap(p)) {
+        return this.popCap(p) >= VV.POP_MAX ? 'Dosáhl jsi nejvyššího počtu obyvatel.' : 'Nemáš kde ubytovat další lidi. Postav dům.';
+      }
+      if (!this.canAfford(p, VV.UNITS[type].cost)) return 'Nemáš dost surovin.';
+      return null;
+    }
+
     placeBuilding(type, x, y, owner, builders) {
-      const def = VV.BUILDINGS[type];
-      if (!this.canAfford(owner, def.cost)) return { error: 'Nemáš dost surovin.' };
-      if (!this.canPlace(type, x, y, owner)) return { error: 'Tady se stavět nedá.' };
+      const def = VV.BUILDINGS[type], error = this.placeError(type, x, y, owner);
+      if (error) return { error };
       this.pay(owner, def.cost);
       const b = this.addBuilding(type, owner, x, y);
       for (const u of builders) this.build(u, b);
@@ -164,15 +182,9 @@
     }
 
     train(b, type) {
-      const p = b.owner, def = VV.UNITS[type];
-      const allowed = b.def.trains.map((t) => VV.unitType(this.players[p].country, t));
-      if (b.progress < 1 || !allowed.includes(type)) return { error: 'Tohle tady cvičit nejde.' };
-      if (b.queue.length >= 5) return { error: 'Fronta je plná.' };
-      if (this.pop(p) + this.queued(p) >= this.popCap(p)) {
-        return { error: this.popCap(p) >= VV.POP_MAX ? 'Dosáhl jsi nejvyššího počtu obyvatel.' : 'Nemáš kde ubytovat další lidi. Postav dům.' };
-      }
-      if (!this.canAfford(p, def.cost)) return { error: 'Nemáš dost surovin.' };
-      this.pay(p, def.cost);
+      const error = this.trainError(b, type);
+      if (error) return { error };
+      this.pay(b.owner, VV.UNITS[type].cost);
       b.queue.push({ type, t: 0 });
       return {};
     }
@@ -301,7 +313,7 @@
         u.path = null;
         this.lookAt(u, t);
         if (u.act !== 'attack') { u.act = 'attack'; u.actT = 0; }
-        if (u.cd <= 0) { u.cd = u.def.reload; u.actT = 0; this.strike(u, t); }
+        if (u.cd <= 0) { u.cd = u.def.reload; u.actT = 0; u.strikes = (u.strikes || 0) + 1; this.strike(u, t); }
         return;
       }
       o.repath = (o.repath || 0) - dt;
@@ -543,7 +555,7 @@
         for (const u of this.units) if (u.owner === p.id) reveal(u.x, u.y, u.def.vision);
         for (const b of this.buildings) if (b.owner === p.id) { const c = this.center(b); reveal(c.x, c.y, b.progress < 1 ? 2 : b.def.vision + b.w / 2); }
       }
-      const f = this.players[0].fog;
+      const f = this.players[this.viewer].fog;
       for (const b of this.buildings) if (!b.seen) {
         for (let y = b.y; y < b.y + b.w; y++) for (let x = b.x; x < b.x + b.w; x++) if (f[y * N + x] === 2) b.seen = true;
       }
