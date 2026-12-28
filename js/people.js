@@ -4,6 +4,8 @@
   'use strict';
   const T = THREE, Geo = VV.Geo, blend = VV.blend, SCALE = 1 / 37;
   const B = { hips: 0, chest: 1, head: 2, armR: 3, foreR: 4, armL: 5, foreL: 6, thighR: 7, shinR: 8, thighL: 9, shinL: 10, a: 11, b: 12, c: 13, d: 14, e: 15, f: 16 };
+  // Kosti koně navíc; předek R a L, zadek R a L po dvou článcích
+  const H = { body: 17, neck: 18, head: 19, tail: 20, legs: 21 }, HORSE_BONES = 29;
   const BONES = 17, GOLD = '#efb93c', STEEL = '#c3cbd1', WOOD = '#8a5f34', LEATHER = '#5a3c25';
   const SKIN = { cz: '#e6b58c', fr: '#e6b58c', os: '#c98f5d' };
   // Čtyři podoby vesničanů pro každou zemi
@@ -32,6 +34,9 @@
     cepnik: { hair: '#6b4426', beard: true, sleeve: '#94846a', legs: '#5a4630', hat: 'kettle' },
     kusnik: { hair: '#6b4426', sleeve: '#d9cba6', legs: '#4f4438', hat: 'chaperon' },
     janicar: { hair: '#2b1c15', moustache: true, sleeve: null, legs: '#e4dac2', baggy: true, long: true, hat: 'bork' },
+    harcovnik: { hair: '#6b4426', beard: true, sleeve: '#94846a', legs: '#5a4630', hat: 'kettle', horse: { coat: '#7d4a2a', mane: '#2a1a12', socks: '#2a1a12' } },
+    zved: { hair: '#7a4e2a', sleeve: '#d9cba6', legs: '#4f4438', hat: 'chaperon', horse: { coat: '#cfcac0', mane: '#8d8980', socks: '#a39e95', star: true } },
+    akindzi: { hair: '#2b1c15', moustache: true, sleeve: '#efe6d0', legs: '#b7382c', baggy: true, hat: 'turban', cloth: '#f3ecda', horse: { coat: '#33241c', mane: '#15100d', socks: '#d9d2c4', star: true } },
   };
 
   // ---- model ----
@@ -92,14 +97,65 @@
       g.at = B.f; g.ball(0, 0, 0, 3.4, 4, 3.8, '#b39763', { seg: 10 }); g.cyl(0, 3.2, 0, 1.6, 2.1, 1.5, 9, '#9a7f4e'); for (let i = 0; i < 6; i++) g.rock(Math.cos(i) * 1.1, 4.8, Math.sin(i * 2) * 1.1, 0.8, 0.7, 0.8, i % 2 ? '#f2b92c' : '#ffd95e', { shine: 1 });
     }
     if (type === 'pesak') {
-      g.at = B.a; g.cyl(0, -1.7, 0, 0.45, 0.45, 3, 6, LEATHER); g.ball(0, -2, 0, 0.75, 0.75, 0.75, GOLD, { shine: 1, seg: 6 }); g.box(0, 1.6, 0, 4.6, 0.7, 0.9, GOLD, { shine: 0.9, skip: '' });
-      if (country === 'os') for (let i = 0; i < 5; i++) g.box(-0.1 + i * i * 0.13, 3.2 + i * 2.3, 0, 1.4 - i * 0.12, 2.7, 0.35, '#e6ecef', { shine: 1, skip: '', rz: -i * 0.11 }); else { g.box(0, 7.2, 0, 1.35, 11, 0.4, '#e6ecef', { shine: 1, skip: '' }); g.cyl(0, 12.7, 0, 0.75, 0.05, 1.8, 4, '#e6ecef', { shine: 1, oval: 0.4 }); }
+      g.at = B.a; sword(g, country);
       g.at = B.b; shieldModel(g, country, team);
     }
     if (type === 'cepnik') { g.at = B.a; g.cyl(0, -7, 0, 0.6, 0.55, 21, 6, WOOD); g.cyl(0, 12.6, 0, 0.75, 0.75, 1.5, 7, '#4a4e52', { shine: 0.7 }); g.at = B.b; g.cyl(0, 0, 0, 0.25, 0.25, 2.2, 4, '#4a4e52', { shine: 0.7 }); g.cyl(0, 2, 0, 0.95, 1.1, 6, 8, '#6b4526'); for (const y of [2.4, 5, 7.3]) g.ring(0, y, 0, 1.08, 0.24, '#8d979d', { rx: Math.PI / 2, shine: 0.9, seg: 9 }); for (let i = 0; i < 8; i++) { const a = i * 2.4, y = 3.1 + (i % 3) * 1.8; g.rod([Math.cos(a), y, Math.sin(a)], [Math.cos(a) * 2, y, Math.sin(a) * 2], 0.3, '#dfe6ea', { r1: 0.02, shine: 1 }); } }
     if (type === 'kusnik') { g.at = B.a; g.box(0, 1.5, 0, 1.2, 13, 1.1, WOOD, { skip: '', j: 0.05 }); g.box(0.75, 4, 0, 0.3, 7.4, 0.5, '#d8c9a8', { skip: '' }); for (const s of [1, -1]) { g.rod([0.2, 7.6, 0], [0.2, 6.8, 4 * s], 0.55, '#5b4a38'); g.rod([0.2, 6.8, 4 * s], [0.2, 4.6, 6.6 * s], 0.5, '#5b4a38', { r1: 0.28 }); g.rod([0.6, 4.7, 6.5 * s], [0.75, 2.4, 0], 0.12, '#f0e8d2', { seg: 3 }); } g.rod([0.9, 2.4, 0], [0.9, 9.4, 0], 0.2, '#3a2a18'); g.ring(0, 8.8, 0, 1.1, 0.22, '#8d979d', { shine: 0.8, ry: Math.PI / 2 }); g.box(-1.1, 0, 0, 1.6, 0.5, 0.5, '#8d979d', { skip: '' }); }
     if (type === 'janicar') { g.at = B.a; g.box(-0.5, -4.4, 0, 2.6, 4.4, 1.2, '#7a4c26', { skip: '', rz: 0.16 }); g.box(0, 3.4, 0, 1.2, 13, 1.1, '#7a4c26', { skip: '' }); g.cyl(0.55, -1.4, 0, 0.55, 0.5, 17, 7, '#9aa2a8', { shine: 1 }); for (const y of [1.5, 5.5, 9.4]) g.box(0.2, y, 0, 1.7, 0.6, 1.4, GOLD, { shine: 1, skip: '' }); g.box(0.5, -1.8, 0.8, 1.2, 1.6, 0.6, '#b9c0c6', { shine: 1, skip: '' }); }
+    if (o.horse) { riderGear(g, type, country, team); horseModel(g, o.horse, country, team); }
     return g.build();
+  }
+
+  function sword(g, country) {
+    g.cyl(0, -1.7, 0, 0.45, 0.45, 3, 6, LEATHER); g.ball(0, -2, 0, 0.75, 0.75, 0.75, GOLD, { shine: 1, seg: 6 }); g.box(0, 1.6, 0, 4.6, 0.7, 0.9, GOLD, { shine: 0.9, skip: '' });
+    if (country === 'os') for (let i = 0; i < 5; i++) g.box(-0.1 + i * i * 0.13, 3.2 + i * 2.3, 0, 1.4 - i * 0.12, 2.7, 0.35, '#e6ecef', { shine: 1, skip: '', rz: -i * 0.11 }); else { g.box(0, 7.2, 0, 1.35, 11, 0.4, '#e6ecef', { shine: 1, skip: '' }); g.cyl(0, 12.7, 0, 0.75, 0.05, 1.8, 4, '#e6ecef', { shine: 1, oval: 0.4 }); }
+  }
+  // Výstroj jezdce; na zemi stojící vojáky řeší model()
+  function riderGear(g, type, country, team) {
+    g.at = B.chest;
+    if (country === 'cz') { for (const s of [1, -1]) g.box(3 * s, 3.6, 0, 0.55, 8.4, 3.9, '#f2ead8', { skip: '' }); emblemPlate(g, country, 3.35, 4.2); for (const s of [-1, 1]) g.ball(0, 7.2, 4.4 * s, 1.8, 1.4, 1.8, STEEL, { shine: 0.8, seg: 8 }); }
+    if (country === 'fr') { emblemPlate(g, country, 3.2, 4.2); g.ring(0, 8.1, 0, 2.5, 0.9, team.dark, { rx: Math.PI / 2 }); g.in(-3.1, 3.6, 0, 0, () => { g.box(0, 0, 0, 0.6, 9.4, 7.4, team.dark, { skip: '', taper: 0.72 }); g.box(-0.1, -4.6, 0, 0.6, 0.7, 7.5, GOLD, { skip: '' }); }, 0, -0.3); }
+    if (country === 'os') { for (const y of [1.6, 3.3, 5, 6.6]) g.box(3.15, y, 0, 0.35, 0.45, 3.4, GOLD, { shine: 0.9, skip: '' }); g.ball(-2.4, 4.6, 0, 1.7, 5.4, 4.2, '#c98a3e', { seg: 9 }); for (let i = 0; i < 9; i++) g.ball(-3.7, 1.6 + (i % 5) * 1.6, ((i * 1.7) % 5) - 2.5, 0.5, 0.55, 0.5, '#3a2415', { seg: 5 }); } // kožešina přes záda
+    g.at = B.a;
+    if (country === 'cz') { g.cyl(0, -9, 0, 0.5, 0.42, 26, 6, WOOD); g.cyl(0, 17, 0, 1.05, 0.05, 4, 4, '#e6ecef', { shine: 1, oval: 0.45 }); g.plate([[-0.4, 16], [-0.4, 11.8], [-6.6, 13.2], [-4.6, 14.2], [-6.6, 15.4]], -0.12, 0.12, team.color); } else sword(g, country);
+    if (country !== 'fr') { // štít je vidět i zezadu, proto má dřevěný rub
+      g.at = B.b; g.in(0, 0, 0, 0, () => { shieldModel(g, country, team); if (country === 'os') g.cyl(0, 0, -0.5, 5.3, 5.3, 0.4, 18, WOOD, { rx: Math.PI / 2 }); else g.plate([[-3.7, 4.9], [-3.7, 0], [-2.9, -3.3], [0, -6.6], [2.9, -3.3], [3.7, 0], [3.7, 4.9]], -0.7, -0.4, WOOD); }, 0, 0, 0.82);
+    }
+    for (const b of [B.c, B.d]) { g.at = b; g.cyl(0, 0, 0, 0.26, 0.26, 10, 4, LEATHER); } // otěže, délka 10
+  }
+
+  function horseModel(g, h, country, team) {
+    const dark = blend(h.coat, '#000000', 0.22), eye = '#140d09';
+    g.at = H.body;
+    g.in(0, 0, 0, 0, () => g.with(new T.Matrix4().makeScale(1, 1, 0.88), () => g.lathe(0, 0, 0, [[0.1, -13.4], [3, -12.9], [4.7, -10.6], [5.3, -7.4], [4.9, -2.5], [5, 2.5], [5.3, 6.5], [4.6, 9.8], [2.6, 11.8], [0.1, 12.3]], 16, h.coat)), 0, -Math.PI / 2);
+    for (const s of [-1, 1]) { g.ball(-8.4, -0.6, 2.3 * s, 4.6, 5.6, 2.7, h.coat, { seg: 10 }); g.ball(7, -0.8, 2.2 * s, 3.8, 5, 2.6, h.coat, { seg: 10 }); }
+    // Čabraka v barvě země, sedlo a třmeny
+    const cloth = (x0, x1, r, low, color, o) => g.in((x0 + x1) / 2, 0, 0, 0, () => { for (let i = 0; i < 9; i++) { const a = -low + (i + 0.5) * (2 * low / 9); g.box(0, Math.cos(a) * r, Math.sin(a) * r * 0.92, x1 - x0, 0.5, (2 * low / 9) * r * 1.02, color, { skip: '', rx: a, ...o }); } });
+    cloth(-8.2, 5, 5.75, 1.75, team.color); cloth(-8.8, -8, 5.85, 1.78, GOLD); cloth(4.8, 5.5, 5.8, 1.78, GOLD);
+    for (const s of [-1, 1]) { g.box(-1.6, -1.35, 5.25 * s, 13.6, 0.8, 0.6, GOLD, { skip: '' }); if (country === 'fr') for (const x of [-6, 3]) { g.box(x, 1.4, 5.6 * s, 0.7, 2.4, 0.3, GOLD, { skip: '' }); g.box(x, 1.2, 5.6 * s, 1.9, 0.6, 0.3, GOLD, { skip: '' }); } if (country === 'os') for (let i = 0; i < 6; i++) g.rod([-7.4 + i * 2.4, -1.6, 5.2 * s], [-7.4 + i * 2.4, -3.6, 5.1 * s], 0.45, i % 2 ? '#f3ead2' : GOLD, { r1: 0.25 }); }
+    g.ball(-1.4, 5.7, 0, 4.4, 1, 3.4, LEATHER, { seg: 10 }); g.ball(-5, 6.8, 0, 1, 1.8, 3, LEATHER, { seg: 8 }); g.ball(2.4, 6.6, 0, 0.9, 1.5, 1.6, LEATHER, { seg: 8 });
+    for (const s of [-1, 1]) { g.rod([0.6, 4.6, 4.7 * s], [1.3, -2.4, 6.3 * s], 0.3, LEATHER); g.ring(1.3, -3.4, 6.3 * s, 1.3, 0.28, '#8d979d', { shine: 0.8, ry: Math.PI / 2 }); }
+    g.ring(9.4, 1.2, 0, 4.7, 0.42, LEATHER, { ry: Math.PI / 2, rz: 0.25, seg: 16 });
+    // Krk: osa y vede od kohoutku k týlu, x je hrdlo
+    g.at = H.neck;
+    g.cyl(0, -2.6, 0, 4.5, 2.35, 14.2, 12, h.coat, { oval: 0.62 });
+    for (let i = 0; i < 9; i++) g.box(-3.9 + i * 0.26, 0.4 + i * 1.45, i % 2 ? 0.35 : -0.35, 2.1, 2.3, 1.1, h.mane, { skip: '', rz: 0.35 });
+    // Hlava: osa y vede od týlu k nozdrám, x je čelo
+    g.at = H.head;
+    g.ball(-0.5, 1.2, 0, 2.6, 2.9, 2, h.coat, { seg: 10 }); g.cyl(0, 0.8, 0, 2.35, 1.4, 7.8, 10, h.coat, { oval: 0.78 }); g.ball(0, 8.6, 0, 1.6, 1.5, 1.35, blend(h.coat, '#2a1c16', 0.45), { seg: 9 });
+    for (const s of [-1, 1]) { g.rod([-0.4, 0, 1.2 * s], [0.5, -3.4, 1.6 * s], 0.85, dark, { r1: 0.1 }); g.ball(1.1, 2.6, 1.55 * s, 0.5, 0.65, 0.4, eye, { seg: 6, shine: 1 }); g.ball(0.8, 9, 0.9 * s, 0.35, 0.4, 0.35, eye, { seg: 5 }); }
+    g.rod([1.2, -1.2, 0], [2, 3, 0], 0.9, h.mane, { r1: 0.3 }); if (h.star) g.box(1.9, 5, 0, 0.4, 4, 0.9, '#f4efe4', { skip: '', rz: 0.12 });
+    for (const [y, r] of [[2, 2.35], [6.4, 1.75]]) g.with(new T.Matrix4().makeScale(1, 1, 0.82), () => g.ring(0, y, 0, r, 0.3, LEATHER, { rx: Math.PI / 2 }));
+    for (const s of [-1, 1]) g.ball(0, 7, 1.5 * s, 0.6, 0.6, 0.3, GOLD, { shine: 1, seg: 6 });
+    if (country === 'os') { g.rod([-1.8, 3, 0], [-3.2, 7.4, 0], 0.9, team.color, { r1: 0.5 }); g.ball(-1.8, 2.6, 0, 0.8, 0.8, 0.8, GOLD, { shine: 1, seg: 6 }); }
+    // Ocas: osa y vede dolů ke konečkům
+    g.at = H.tail; g.cyl(0, -0.6, 0, 0.9, 1.7, 5.4, 8, h.mane); g.cyl(0, 4.6, 0, 1.7, 0.25, 8, 8, h.mane);
+    for (let i = 0; i < 4; i++) {
+      const front = i < 2, a = H.legs + i * 2;
+      limb(g, a, 7, front ? 2.3 : 2.9, 1.35, h.coat);
+      g.at = a + 1; g.ball(0, 0, 0, 1.45, 1.6, 1.35, h.coat, { seg: 8 }); g.cyl(0, 0, 0, 1.25, 0.95, 5, 8, blend(h.coat, h.socks, 0.35)); g.cyl(0, 3.6, 0, 1.02, 1.1, 2.4, 8, h.socks); g.cyl(0, 5.8, 0, 1.15, 1.65, 1.8, 9, '#2b211b');
+    }
   }
 
   function emblemPlate(g, country, x, y) {
@@ -221,6 +277,44 @@
     }
   }
 
+  // Jezdec: nejdřív kůň, potom člověk v sedle
+  function poseRider(m, s) {
+    const { type, act, t } = s, ph = t * Math.PI * 2, walk = act === 'walk', hit = act === 'attack', lance = type === 'harcovnik';
+    const power = !hit ? 0 : t < 0.52 ? 1 - ez(t / 0.52) : t < 0.68 ? ((t - 0.52) / 0.16) ** 2 : 1;
+    const rock = walk ? Math.sin(ph + 0.6) * 0.075 : hit ? 0.05 * (1 - power) : 0, lift = walk ? 0.9 + Math.sin(ph) * 0.9 : Math.sin(ph) * 0.12;
+    const cr = Math.cos(rock), sr = Math.sin(rock), cy = 15.6 + lift, on = (x, y, z) => [x * cr - y * sr, cy + x * sr + y * cr, z]; // bod na hřbetě
+    aim(m[H.body], [0, cy, 0], on(0, 1, 0), 0, [cr, sr, 0]);
+    const nodH = walk ? Math.sin(ph + 2.4) * 1.1 : Math.sin(ph) * 0.5, base = on(8.6, 2.6, 0), poll = walk ? [base[0] + 10, base[1] + 7.4 + nodH, 0] : [base[0] + 7.2, base[1] + 10 + nodH, 0];
+    aim(m[H.neck], base, poll, 0, [1, -0.6, 0]);
+    const nose = walk ? [poll[0] + 7, poll[1] - 5.4, 0] : [poll[0] + 5, poll[1] - 7.4, 0]; aim(m[H.head], poll, nose, 0, [1, 0.8, 0]);
+    const dock = on(-12.4, 2.6, 0); aim(m[H.tail], dock, walk ? [dock[0] - 8, dock[1] - 2.6 + Math.sin(ph) * 1.6, Math.cos(ph) * 0.8] : [dock[0] - 2.6, dock[1] - 9, Math.sin(ph) * 1.8], 0, [-1, 0, 0]);
+    for (let i = 0; i < 4; i++) {
+      const front = i < 2, k = i % 2 ? -1 : 1, h = on(front ? 7.4 : -9, -1.2, 2.7 * k);
+      // Cval: zadní nohy odrážejí skoro naráz, přední dopadají po nich
+      const p = ph + (front ? 2.7 : 0) + (k > 0 ? 0 : 0.75), foot = walk ? [h[0] - Math.cos(p) * 8.4 + (front ? 1.4 : 0), Math.max(0, Math.sin(p)) * 5.4, h[2]] : [front ? 7.6 : -10.2, 0, 2.7 * k];
+      if (!walk && i === 3) { foot[0] += 1.4; foot[1] += 0.5; } // odlehčená zadní noha
+      const d = Math.hypot(foot[0] - h[0], foot[1] - h[1]), q = Math.min(1, 15 / d), f = [h[0] + (foot[0] - h[0]) * q, h[1] + (foot[1] - h[1]) * q, h[2]], bend = joint(h, f, 7.6, [front ? 1 : -1, 0, 0]), a = H.legs + i * 2;
+      aim(m[a], h, bend, 7, [1, 0.2, 0]); aim(m[a + 1], bend, f, 7.6, [1, 0.2, 0]);
+    }
+
+    const seat = on(-1.4, 7.2, 0), lean = walk ? 2.4 : hit ? -0.8 + power * 3 : 0, twist = hit ? (0.5 - power) * 0.8 : 0, ct = Math.cos(twist), st = Math.sin(twist);
+    const waist = [seat[0] + lean * 0.25, seat[1] + 3.1, 0], neck = [waist[0] + lean, waist[1] + 7.6 - Math.abs(lean) * 0.12, 0], hd = [neck[0] + lean * 0.16 + 0.3, neck[1] + 5.4, 0];
+    aim(m[B.hips], seat, waist, 0, [1, 0, 0]); aim(m[B.chest], waist, neck, 0, [ct, 0, st]); aim(m[B.head], hd, [hd[0] + lean * 0.05, hd[1] + 1, 0], 0, [1, 0, 0]);
+    for (const k of [1, -1]) { const h = [seat[0], seat[1] - 0.4, 1.9 * k], knee = on(2.8, 3.6, 5.9 * k), foot = on(1, -1.9, 6.4 * k); aim(m[k > 0 ? B.thighR : B.thighL], h, knee, 5.6, [1, 0.6, 0]); aim(m[k > 0 ? B.shinR : B.shinL], knee, foot, 5.6, [1, 0, 0.12 * k]); }
+
+    const sh = (k) => [neck[0] - 0.2 - st * 4.4 * k, neck[1] - 0.6, 4.4 * k * ct], R = sh(1), L = sh(-1), rein = [neck[0] - lean * 0.4 + 5.6, seat[1] + 4.6, -1.6];
+    let rh, dir, face;
+    if (hit && lance) { rh = [R[0] - 3 + power * 8.4, R[1] - 3.4 + (1 - power) * 2, 5]; dir = [1, -0.3 - power * 0.12, -0.08]; face = [0.3, 1, 0]; } else if (hit) {
+      const an = 1.9 - power * 2.3, w = an + 0.95 * (1 - power) + 0.15; rh = [R[0] + Math.cos(an) * 8.4, R[1] + Math.sin(an) * 8.4, 5 - power * 0.8]; dir = [Math.cos(w), Math.sin(w), 0.12]; face = [Math.sin(w), -Math.cos(w), 0];
+    } else if (lance) { rh = [R[0] + 3.6, R[1] - 6, 6.4]; dir = walk ? [0.42, 0.9, 0.08] : [0.08, 1, 0.06]; face = [1, -0.2, 0]; } else { rh = [R[0] + 3.4, R[1] - 6.2, 6.2]; dir = walk ? [-0.35, 0.9, 0.22] : [0.3, 0.93, 0.2]; face = [0.9, -0.3, 0]; }
+    const arm = (k, S, E, a, b) => { const d = Math.hypot(E[0] - S[0], E[1] - S[1], E[2] - S[2]), q = Math.min(1, 10.3 / d), e = S.map((v, i) => v + (E[i] - v) * q), el = joint(S, e, 5.25, [-0.35, -0.72, 0.6 * k]); aim(m[a], S, el, 5.2, [1, 0, 0]); aim(m[b], el, e, 5.25, [1, 0.4, 0]); return e; };
+    rh = arm(1, R, rh, B.armR, B.foreR); const lh = arm(-1, L, rein, B.armL, B.foreL);
+    for (const b of [B.e, B.f]) m[b].copy(ZERO);
+    aim(m[B.a], rh, [rh[0] + dir[0], rh[1] + dir[1], rh[2] + dir[2]], 0, face);
+    m[B.b].makeRotationY(Math.PI * 0.94); m[B.b].setPosition(L[0] + 1.6, L[1] - 4.6, -7.4);
+    for (const [b, z] of [[B.c, 1.6], [B.d, -1.6]]) aim(m[b], lh, [poll[0] + (nose[0] - poll[0]) * 0.75, poll[1] + (nose[1] - poll[1]) * 0.75, z], 10, [0, 0, 1]);
+  }
+
   // ---- jednotka ve scéně ----
   const geos = new Map(), ghosts = {}, IDENT = new T.Matrix4();
   VV.unitGeo = function (type, country, look = 0) { const k = `${type}|${country}|${look}`; let g = geos.get(k); if (!g) geos.set(k, (g = model(type, country, look))); return g; };
@@ -230,14 +324,14 @@
   class Figure {
     constructor(type, country, look = 0) {
       this.type = type; this.woman = type === 'vesnican' && !!LOOKS[country][look].woman;
-      const geo = VV.unitGeo(type, country, look), bones = Array.from({ length: BONES }, () => new T.Bone());
+      const geo = VV.unitGeo(type, country, look), bones = Array.from({ length: VV.UNITS[type].mounted ? HORSE_BONES : BONES }, () => new T.Bone());
       this.skeleton = new T.Skeleton(bones, bones.map(() => IDENT)); this.m = bones.map((b) => b.matrixWorld);
       this.body = new T.SkinnedMesh(geo, VV.MAT.man); this.shade = new T.SkinnedMesh(geo, ghost(country));
       for (const b of [this.shade, this.body]) { b.bindMode = T.DetachedBindMode; b.bind(this.skeleton, IDENT); b.frustumCulled = false; }
       this.body.castShadow = this.body.receiveShadow = true; this.body.renderOrder = 10; this.shade.renderOrder = 5;
       this.root = new T.Group(); this.root.scale.setScalar(SCALE); this.root.add(this.shade, this.body);
     }
-    pose(s) { s.type = this.type; s.woman = this.woman; pose(this.m, s); }
+    pose(s) { s.type = this.type; s.woman = this.woman; (VV.UNITS[this.type].mounted ? poseRider : pose)(this.m, s); }
     dispose() { this.skeleton.dispose(); }
   }
   VV.Figure = Figure;

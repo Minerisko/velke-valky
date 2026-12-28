@@ -51,6 +51,21 @@ test('připojený hráč vidí celou hru stejně jako zakladatel až do konce', 
   assert.ok(stats.sum / stats.n < 4000);
 });
 
+test('jezdci všech zemí se u připojeného hráče cvičí a jezdí stejně', () => {
+  for (const c of Object.keys(VV.COUNTRIES)) {
+    const { host, guest, run } = pair(5, [c === 'cz' ? 'fr' : 'cz', c]), type = VV.COUNTRIES[c].rider;
+    const spot = new VV.AI(host, 1).findSpot('barracks', host.center(host.buildings[1])), b = host.addBuilding('barracks', 1, spot.x, spot.y, true);
+    run(1);
+    assert.ok(!guest.order(1, { type: 'train', id: b.id, unit: type }).error);
+    run(16);
+    const u = guest.units.find((x) => x.type === type);
+    assert.ok(u && u.owner === 1);
+    guest.order(1, { type: 'move', units: [u.id], x: 36, y: 36 });
+    run(4); same(host, guest);
+    assert.equal(u.act, 'walk');
+  }
+});
+
 test('rozkazy připojeného hráče se provedou u zakladatele', () => {
   const { host, guest, run } = pair();
   run(1);

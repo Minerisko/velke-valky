@@ -96,7 +96,8 @@
       const saving = workers.length < 9 ? 50 : 0; // nejdřív hospodářství
       for (const b of barracks) {
         if (b.progress < 1 || b.queue.length >= 2 || p.res.food < saving) continue;
-        const unique = VV.COUNTRIES[p.country].unique;
+        const { unique, rider } = VV.COUNTRIES[p.country];
+        if (Math.random() < 0.15 && !g.train(b, rider).error) continue;
         if (Math.random() < 0.55) { if (g.train(b, unique).error) g.train(b, 'pesak'); } else g.train(b, 'pesak');
       }
     }

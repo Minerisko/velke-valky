@@ -12,13 +12,14 @@ Stáhni repozitář a otevři `index.html` v prohlížeči.
 - Náhodná mapa s lesy a jezery, mlha války a minimapa.
 - **Tři země**, každá má vlastní vzhled budov, bonus a zvláštní jednotku:
 
-  | Země | Bonus | Zvláštní jednotka |
-  | --- | --- | --- |
-  | České království | zlato o 25 % rychleji | Cepník |
-  | Francouzské království | jídlo o 25 % rychleji | Kušník |
-  | Osmanská říše | výcvik vojáků o 25 % rychleji | Janičář |
+  | Země | Bonus | Zvláštní jednotka | Jezdec |
+  | --- | --- | --- | --- |
+  | České království | zlato o 25 % rychleji | Cepník | Harcovník (víc vydrží) |
+  | Francouzské království | jídlo o 25 % rychleji | Kušník | Jízdní zvěd (dál vidí) |
+  | Osmanská říše | výcvik vojáků o 25 % rychleji | Janičář | Akindži (nejrychlejší) |
 
 - **Tři budovy**: Městské centrum (vesničané, sklad surovin, obrana), Dům (+5 obyvatel), Kasárna (vojáci).
+- **Lehký jezdec** v kasárnách každé země: rychlý průzkumník, daleko vidí, v boji je slabší než pěšák.
 - Stavba po krocích: výkop, zdi v lešení, krov, krytina, každý kámen a taška zvlášť; u větších budov pracuje jeřáb.
 - Vesničané a vesničanky ve čtyřech podobách pro každou zemi, s nářadím a nákladem.
 - Tři suroviny: jídlo, dřevo a zlato.
@@ -65,7 +66,7 @@ Na dotyku: ťuknutí označí a pošle, tažení posouvá mapu, dva prsty přibl
 | `js/ai.js` | počítačový protivník |
 | `js/gfx.js` | materiály, světlo a stavebnice tvarů pro 3D modely |
 | `js/buildings.js` | modely budov, lešení a jeřábu |
-| `js/people.js` | modely lidí a jejich pohyby |
+| `js/people.js` | modely lidí a koní a jejich pohyby |
 | `js/nature.js`, `js/terrain.js` | stromy, keře, zlato, půda a voda |
 | `js/render.js` | kamera a vykreslování světa |
 | `js/portrait.js`, `js/shield.js` | obrázky modelů do menu a panelu, erby |
