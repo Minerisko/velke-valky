@@ -389,3 +389,18 @@ test('odstřelovací věž odemkne až druhá úroveň centra a pak střílí', 
   const foe = g.addUnit('pesak', 1, building.x + 1, building.y + 6); g.setOrder(foe, { type: 'guard' });
   run(g, 20); assert.ok(foe.hp <= 0); assert.equal(p.stats.killed, 1);
 });
+
+test('staveniště bez vesničanů čeká, dokud na něj někdo nedostane rozkaz', () => {
+  const g = make(), us = mine(g), t = g.buildings[0], ai = new VV.AI(g, 0);
+  const put = (type, who) => { const s = ai.findSpot(type, g.center(t)); return g.placeBuilding(type, s.x, s.y, 0, who).building; };
+  const a = put('house', []); assert.equal(g.players[0].res.wood, 170);
+  const b = put('house', [us[0]]); run(g, 60);
+  assert.equal(b.progress, 1); assert.equal(a.progress, 0); assert.equal(us[0].order.type, 'idle');
+  g.command([us[0]], a); run(g, 60); assert.equal(a.progress, 1);
+});
+
+test('na čekající hradby stačí poslat vesničana na jeden díl', () => {
+  const g = make(), us = mine(g), t = g.buildings[0], { buildings } = g.placeWall(t.x - 1, t.y + 7, t.x + 5, t.y + 7, 0, []);
+  assert.ok(buildings.length > 3); run(g, 20); assert.ok(buildings.every((b) => b.progress === 0));
+  g.command([us[0]], buildings[0]); run(g, 90); assert.ok(buildings.every((b) => b.progress === 1));
+});
