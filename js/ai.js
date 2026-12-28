@@ -139,7 +139,7 @@
 
     march(units) {
       const g = this.game;
-      const t = g.nearest(g.buildings, units[0], (b) => b.owner === this.foe);
+      const foe = (b) => b.owner === this.foe, t = g.nearest(g.buildings, units[0], (b) => foe(b) && !b.def.barrier) || g.nearest(g.buildings, units[0], foe);
       if (t) { const c = g.center(t); g.move(units, c.x, c.y, true); }
     }
   }

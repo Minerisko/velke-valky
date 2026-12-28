@@ -372,8 +372,73 @@
     },
   };
 
+  // ---- hradby a brána ----
+  // Směry k sousedům po 45 stupních: 0 = +x, 2 = +z. Hradba je střed a rameno ke každému sousedovi.
+  const DIR8 = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]], THICK = 0.19, WALL_H = 0.98, GATE_H = VV.GATE_H = 1.34;
+  // has(dx, dy) = stojí tam vlastní hradba nebo brána. Hradby: maska směrů, brána: směr zdi 0–3.
+  VV.barrierVariant = function (type, has) {
+    const on = DIR8.map(([x, y]) => has(x, y));
+    if (type === 'gate') { let best = 0, top = 0; for (const k of [0, 2, 1, 3]) { const n = on[k] + on[k + 4]; if (n > top) { top = n; best = k; } } return best; }
+    let m = 0;
+    on.forEach((v, k) => { if (v && !(k % 2 && (on[k - 1] || on[(k + 1) % 8]))) m |= 1 << k; }); // úhlopříčka jen tam, kde nevede cesta přes roh
+    return m;
+  };
+  function merlon(g, u, y, z, w, h, st) {
+    if (st.arch === 'point') g.plate([[u - w / 2, y], [u + w / 2, y], [u + w / 2, y + h * 0.6], [u, y + h * 1.2], [u - w / 2, y + h * 0.6]], z - 0.045, z + 0.045, st.wall, { j: 0.05 });
+    else { g.box(u, y + h / 2, z, w, h, 0.09, st.stone, { j: 0.07 }); g.box(u, y + h + 0.01, z, w + 0.025, 0.025, 0.115, st.trim); }
+  }
+  // Kus zdi podél osy x od a do b, ochoz nahoře
+  function rampart(g, a, b, st, k) {
+    const r = [a, -THICK, b, THICK], len = b - a, n = Math.max(1, Math.round(len / 0.25));
+    for (const s of ['back', 'front']) side(g, s, r, (l) => wall(g, l, 0, WALL_H, st, k === 'os' ? 'plaster' : 'stone', []));
+    // Kameny přes spáru mezi díly, aby zdivo pokračovalo
+    if (k !== 'os') for (let i = 0; i < 7; i += 2) for (const u of [a, b]) for (const z of [-1, 1]) g.box(u + (u === a ? 0.055 : -0.055), (i + 0.5) * (WALL_H / 7), z * (THICK - 0.009), 0.11, WALL_H / 7 - 0.013, 0.05, st.stone, { skip: 'ulr' });
+    g.box((a + b) / 2, WALL_H - 0.02, 0, len, 0.07, THICK * 2 + 0.09, st.trim); g.box((a + b) / 2, WALL_H + 0.02, 0, len, 0.03, THICK * 2 - 0.08, blend(st.stone, '#5f4a30', 0.3));
+    for (const z of [-1, 1]) for (let i = 0; i < n; i++) merlon(g, a + ((i + 0.5) * len) / n, WALL_H + 0.015, z * THICK, (len / n) * 0.56, 0.15, st);
+  }
+  DRAW.wall = function (g, st, team, k, mask = 17) {
+    const on = DIR8.map((_, i) => (mask >> i) & 1), dirs = on.flatMap((v, i) => (v ? [i] : []));
+    for (const i of dirs) g.in(0.5, 0, 0.5, (-i * Math.PI) / 4, () => rampart(g, 0, i % 2 ? Math.SQRT1_2 : 0.5, st, k));
+    const bend = dirs.length === 2 ? Math.min(dirs[1] - dirs[0], 8 - dirs[1] + dirs[0]) : 0;
+    if (bend === 4) return [];
+    if (bend === 3) { g.cyl(0.5, 0, 0.5, THICK + 0.015, THICK + 0.015, WALL_H + 0.05, 12, st.arch === 'point' ? st.wall : st.stone); return []; } // mírný ohyb jen vyplní spáru
+    // Na rozích, koncích a křižovatkách stojí pilíř
+    const q = [0.22, 0.22, 0.78, 0.78], top = WALL_H + 0.22;
+    walls(g, q, 0, top, st, k === 'os' ? 'plaster' : 'stone', {}); crenel(g, q, top, st, { h: 0.13 });
+    return [];
+  };
+  DRAW.gate = function (g, st, team, k, dir = 0) {
+    const mode = k === 'os' ? 'plaster' : 'stone', D = 0.33, W = 0.3, R = 0.52, top = GATE_H + 0.42, flag = [];
+    g.in(0.5, 0, 0.5, (-dir * Math.PI) / 4, () => {
+      if (dir % 2) for (const s of [0, Math.PI]) g.in(0, 0, 0, s, () => rampart(g, R - 0.03, Math.SQRT1_2, st, k));
+      for (const s of [-1, 1]) walls(g, s < 0 ? [-R, -D, -W, D] : [W, -D, R, D], 0, GATE_H, st, mode, {});
+      const up = [-R, -D, R, D]; walls(g, up, GATE_H, top - GATE_H, st, mode, {});
+      g.box(0, GATE_H + 0.01, 0, W * 2, 0.02, D * 2 - 0.04, DARK, { skip: '' });
+      // Oblouk nad průchodem z obou stran
+      const arc = archPath(st.arch, 0, W * 2, 0.6, GATE_H - 0.66).slice(2), low = arc[0][1];
+      for (const s of ['front', 'back']) side(g, s, up, () => {
+        g.plate([[R - W, low], [R - W, GATE_H + 0.03], [R + W, GATE_H + 0.03], ...arc.map(([x, y]) => [x + R, y])], -0.08, 0.02, st.trim, { j: 0.03 });
+        banner(g, R, top - 0.05, 0.2, 0.36, team, k);
+      });
+      if (k === 'cz') { g.box(0, top + 0.02, 0, R * 2 + 0.12, 0.06, D * 2 + 0.12, st.beam); gable(g, [-R, -D, R, D], top + 0.03, 0.42, 'x', st); } else crenel(g, up, top, st, { h: 0.15 });
+      if (k === 'fr') for (const s of [-1, 1]) { drum(g, s * 0.42, 0, top - 0.1, 0.13, 0.42, st.stone, { seg: 12 }); cone(g, s * 0.42, 0, top + 0.32, 0.17, 0.42, st); }
+      if (k === 'os') { drum(g, 0, 0, top + 0.03, 0.24, 0.1, st.wall); dome(g, 0, top + 0.14, 0, 0.22, st, false); }
+    });
+    flag.push(pole(g, 0.5, top + (k === 'cz' ? 0.42 : k === 'fr' ? 0.03 : 0.42), 0.5, 0.5));
+    return flag;
+  };
+  // Padací mříž: visí dolů od vrchu průchodu, otevírá se zkrácením
+  let bars = null;
+  VV.gateBars = function () {
+    if (bars) return bars;
+    const g = new Geo(8);
+    for (let i = 0; i < 5; i++) { const x = -0.24 + i * 0.12; g.box(x, -GATE_H / 2 + 0.03, 0, 0.032, GATE_H - 0.06, 0.032, '#5b3d24', { j: 0.1, skip: '' }); g.cyl(x, -GATE_H + 0.06, 0, 0.018, 0.002, 0.06, 4, IRON, { rx: Math.PI, shine: 0.5 }); }
+    for (let i = 0; i < 6; i++) g.box(0, -0.15 - i * 0.2, 0, 0.58, 0.032, 0.045, IRON, { shine: 0.4, skip: '' });
+    return (bars = g.build());
+  };
+
   // Lešení, kolíky a hromady materiálu: na stavbě se objeví a po ní zmizí.
-  const SHELL = VV.SHELL = { house: { r: [[0.27, 0.3, 1.7, 1.68, 0.95]], piles: [[1.75, 1.8], [0.4, 1.86]] }, barracks: { r: [[0.18, 0.18, 1.18, 1.18, 1.95], [1.18, 0.28, 2.82, 1.2, 0.95], [0.22, 1.18, 1.16, 2.82, 0.95]], piles: [[2.3, 2.2], [1.8, 1.7]] }, town: { r: [[0.32, 0.32, 1.5, 1.5, 2.9], [1.5, 0.46, 3.62, 1.76, 1.3], [0.46, 1.5, 1.66, 3.55, 1.3]], piles: [[2.6, 2.4], [3.2, 2.9], [2.3, 3.3]] } };
+  const SHELL = VV.SHELL = { house: { r: [[0.27, 0.3, 1.7, 1.68, 0.95]], piles: [[1.75, 1.8], [0.4, 1.86]] }, barracks: { r: [[0.18, 0.18, 1.18, 1.18, 1.95], [1.18, 0.28, 2.82, 1.2, 0.95], [0.22, 1.18, 1.16, 2.82, 0.95]], piles: [[2.3, 2.2], [1.8, 1.7]] }, town: { r: [[0.32, 0.32, 1.5, 1.5, 2.9], [1.5, 0.46, 3.62, 1.76, 1.3], [0.46, 1.5, 1.66, 3.55, 1.3]], piles: [[2.6, 2.4], [3.2, 2.9], [2.3, 3.3]] }, wall: { r: [[0.3, 0.3, 0.7, 0.7, 0.6]], piles: [] }, gate: { r: [[0.05, 0.17, 0.95, 0.83, 1.5]], piles: [] } };
   function scaffold(type, seed) {
     const g = new Geo(seed), w = VV.BUILDINGS[type].size, wood = '#a77a45', D = 0.15, gap = 0.5, rise = 0.42;
     const top = Math.max(...SHELL[type].r.map((q) => q[4]));
@@ -400,15 +465,15 @@
 
   const models = {}, sites = {};
   // Model budovy: { geo, flags: místa vlajek, h: výška }
-  VV.buildingModel = function (type, country) {
-    const key = type + country;
+  VV.buildingModel = function (type, country, variant) {
+    const key = type + country + (variant === undefined ? '' : variant);
     if (models[key]) return models[key];
-    const g = new Geo(42 + VV.BUILDINGS[type].size), H = { house: 1.9, barracks: 3.4, town: 5 }[type], done = 9;
+    const g = new Geo(42 + VV.BUILDINGS[type].size), H = { house: 1.9, barracks: 3.4, town: 5, wall: 1.3, gate: 2.6 }[type], done = 9;
     g.time0 = (y) => [0.08 + 0.8 * Math.min(1, Math.max(0, y) / H) ** (type === 'house' ? 1 : 0.8), done];
     g.time = g.time0;
     // Okolí domů dostane na konci místo stavebního materiálu své vybavení, spodek zdí je ušpiněný.
     g.tint = (x, y) => 0.74 + 0.26 * Math.min(1, Math.max(0, y) / 0.3);
-    const flags = DRAW[type](g, STYLE[country], VV.COUNTRIES[country], country), geo = g.build();
+    const flags = DRAW[type](g, STYLE[country], VV.COUNTRIES[country], country, variant), geo = g.build();
     return (models[key] = { geo, flags, h: geo.boundingBox.max.y });
   };
   VV.scaffoldModel = (type) => sites[type] || (sites[type] = scaffold(type, 5));

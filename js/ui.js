@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
   const RES_ICON = { food: 'i-food', wood: 'i-wood', gold: 'i-gold' };
   const costHtml = (cost, res) => Object.keys(cost).map((k) => `<span class="cost${res && res[k] < cost[k] ? ' short' : ''}"><i class="${RES_ICON[k]}"></i>${cost[k]}</span>`).join('');
-  const KEYS = ['Q', 'W', 'E', 'R'];
+  const KEYS = ['Q', 'W', 'E', 'R', 'D', 'F', 'G'];
 
   class UI {
     constructor(game, renderer, me, hooks) {
@@ -66,6 +66,7 @@
       if (touch && this.pointers.size === 2) { this.drag = { mode: 'pinch', d: this.spread() }; this.hideBox(); return; }
       if (e.button === 1) { e.preventDefault(); this.drag = { mode: 'pan', ...p }; return; }
       if (e.button === 2) { if (this.placing || this.attackMode) this.cancelMode(); else this.command(p); return; }
+      if (this.placing === 'wall') { this.drag = { mode: 'wall', from: this.spotFor(p), shift: e.shiftKey }; this.mouse = { ...p, in: !touch }; return; }
       this.drag = { mode: touch ? 'touch' : 'box', sx: p.x, sy: p.y, x: p.x, y: p.y, moved: false, shift: e.shiftKey };
     }
     spread() { const [a, b] = [...this.pointers.values()]; return { l: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
@@ -76,6 +77,7 @@
       const d = this.drag; if (!d) return;
       const pan = (dx, dy) => { this.r.cam.x -= dx / this.r.cam.zoom; this.r.cam.y -= dy / this.r.cam.zoom; this.r.clamp(); };
       if (d.mode === 'pinch') { if (this.pointers.size < 2) return; const s = this.spread(); pan(s.x - d.d.x, s.y - d.d.y); this.r.zoomAt(s.x, s.y, s.l / d.d.l); d.d = s; return; }
+      if (d.mode === 'wall') { this.mouse = { ...p, in: this.mouse.in }; return; }
       if (d.mode === 'pan') { pan(p.x - d.x, p.y - d.y); d.x = p.x; d.y = p.y; return; }
       if (Math.hypot(p.x - d.sx, p.y - d.sy) > (d.mode === 'touch' ? 10 : 5)) d.moved = true;
       if (d.mode === 'touch') { if (this.placing) this.mouse = { ...p }; if (d.moved) { pan(p.x - d.x, p.y - d.y); } d.x = p.x; d.y = p.y; return; }
@@ -90,6 +92,7 @@
       this.drag = null; this.hideBox();
       if (d.mode === 'pan') return;
       const p = this.local(e);
+      if (d.mode === 'wall') { if (this.placing === 'wall') this.placeWall(d.from, this.spotFor(p), d.shift); return; }
       if (this.placing) { if (!(d.mode === 'touch' && d.moved)) this.place(p, d.shift); return; }
       if (this.attackMode) { if (!d.moved) { this.command(p, true); if (!d.shift) this.cancelMode(); } return; }
       if (d.mode === 'touch') {
@@ -143,8 +146,23 @@
       if (res.error) { this.toast(res.error, true); return; }
       if (!keep) this.cancelMode();
     }
+    // Hradby se táhnou od místa stisku k místu puštění.
+    placeWall(a, b, keep) {
+      const cut = this.game.wallPlan(a.x, a.y, b.x, b.y, this.me).some((t) => t.free && !t.ok);
+      const inside = (s) => ({ x: Math.max(0, Math.min(VV.MAP_SIZE - 1, s.x)), y: Math.max(0, Math.min(VV.MAP_SIZE - 1, s.y)) }), p = inside(a), q = inside(b);
+      const res = this.order({ type: 'wall', x: p.x, y: p.y, x2: q.x, y2: q.y, units: this.myUnits().map((u) => u.id) });
+      if (res.error) { this.toast(res.error, true); return; }
+      if (cut) this.toast('Na celé hradby nemáš dost dřeva, postaví se jen část.', true);
+      if (!keep) this.cancelMode();
+    }
     ghost() {
       if (!this.placing) return null;
+      if (this.placing === 'wall') {
+        const b = this.spotFor(this.mouse), a = this.drag && this.drag.mode === 'wall' ? this.drag.from : b;
+        const tiles = this.game.wallPlan(a.x, a.y, b.x, b.y, this.me), n = tiles.filter((t) => t.ok).length, { cost } = VV.BUILDINGS.wall;
+        if (a !== b) { $('tip').hidden = false; this.html('tip', `<b>Hradby: ${n} ${n === 1 ? 'díl' : n > 1 && n < 5 ? 'díly' : 'dílů'}</b> ${costHtml(Object.fromEntries(Object.keys(cost).map((k) => [k, cost[k] * n])))}`); }
+        return { type: 'wall', tiles };
+      }
       const s = this.spotFor(this.mouse); return { type: this.placing, ...s, ok: this.game.canPlace(this.placing, s.x, s.y, this.me) };
     }
 
@@ -190,7 +208,7 @@
       const alive = this.sel.filter((e) => this.game.byId.has(e.id) && (e.kind !== 'unit' || r.shown(e)));
       if (alive.length !== this.sel.length) { this.sel = alive; if (!this.myUnits().length) this.cancelMode(); this.dirty = true; }
       for (const e of this.game.events.splice(0)) {
-        if (e.type === 'hit' && e.owner === this.me && this.game.time - this.alertAt > 15) { this.alertAt = this.game.time; const seen = this.onScreen(e); if (!seen) this.toast('Útočí na tebe nepřítel!', true); } else if (e.type === 'built' && e.owner === this.me) this.toast(`${e.building.def.name}: stavba je hotová.`);
+        if (e.type === 'hit' && e.owner === this.me && this.game.time - this.alertAt > 15) { this.alertAt = this.game.time; const seen = this.onScreen(e); if (!seen) this.toast('Útočí na tebe nepřítel!', true); } else if (e.type === 'built' && e.owner === this.me && e.building.type === 'wall') { if (!this.game.buildings.some((b) => b.owner === this.me && b.type === 'wall' && b.progress < 1)) this.toast('Hradby jsou hotové.'); } else if (e.type === 'built' && e.owner === this.me) this.toast(`${e.building.def.name}: stavba je hotová.`);
         else if (e.type === 'skill' && e.owner === this.me) this.toast(`${VV.SKILLS[e.skill].name}: vylepšení je hotové.`);
         else if (e.type === 'end') this.hooks.end(e.winner);
       }
@@ -218,9 +236,9 @@
       const g = this.game, us = this.myUnits(), b = this.sel[0], acts = [];
       if (this.placing || this.attackMode) acts.push({ label: 'Zrušit', key: 'S', glyph: '✕', run: () => this.cancelMode(), desc: this.placing ? 'Klikni na mapu, kam chceš stavět.' : 'Klikni na mapu, kam má vojsko útočit.' });
       else if (us.length) {
-        if (us.some((u) => u.def.worker)) ['house', 'barracks', 'town'].forEach((t, i) => {
+        if (us.some((u) => u.def.worker)) ['house', 'barracks', 'town', 'wall', 'gate'].forEach((t, i) => {
           const d = VV.BUILDINGS[t];
-          acts.push({ label: d.name, key: KEYS[i], cost: d.cost, desc: d.desc, pic: ['b', t], run: () => { if (!g.canAfford(this.me, d.cost)) this.toast('Nemáš dost surovin.', true); else { this.placing = t; this.dirty = true; } } });
+          acts.push({ label: d.name, key: KEYS[i], cost: d.cost, desc: d.desc, pic: ['b', t], run: () => { if (!g.canAfford(this.me, d.cost)) this.toast('Nemáš dost surovin.', true); else { this.placing = t; this.dirty = true; if (t === 'wall') this.toast('Táhni po mapě, kudy mají hradby vést.'); if (t === 'gate') this.toast('Klikni na hradbu nebo na volné místo.'); } } });
         });
         if (us.some((u) => !u.def.worker)) acts.push({ label: 'Útočný pochod', key: 'A', glyph: '⚔', desc: 'Vojáci půjdou na místo a cestou zaútočí na vše nepřátelské.', run: () => { this.attackMode = true; this.dirty = true; } });
         acts.push({ label: 'Zastavit', key: 'S', glyph: '■', desc: 'Jednotky nechají práce a zůstanou stát.', run: () => this.order({ type: 'stop', units: us.map((u) => u.id) }) });
@@ -236,7 +254,7 @@
       const html = acts.map((a, i) => `<button data-i="${i}" class="${a.cost && !g.canAfford(this.me, a.cost) ? 'poor' : ''}" aria-label="${a.label}">${a.pic ? `<canvas width="112" height="88" data-pic="${a.pic.join('|')}"></canvas>` : `<b class="glyph">${a.glyph}</b>`}<kbd>${a.keyLabel || a.key}</kbd><span>${a.label}</span></button>`).join('');
       if (this.html('commands', html)) { $('tip').hidden = true; for (const c of $('commands').querySelectorAll('canvas')) { const [k, t] = c.dataset.pic.split('|'); VV.portrait(c, k, t, p.country); } }
     }
-    tip(a) { const t = $('tip'); t.innerHTML = `<b>${a.label}</b> ${a.cost ? costHtml(a.cost, this.game.players[this.me].res) : ''}<p>${a.desc}</p>`; t.hidden = false; }
+    tip(a) { const t = $('tip'); this.html('tip', `<b>${a.label}</b> ${a.cost ? costHtml(a.cost, this.game.players[this.me].res) : ''}<p>${a.desc}</p>`); t.hidden = false; }
 
     info() {
       const s = this.sel, e = s[0], g = this.game;
