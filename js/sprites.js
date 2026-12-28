@@ -380,8 +380,15 @@
     barrel(x, y) { this.decor(() => this.drawBarrel(x, y)); }
     drawBarrel(x, y) { this.cylinder(x, y, 0, 4.2, 8, '#8d6236'); const q = this.p(x, y, 5); this.g.strokeStyle = '#3a2a1b'; this.g.lineWidth = 0.9; this.g.beginPath(); this.g.ellipse(q[0], q[1], 4.2, 2.1, 0, 0, Math.PI); this.g.stroke(); }
     crate(x, y, s = 0.2) { this.decor(() => this.box(x, y, x + s, y + s, 0, 7, '#a3763f')); }
-    logs(x, y) { this.decor(() => this.drawLogs(x, y)); }
-    drawLogs(x, y) { for (const [dx, z] of [[0, 0], [0.13, 0], [0.26, 0], [0.07, 5], [0.2, 5]]) { const a = this.p(x + dx, y - 0.55, z + 3), b = this.p(x + dx, y, z + 3); this.line(a, b, '#6d4a29', 5); this.g.fillStyle = '#d3a76b'; this.g.beginPath(); this.g.arc(b[0], b[1], 2.1, 0, 7); this.g.fill(); } }
+    logs(x, y, len = 0.5) {
+      this.decor(() => {
+        for (const [dx, z] of [[0, 0], [0.15, 0], [0.3, 0], [0.075, 4.6], [0.225, 4.6]]) {
+          const a = this.p(x + dx, y - len, z + 3), b = this.p(x + dx, y, z + 3), up = ([u, v]) => [u - 0.6, v - 1];
+          this.line(a, b, '#3d2815', 5.6); this.line(a, b, '#74502d', 4.4); this.line(up(a), up(b), '#94693c', 1.4);
+          for (const [q, c] of [[2.5, '#3d2815'], [2, '#d9b077'], [1, '#b98a50']]) { this.g.fillStyle = c; this.g.beginPath(); this.g.arc(b[0], b[1], q, 0, 7); this.g.fill(); }
+        }
+      });
+    }
     done() {
       if (this.site) { this.flushScaffold(); this.supplies(); }
       return { c: this.c, end: this.end, walls: this.walls, ox: this.ox, oy: this.oy, w: this.width, h: this.height, flags: this.flags };
@@ -401,7 +408,7 @@
         p.opening('L', r, 0, 0.3, 9, 19, DOOR); p.opening('L', r, 13, 0.7, 8, 9, WIN); p.opening('R', r, 13, 0.5, 8, 9, WIN);
         p.chimney(0.6, 0.65, 0.82, 0.87, 40, 40, '#9c6b52');
         p.gable(...r, 30, 36, 'x', st.roof, st.wall, st.beam);
-        p.barrel(1.78, 1.25); p.logs(1.35, 1.92);
+        p.barrel(1.78, 1.25); p.logs(1.2, 1.94, 0.24);
       } else if (k === 'fr') {
         p.shadow(0.3, 0.3, 1.7, 1.6, 0.8);
         const r = [0.35, 0.25, 1.55, 1.7];
@@ -498,7 +505,7 @@
         p.poly([p.p(a, ey + 0.1, 21), p.p(b, ey + 0.1, 21), p.p(b, ey + 0.1, 16), p.p(a, ey + 0.1, 16)], i % 2 ? '#d8ccad' : team.dark);
       }
       });
-      p.barrel(3.65, 2.5); p.barrel(3.78, 2.72); p.logs(2.2, 3.85); p.crate(1.85, 3.5, 0.24);
+      p.barrel(3.65, 2.5); p.barrel(3.78, 2.72); p.crate(1.76, 3.6, 0.22); p.logs(2.3, 3.88);
       p.flag(0.9, 0.9, k === 'cz' ? 163 : k === 'fr' ? 179 : 150, 24);
     },
   };
@@ -520,6 +527,12 @@
     sites.set(key, s); // naposledy použité na konec
     if (sites.size > 14) sites.delete(sites.keys().next().value);
     return s;
+  };
+
+  // Po výpadku grafické karty (uspání, restart ovladače) jsou nakreslené obrázky prázdné.
+  VV.forgetSprites = function () {
+    for (const cache of [buildings, nature]) for (const k in cache) delete cache[k];
+    sites.clear(); unitCache.clear();
   };
 
   // Průhlednost v bodě spritu, kvůli přesnému klikání.
@@ -552,10 +565,12 @@
     g.fillStyle = gr; g.fillRect(-rx, -rx, rx * 2, rx * 2); g.restore();
   }
   function tree(g, r, v) {
-    softShadow(g, 10, 1, 27, 10);
-    g.fillStyle = '#5a3f26'; g.beginPath(); g.moveTo(-3.5, 2); g.lineTo(-2, -20); g.lineTo(2, -20); g.lineTo(3.5, 2); g.closePath(); g.fill();
-    g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(0.5, -20, 2, 21);
-    if (v % 3 === 2) { // jehličnan
+    const pine = v % 3 === 2, H = 40 + (v % 2) * 6, top = pine ? -20 : -H + 6; // kmen sahá až do koruny
+    softShadow(g, 7, 1, 27, 10); softShadow(g, 1, 1, 9, 4, 0.5);
+    g.fillStyle = '#5a3f26'; g.beginPath(); g.moveTo(-5.5, 2.5); g.quadraticCurveTo(-3, 0, -2.4, top); g.lineTo(2.4, top); g.quadraticCurveTo(3, 0, 5.5, 2.5); g.quadraticCurveTo(0, 4, -5.5, 2.5); g.fill();
+    g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.moveTo(0.6, 3); g.lineTo(0.6, top); g.lineTo(2.4, top); g.quadraticCurveTo(3, 0, 5.5, 2.5); g.fill();
+    if (!pine) { g.strokeStyle = '#5a3f26'; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, -H + 22); g.lineTo(-8, -H + 9); g.moveTo(0, -H + 25); g.lineTo(8, -H + 12); g.stroke(); }
+    if (pine) {
       for (let i = 0; i < 5; i++) {
         const y = -10 - i * 11, w = 19 - i * 3.3;
         for (let k = 0; k < 26; k++) {
@@ -567,7 +582,7 @@
       }
       return;
     }
-    const hue = 84 + (v % 5) * 7, H = 46 + (v % 2) * 7;
+    const hue = 84 + (v % 5) * 7;
     const blobs = [];
     for (let i = 0; i < 95; i++) { const a = r() * 6.283, d = Math.sqrt(r()); blobs.push([Math.cos(a) * d * 21, -H + Math.sin(a) * d * 19 + 4]); }
     blobs.sort((a, b) => b[1] - a[1]);
@@ -915,6 +930,7 @@
   // ---- erby a ikony surovin ----
   VV.drawShield = function (g, country, x, y, s) {
     const c = VV.COUNTRIES[country];
+    g.canvas.redraw = () => { g.clearRect(0, 0, g.canvas.width, g.canvas.height); VV.drawShield(g, country, x, y, s); };
     g.save(); g.translate(x, y); g.scale(s / 100, s / 100);
     const shape = () => { g.beginPath(); g.moveTo(-40, -48); g.lineTo(40, -48); g.lineTo(40, 0); g.bezierCurveTo(40, 30, 16, 46, 0, 54); g.bezierCurveTo(-16, 46, -40, 30, -40, 0); g.closePath(); };
     shape(); g.save(); g.clip();

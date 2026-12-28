@@ -264,6 +264,17 @@
     (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => done('Zkopírováno'), () => done('Nejde to, opiš kód'));
   };
 
+  // Prohlížeč po výpadku grafické karty vrátí plátna prázdná: všechno se nakreslí znovu.
+  let redraw = 0;
+  document.addEventListener('contextrestored', () => {
+    clearTimeout(redraw);
+    redraw = setTimeout(() => {
+      VV.forgetSprites();
+      if (renderer) renderer.restore();
+      for (const c of document.querySelectorAll('canvas')) if (c.redraw) c.redraw();
+    }, 100);
+  }, true);
+
   menu();
   $('b-start').onclick = () => start();
   $('b-net').onclick = openLobby;
