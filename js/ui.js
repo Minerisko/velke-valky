@@ -202,6 +202,8 @@
     set(id, v) { const e = $(id); if (e.textContent !== String(v)) e.textContent = v; }
     html(id, v) { if (this['_' + id] !== v) { this['_' + id] = v; $(id).innerHTML = v; return true; } return false; }
 
+    lastTown(b) { return b.type === 'town' && b.progress >= 1 && !this.game.buildings.some((o) => o !== b && o.owner === b.owner && o.type === 'town' && o.progress >= 1); }
+
     hud() {
       const g = this.game, p = g.players[this.me];
       for (const k of ['food', 'wood', 'gold']) { this.set('r-' + k, Math.floor(p.res[k])); this.set('n-' + k, g.units.filter((u) => u.owner === this.me && u.order.type === 'gather' && u.order.res === k).length); }
@@ -229,7 +231,7 @@
         });
       }
       const own = this.sel.length === 1 && b.owner === this.me;
-      if (own && !this.placing) acts.push({ label: b.kind === 'unit' ? 'Propustit' : 'Zbourat', code: 'Delete', keyLabel: 'Del', glyph: '☠', desc: b.kind === 'unit' ? 'Odstraní jednotku.' : 'Zboří budovu. Suroviny se nevrátí.', run: () => { if (this.arm === b.id && performance.now() - this.armT < 2500) this.order({ type: 'demolish', id: b.id }); else { this.arm = b.id; this.armT = performance.now(); this.toast('Pro potvrzení stiskni ještě jednou.'); } } });
+      if (own && !this.placing) acts.push({ label: b.kind === 'unit' ? 'Propustit' : 'Zbourat', code: 'Delete', keyLabel: 'Del', glyph: '☠', desc: b.kind === 'unit' ? 'Odstraní jednotku.' : this.lastTown(b) ? 'Zboří tvoje poslední městské centrum a tím prohraješ.' : 'Zboří budovu. Suroviny se nevrátí.', run: () => { if (this.arm === b.id && performance.now() - this.armT < 2500) this.order({ type: 'demolish', id: b.id }); else { this.arm = b.id; this.armT = performance.now(); this.toast(this.lastTown(b) ? 'Bez městského centra prohraješ. Pro potvrzení stiskni ještě jednou.' : 'Pro potvrzení stiskni ještě jednou.', this.lastTown(b)); } } });
       this.actions = acts;
       const html = acts.map((a, i) => `<button data-i="${i}" class="${a.cost && !g.canAfford(this.me, a.cost) ? 'poor' : ''}" aria-label="${a.label}">${a.pic ? `<canvas width="112" height="88" data-pic="${a.pic.join('|')}"></canvas>` : `<b class="glyph">${a.glyph}</b>`}<kbd>${a.keyLabel || a.key}</kbd><span>${a.label}</span></button>`).join('');
       if (this.html('commands', html)) { $('tip').hidden = true; for (const c of $('commands').querySelectorAll('canvas')) { const [k, t] = c.dataset.pic.split('|'); VV.portrait(c, k, t, p.country); } }
