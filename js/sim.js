@@ -348,7 +348,7 @@
       if (by) this.players[by.owner].stats.killed++;
       if (t.kind === 'unit') {
         this.units.splice(this.units.indexOf(t), 1);
-        this.corpses.push({ type: t.type, owner: t.owner, x: t.x, y: t.y, face: t.face, t: 0 });
+        this.corpses.push({ id: t.id, type: t.type, owner: t.owner, x: t.x, y: t.y, face: t.face, t: 0 });
       } else {
         this.buildings.splice(this.buildings.indexOf(t), 1);
         this.occupy(t, false);
