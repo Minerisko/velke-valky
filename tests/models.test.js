@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 globalThis.THREE = new Function(fs.readFileSync(path.join(__dirname, '../js/vendor/three.min.js'), 'utf8') + '\nreturn THREE;')();
-for (const f of ['data', 'map', 'gfx', 'buildings', 'nature', 'people']) require('../js/' + f + '.js');
+for (const f of ['data', 'map', 'gfx', 'buildings', 'nature', 'people', 'skills']) require('../js/' + f + '.js');
 const VV = globalThis.VV;
 
 function check(geo, name, max) {
@@ -33,6 +33,14 @@ test('koruna každého stromu navazuje na kmen', () => {
     spans.sort((a, b) => a[0] - b[0]);
     let top = spans[0][1]; for (const [a, b] of spans) { assert.ok(a <= top + 0.02, `strom ${i}: mezera ve výšce ${top}`); top = Math.max(top, b); }
   });
+});
+
+test('každé vylepšení má platnou ikonu, která se vejde do obrázku', () => {
+  for (const country in VV.COUNTRIES) for (const id in VV.SKILLS) {
+    const g = VV.skillModel(id, country), b = g.boundingBox;
+    check(g, id, 9000);
+    assert.ok(Math.min(b.min.x, b.min.y) > -0.56 && Math.max(b.max.x, b.max.y) < 0.56, id + JSON.stringify(b));
+  }
 });
 
 test('postavy mají platný model i kostru při všech činnostech', () => {

@@ -61,6 +61,25 @@ h3 { font-size: 18px; line-height: 1.2; }
 .toast { background: rgba(24,14,5,.88); border: 1px solid var(--edge); padding: 5px 14px; border-radius: 3px; } .toast.bad { border-color: #e0563c; color: #ffc4b3; }
 #box { position: absolute; border: 1.5px solid #fff; background: rgba(255,255,255,.08); }
 
+/* Strom vylepšení */
+.i-skill { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 4v4M3.5 12V8h9v4' fill='none' stroke='%23b98d3e' stroke-width='1.6'/%3E%3Ccircle cx='8' cy='3.4' r='2.6' fill='%23f0cc6a'/%3E%3Ccircle cx='3.5' cy='12.4' r='2.6' fill='%23f0cc6a'/%3E%3Ccircle cx='12.5' cy='12.4' r='2.6' fill='%23f0cc6a'/%3E%3C/svg%3E"); }
+#b-skills { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; } #b-skills b:empty { display: none; } #b-skills b { color: var(--gold); } #b-skills.on { box-shadow: inset 0 0 0 2px var(--gold); }
+#skills { pointer-events: auto; position: absolute; top: 50px; left: 50%; transform: translateX(-50%); width: min(920px, calc(100% - 16px)); max-height: calc(100% - var(--panel) - 62px); overflow: auto; padding: 12px 16px 16px; background: linear-gradient(var(--wood2), var(--wood)); border: 2px solid var(--edge); border-radius: 5px; box-shadow: 0 8px 30px rgba(0,0,0,.6); }
+#skills header { position: sticky; top: -12px; z-index: 2; margin: -12px -16px 0; padding: 12px 64px 10px 16px; background: var(--wood2); display: flex; align-items: baseline; gap: 4px 16px; flex-wrap: wrap; } #skills h2 { font-size: 24px; line-height: 1.2; color: var(--gold); } #skills header p { color: var(--dim); }
+#b-skills-close { position: absolute; top: 8px; right: 8px; min-width: 40px; height: 36px; }
+#branches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+#branches section { display: flex; flex-direction: column; align-items: center; padding: 8px; background: rgba(12,7,2,.42); border-radius: 3px; } #branches h3 { margin-bottom: 8px; }
+.next { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; margin-top: 26px; }
+/* spojnice od prvního vylepšení k dalším dvěma */
+.next::before { content: ''; position: absolute; top: -13px; left: calc(25% - 3px); right: calc(25% - 3px); height: 13px; border: 2px solid var(--edge); border-bottom: 0; } .next::after { content: ''; position: absolute; top: -26px; left: calc(50% - 1px); height: 13px; border-left: 2px solid var(--edge); }
+.skill { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; padding: 6px 5px 8px; text-align: center; overflow: hidden; } section > .skill { width: calc(50% - 4px); }
+.skill canvas { width: 66px; height: 66px; } .skill b { font-size: 14px; line-height: 1.2; } .skill small { color: var(--dim); font-size: 12.5px; line-height: 1.25; min-height: 2.5em; } .skill .state { margin-top: auto; padding-top: 4px; font-size: 13px; } .skill .cost { margin: 0 4px; } .skill .cost i { width: 14px; height: 14px; }
+.skill .done { position: absolute; left: 0; bottom: 0; height: 5px; width: calc(var(--t, 0) * 100%); background: var(--gold); }
+.skill.ready { box-shadow: inset 0 0 0 2px var(--gold); } .skill.now { box-shadow: inset 0 0 0 2px #fff2cc; }
+.skill.got { background: linear-gradient(#4f6b2c, #2f4418); cursor: default; } .skill.got .state { color: #c4ee9c; }
+.skill.locked { background: #2a1a0b; } .skill.locked canvas { filter: grayscale(.9) brightness(.6); } .skill.locked b { color: var(--dim); }
+#toasts { z-index: 2; }
+
 /* Menu */
 .screen { position: fixed; inset: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; padding: 28px 16px; -webkit-user-select: text; user-select: text; }
 #menu { background: radial-gradient(120% 90% at 50% 0, #6b4a26 0, #3a2411 48%, #150c05 100%); }
@@ -113,6 +132,10 @@ h1 { font-size: clamp(40px, 7vw, 74px); line-height: 1.05; font-weight: 700; col
   #top { gap: 4px; padding: 0 4px; } #my-shield, #clock, .res small { display: none; } .res { min-width: 0; padding: 0 5px; gap: 3px; }
   #countries { grid-template-columns: 1fr; } .card .town { aspect-ratio: 2; }
 }
+@media (max-width: 860px) {
+  #b-skills span { display: none; } #top button { min-width: 34px; padding: 0 6px; }
+}
+@media (max-width: 640px) { #branches { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .card { transition: none; } }
 @media (max-height: 480px) and (min-width: 600px) {
   :root { --panel: 98px; }

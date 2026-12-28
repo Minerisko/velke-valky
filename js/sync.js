@@ -2,7 +2,7 @@
 // Snapshot je sbírá na straně zakladatele, RemoteGame je skládá u připojeného hráče.
 (function (VV) {
   'use strict';
-  const UNIT = Object.keys(VV.UNITS), BUILDING = Object.keys(VV.BUILDINGS), RES = Object.keys(VV.RES);
+  const UNIT = Object.keys(VV.UNITS), BUILDING = Object.keys(VV.BUILDINGS), RES = Object.keys(VV.RES), SKILL = Object.keys(VV.SKILLS);
   const ACT = ['stand', 'walk', 'attack', 'work', 'build'];
   const ORDER = ['idle', 'move', 'amove', 'attack', 'gather', 'build'];
   const r2 = (v) => Math.round(v * 100) / 100;
@@ -43,6 +43,7 @@
       const msg = {
         type: 'state', time: r3(g.time), winner: g.winner,
         res: RES.map((k) => r2(p.res[k])), stats: { ...p.stats },
+        skills: g.players.map((q) => [...q.skills].map((id) => SKILL.indexOf(id))), study: p.study ? [SKILL.indexOf(p.study.id), r3(p.study.t)] : 0,
         b: changed(g.buildings, (b) => this.building(b)), u: changed(g.units, (u) => this.unit(u)),
         r: [], gone: [], shots: [],
       };
@@ -66,6 +67,7 @@
       let error = null;
       if (o.type === 'place') error = this.placeError(o.building, o.x, o.y, p);
       if (o.type === 'train') { const b = this.byId.get(o.id); error = b ? this.trainError(b, o.unit) : null; }
+      if (o.type === 'study') error = this.studyError(p, o.skill);
       if (error) return { error };
       this.send({ type: 'order', order: o });
       return {};
@@ -98,6 +100,14 @@
       const p = this.players[this.me];
       RES.forEach((k, i) => { p.res[k] = m.res[i]; });
       Object.assign(p.stats, m.stats);
+      // Vylepšení musí přijít na řadu před jednotkami a budovami, mění jim nejvyšší zdraví.
+      m.skills.forEach((list, i) => {
+        const q = this.players[i], fresh = list.map((k) => SKILL[k]).filter((id) => !q.skills.has(id));
+        if (!fresh.length) return;
+        for (const id of fresh) { q.skills.add(id); this.events.push({ type: 'skill', owner: i, skill: id }); }
+        this.applySkills(q);
+      });
+      p.study = m.study ? { id: SKILL[m.study[0]], t: m.study[1] } : null;
       for (const id of m.gone) this.vanish(id);
       for (const r of m.b) this.applyBuilding(r);
       for (const r of m.u) this.applyUnit(r);

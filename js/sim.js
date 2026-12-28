@@ -25,7 +25,9 @@
       this.players = countries.map((country, id) => ({
         id, country, res: Object.fromEntries(Object.entries(VV.START).map(([k, n]) => [k, n * wealth])), fog: new Uint8Array(N * N),
         stats: { trained: 0, killed: 0, gathered: 0, built: 0 },
+        skills: new Set(), study: null, // hotová vylepšení a to, které se právě zkoumá: { id, t }
       }));
+      for (const p of this.players) this.applySkills(p);
       for (const r of this.map.res) {
         const e = this.add({ kind: 'resource', res: r.type, x: r.x, y: r.y, w: 1, amount: VV.RES[r.type].amount, variant: r.variant });
         this.resources.push(e);
@@ -48,7 +50,7 @@
     }
 
     addUnit(type, owner, x, y) {
-      const def = VV.UNITS[type];
+      const def = this.unitDef(owner, type);
       const u = this.add({
         kind: 'unit', type, owner, x, y, px: x, py: y, hp: def.hp, maxHp: def.hp, def,
         order: { type: 'idle' }, path: null, carry: null, cd: 0, scan: Math.random() * 0.5, face: Math.PI / 2, act: 'stand', actT: 0,
@@ -58,7 +60,7 @@
     }
 
     addBuilding(type, owner, x, y, done = false) {
-      const def = VV.BUILDINGS[type];
+      const def = this.buildingDef(owner, type);
       const b = this.add({
         kind: 'building', type, owner, x, y, w: def.size, def, hp: done ? def.hp : 1, maxHp: def.hp,
         progress: done ? 1 : 0, queue: [], rally: null, cd: 0, seen: false, hitT: -99,
@@ -66,6 +68,67 @@
       this.buildings.push(b);
       this.occupy(b);
       return b;
+    }
+
+    // ---- strom vylepšení ----
+    // Vlastnosti jednotek a budov se vylepšeními mění pro celou zemi, proto má každý hráč vlastní tabulku.
+    applySkills(p) {
+      p.mods = { gather: 1, carry: 0, build: 1, train: 1 };
+      p.defs = { units: {}, buildings: {} };
+      for (const id of p.skills) {
+        const m = VV.SKILLS[id].player || {};
+        for (const k in m) if (k === 'carry') p.mods[k] += m[k]; else p.mods[k] *= m[k];
+      }
+      for (const u of this.units) if (u.owner === p.id) { u.def = this.unitDef(p.id, u.type); u.maxHp = u.def.hp; }
+      for (const b of this.buildings) if (b.owner === p.id) { b.def = this.buildingDef(p.id, b.type); b.maxHp = b.def.hp; }
+    }
+    improved(owner, kind, type, base, fits) {
+      const p = this.players[owner], table = p.defs[kind];
+      if (table[type]) return table[type];
+      const def = { ...base };
+      for (const id of p.skills) {
+        const s = VV.SKILLS[id][kind];
+        if (!s || !fits(s.who)) continue;
+        for (const k in s.mul) def[k] *= s.mul[k];
+        for (const k in s.add) def[k] += s.add[k];
+      }
+      return (table[type] = def);
+    }
+    unitDef(owner, type) { const d = VV.UNITS[type]; return this.improved(owner, 'units', type, d, (who) => (who === 'worker') === !!d.worker); }
+    buildingDef(owner, type) { const d = VV.BUILDINGS[type]; return this.improved(owner, 'buildings', type, d, (who) => who === 'all' || !!d.attack); }
+
+    hasTown(p) { return this.buildings.some((b) => b.owner === p && b.type === 'town' && b.progress >= 1); }
+    // Proč vylepšení zkoumat nejde; null, když jde.
+    studyError(p, id) {
+      const pl = this.players[p], s = VV.SKILLS[id];
+      if (pl.skills.has(id)) return 'Tohle vylepšení už máš.';
+      if (s.needs && !pl.skills.has(s.needs)) return `Nejdřív potřebuješ: ${VV.SKILLS[s.needs].name}.`;
+      if (pl.study) return 'Zkoumat jde jen jedno vylepšení najednou.';
+      if (!this.hasTown(p)) return 'K vylepšování potřebuješ městské centrum.';
+      if (!this.canAfford(p, s.cost)) return 'Nemáš dost surovin.';
+      return null;
+    }
+    study(p, id) {
+      const error = this.studyError(p, id);
+      if (error) return { error };
+      this.pay(p, VV.SKILLS[id].cost);
+      this.players[p].study = { id, t: 0 };
+      return {};
+    }
+    cancelStudy(p) {
+      const pl = this.players[p];
+      if (pl.study) { this.pay(p, VV.SKILLS[pl.study.id].cost, 1); pl.study = null; }
+    }
+    updateStudy(p, dt) {
+      if (!p.study || !this.hasTown(p.id)) return; // bez centra zkoumání stojí
+      p.study.t += dt / VV.SKILLS[p.study.id].time;
+      if (p.study.t < 1) return;
+      const { id } = p.study;
+      p.study = null; p.skills.add(id);
+      const own = [...this.units, ...this.buildings].filter((e) => e.owner === p.id), health = own.map((e) => e.hp / e.maxHp);
+      this.applySkills(p);
+      own.forEach((e, i) => { e.hp = health[i] * e.maxHp; });
+      this.events.push({ type: 'skill', owner: p.id, skill: id });
     }
 
     // ---- dotazy ----
@@ -210,6 +273,7 @@
       this.separate(dt);
       for (const b of [...this.buildings]) if (b.hp > 0) this.updateBuilding(b, dt);
       this.updateProjectiles(dt);
+      for (const p of this.players) this.updateStudy(p, dt);
       for (const c of this.corpses) c.t += dt;
       this.corpses = this.corpses.filter((c) => c.t < 8);
       const beat = Math.floor(this.time / 0.25);
@@ -400,11 +464,11 @@
         this.lookAt(u, r);
         u.act = 'work';
         if (!u.carry || u.carry.res !== o.res) u.carry = { res: o.res, n: 0 };
-        const rate = VV.RES[o.res].rate * (VV.COUNTRIES[p.country].gather[o.res] || 1);
-        const got = Math.min(rate * dt, r.amount, VV.CARRY_MAX - u.carry.n);
+        const rate = VV.RES[o.res].rate * (VV.COUNTRIES[p.country].gather[o.res] || 1) * p.mods.gather, full = VV.CARRY_MAX + p.mods.carry;
+        const got = Math.min(rate * dt, r.amount, full - u.carry.n);
         r.amount -= got; u.carry.n += got;
         if (r.amount <= 0.001) this.removeResource(r);
-        if (u.carry.n >= VV.CARRY_MAX - 0.001) { u.carry.n = VV.CARRY_MAX; o.state = 'return'; }
+        if (u.carry.n >= full - 0.001) { u.carry.n = full; o.state = 'return'; }
         return;
       }
       if (!u.path) {
@@ -441,7 +505,7 @@
       u.path = null; u.act = 'build';
       this.lookAt(u, b);
       if (b.progress < 1) {
-        const add = Math.min(dt / b.def.time, 1 - b.progress);
+        const add = Math.min((dt / b.def.time) * this.players[b.owner].mods.build, 1 - b.progress);
         b.progress += add;
         b.hp = Math.min(b.maxHp, b.hp + add * b.maxHp);
         if (b.progress >= 0.99999) {
@@ -469,7 +533,7 @@
       const p = this.players[b.owner];
       if (b.queue.length) {
         const q = b.queue[0], def = VV.UNITS[q.type];
-        q.t += (dt / def.time) * (def.worker ? 1 : VV.COUNTRIES[p.country].trainSpeed);
+        q.t += (dt / def.time) * (def.worker ? 1 : VV.COUNTRIES[p.country].trainSpeed * p.mods.train);
         if (q.t >= 1) {
           if (this.pop(b.owner) < this.popCap(b.owner)) { b.queue.shift(); this.spawn(b, q.type); } else q.t = 1;
         }

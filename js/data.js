@@ -88,5 +88,47 @@
     },
   };
 
+  // Strom vylepšení. needs = co musí být hotové dřív, time = sekundy zkoumání v městském centru.
+  // player mění čísla celé země (násobí se, carry se přičítá), units a buildings vlastnosti jednotek a budov.
+  VV.BRANCHES = { eco: 'Hospodářství', army: 'Vojsko', town: 'Město' };
+  VV.SKILLS = {
+    nastroje: {
+      name: 'Lepší nástroje', branch: 'eco', needs: null, time: 25, cost: { food: 100, wood: 50 },
+      desc: 'Vesničané sbírají o 15 % rychleji', player: { gather: 1.15 },
+    },
+    nuse: {
+      name: 'Velké nůše', branch: 'eco', needs: 'nastroje', time: 30, cost: { food: 50, wood: 120 },
+      desc: 'Vesničan unese 15 místo 10', player: { carry: 5 },
+    },
+    boty: {
+      name: 'Pevné boty', branch: 'eco', needs: 'nastroje', time: 30, cost: { food: 120, gold: 30 },
+      desc: 'Vesničané chodí o 20 % rychleji', units: { who: 'worker', mul: { speed: 1.2 } },
+    },
+    zbrane: {
+      name: 'Ostré zbraně', branch: 'army', needs: null, time: 30, cost: { food: 100, gold: 60 },
+      desc: 'Vojáci mají útok +1', units: { who: 'soldier', add: { attack: 1 } },
+    },
+    brneni: {
+      name: 'Pevné brnění', branch: 'army', needs: 'zbrane', time: 40, cost: { food: 120, gold: 100 },
+      desc: 'Vojáci mají zbroj +1', units: { who: 'soldier', add: { armor: 1 } },
+    },
+    dril: {
+      name: 'Vojenský dril', branch: 'army', needs: 'zbrane', time: 35, cost: { food: 150, gold: 50 },
+      desc: 'Vojáci se cvičí o 25 % rychleji', player: { train: 1.25 },
+    },
+    stavitele: {
+      name: 'Zkušení stavitelé', branch: 'town', needs: null, time: 25, cost: { food: 50, wood: 100 },
+      desc: 'Stavby rostou o 30 % rychleji', player: { build: 1.3 },
+    },
+    zdi: {
+      name: 'Silné zdi', branch: 'town', needs: 'stavitele', time: 40, cost: { wood: 200, gold: 50 },
+      desc: 'Budovy vydrží o 25 % víc', buildings: { who: 'all', mul: { hp: 1.25 } },
+    },
+    strelci: {
+      name: 'Hradní střelci', branch: 'town', needs: 'stavitele', time: 35, cost: { wood: 100, gold: 100 },
+      desc: 'Centrum střílí silněji a dál', buildings: { who: 'armed', add: { attack: 4, range: 1.5 } },
+    },
+  };
+
   VV.unitType = (country, t) => (t === 'unique' ? VV.COUNTRIES[country].unique : t);
 })(globalThis.VV = globalThis.VV || {});

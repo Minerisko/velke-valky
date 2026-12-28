@@ -13,6 +13,7 @@
       this.mouse = { x: 0, y: 0, in: false }; this.pointers = new Map(); this.idleAt = 0; this.alertAt = -99;
       this.ac = new AbortController();
       this.bind();
+      this.skills = new VV.SkillPanel(this);
     }
     get country() { return this.game.players[this.me].country; }
     on(el, type, fn, opt = {}) { el.addEventListener(type, fn, { signal: this.ac.signal, ...opt }); }
@@ -148,7 +149,7 @@
     }
 
     key(e) {
-      if (e.code === 'Escape') { if (!this.hooks.paused() && (this.placing || this.attackMode)) this.cancelMode(); else this.hooks.togglePause(); return; }
+      if (e.code === 'Escape') { if (!this.hooks.paused() && this.skills.open) this.skills.toggle(false); else if (!this.hooks.paused() && (this.placing || this.attackMode)) this.cancelMode(); else this.hooks.togglePause(); return; }
       if (this.hooks.paused() || e.ctrlKey || e.metaKey || e.altKey) return;
       this.keys[e.code] = true;
       if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
@@ -163,6 +164,7 @@
       }
       const act = this.actions && this.actions.find((a) => 'Key' + a.key === e.code || a.code === e.code);
       if (act) act.run();
+      else if (e.code === 'KeyT') this.skills.toggle();
       else if (e.code === 'KeyH') { const t = this.game.buildings.find((b) => b.owner === this.me && b.type === 'town'); if (t) { this.select([t]); this.r.centerOn(t.x + 2, t.y + 2); } } else if (e.code === 'Period' || e.code === 'KeyI') this.idleWorker();
       else if (e.code === 'KeyM') this.selectArmy();
       else if (e.code === 'Space' && this.sel[0]) { const c = this.game.center(this.sel[0]); this.r.centerOn(c.x, c.y); }
@@ -189,6 +191,7 @@
       if (alive.length !== this.sel.length) { this.sel = alive; if (!this.myUnits().length) this.cancelMode(); this.dirty = true; }
       for (const e of this.game.events.splice(0)) {
         if (e.type === 'hit' && e.owner === this.me && this.game.time - this.alertAt > 15) { this.alertAt = this.game.time; const seen = this.onScreen(e); if (!seen) this.toast('Útočí na tebe nepřítel!', true); } else if (e.type === 'built' && e.owner === this.me) this.toast(`${e.building.def.name}: stavba je hotová.`);
+        else if (e.type === 'skill' && e.owner === this.me) this.toast(`${VV.SKILLS[e.skill].name}: vylepšení je hotové.`);
         else if (e.type === 'end') this.hooks.end(e.winner);
       }
       r.c.style.cursor = this.placing ? 'cell' : this.attackMode ? 'crosshair' : 'default';
@@ -206,7 +209,7 @@
       this.set('r-pop', `${pop}/${cap}`); $('pop').classList.toggle('full', pop + g.queued(this.me) >= cap);
       this.set('clock', `${Math.floor(g.time / 60)}:${String(Math.floor(g.time % 60)).padStart(2, '0')}`);
       const idle = this.idleWorkers().length; this.set('idle-n', idle); $('b-idle').classList.toggle('on', idle > 0);
-      this.commands(p); this.info(); this.r.minimap($('minimap'));
+      this.skills.update(); this.commands(p); this.info(); this.r.minimap($('minimap'));
     }
 
     commands(p) {

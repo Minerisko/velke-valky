@@ -11,6 +11,7 @@
       this.wave = opts.wave || 5;
       this.nextAttack = opts.firstAttack || 270;
       this.maxWorkers = opts.workers || 18;
+      this.nextStudy = 0;
       this.attackers = new Set();
     }
 
@@ -26,8 +27,9 @@
       const barracks = mine.filter((b) => b.type === 'barracks');
       this.economy(workers, town, barracks);
       this.construct(workers, mine, town, barracks);
+      this.study(workers, barracks);
       this.recruit(workers, town, barracks);
-      this.fight(army, mine);
+      this.fight(army);
     }
 
     economy(workers, town, barracks) {
@@ -94,6 +96,7 @@
       const g = this.game, p = g.players[this.id];
       if (town && town.queue.length < 2 && workers.length + town.queue.length < this.maxWorkers) g.train(town, 'vesnican');
       const saving = workers.length < 9 ? 50 : 0; // nejdřív hospodářství
+      if (this.saving) return;
       for (const b of barracks) {
         if (b.progress < 1 || b.queue.length >= 2 || p.res.food < saving) continue;
         const unique = VV.COUNTRIES[p.country].unique;
@@ -101,10 +104,21 @@
       }
     }
 
-    fight(army, mine) {
+    // Jednou za čas na vylepšení našetří: vojáky pak chvíli necvičí, pokud ho zrovna nikdo neohrožuje.
+    study(workers, barracks) {
+      const g = this.game, p = g.players[this.id];
+      this.saving = false;
+      if (p.study || g.time < this.nextStudy || workers.length < 12 || !barracks.some((b) => b.progress >= 1)) return;
+      const next = ['nastroje', 'zbrane', 'brneni', 'nuse', 'dril', 'boty', 'stavitele', 'zdi', 'strelci'].find((id) => !p.skills.has(id));
+      if (!next) return;
+      if (!g.study(this.id, next).error) this.nextStudy = g.time + 90; else this.saving = g.hasTown(this.id) && !this.threat();
+    }
+    threat() { const g = this.game, mine = g.buildings.filter((b) => b.owner === this.id); return g.units.find((u) => u.owner === this.foe && mine.some((b) => g.dist(u, b) < 7)); }
+
+    fight(army) {
       const g = this.game;
       for (const id of this.attackers) if (!g.byId.has(id)) this.attackers.delete(id);
-      const threat = g.units.find((u) => u.owner === this.foe && mine.some((b) => g.dist(u, b) < 7));
+      const threat = this.threat();
       const free = army.filter((u) => u.order.type === 'idle' || u.order.type === 'move');
       if (threat) {
         const ready = free.filter((u) => !this.attackers.has(u.id));

@@ -32,6 +32,8 @@ function same(host, guest) {
   }
   for (const b of host.buildings) assert.ok(Math.abs(guest.byId.get(b.id).hp - b.hp) < 0.02, `budova ${b.id}`);
   assert.deepEqual(Array.from(guest.blocked), Array.from(host.blocked), 'průchodnost');
+  host.players.forEach((p, i) => assert.deepEqual([...guest.players[i].skills], [...p.skills], 'vylepšení'));
+  for (const e of [...host.units, ...host.buildings]) assert.deepEqual([guest.byId.get(e.id).maxHp, guest.byId.get(e.id).def], [e.maxHp, e.def], 'vlastnosti');
   for (const k in host.players[1].res) assert.ok(Math.abs(host.players[1].res[k] - guest.players[1].res[k]) < 0.02, k);
 }
 
@@ -70,6 +72,22 @@ test('rozkazy připojeného hráče se provedou u zakladatele', () => {
   same(host, guest);
 });
 
+test('vylepšení připojeného hráče počítá zakladatel a oba vidí totéž', () => {
+  const { host, guest, run } = pair();
+  for (const k in host.players[1].res) host.players[1].res[k] = 1000;
+  run(1);
+  assert.match(guest.order(1, { type: 'study', skill: 'zdi' }).error, /stavitelé/);
+  assert.ok(!guest.order(1, { type: 'study', skill: 'stavitele' }).error);
+  run(10); assert.ok(Math.abs(guest.players[1].study.t - 0.4) < 0.02); assert.equal(guest.players[0].study, null);
+  guest.order(1, { type: 'unstudy' }); run(1);
+  assert.equal(guest.players[1].res.wood, 1000); assert.equal(guest.players[1].study, null);
+  guest.events.length = 0;
+  for (const skill of ['stavitele', 'zdi']) { assert.ok(!guest.order(1, { type: 'study', skill }).error); run(41); same(host, guest); }
+  assert.equal(guest.buildings.find((b) => b.owner === 1).maxHp, 2500); assert.equal(guest.buildings.find((b) => b.owner === 0).maxHp, 2000);
+  assert.deepEqual(guest.events.filter((e) => e.type === 'skill').map((e) => e.skill), ['stavitele', 'zdi']);
+  assert.ok(!guest.events.some((e) => e.type === 'hit'));
+});
+
 test('soupeř nemůže ovládat cizí jednotky ani shodit hru nesmyslem', () => {
   const { host, run } = pair();
   const foe = host.units.find((u) => u.owner === 0), own = host.units.find((u) => u.owner === 1);
@@ -80,6 +98,7 @@ test('soupeř nemůže ovládat cizí jednotky ani shodit hru nesmyslem', () => 
     { type: 'place', building: 'constructor', x: 1, y: 1 }, { type: 'place', building: 'house', x: 1.5, y: 'a', units: [] },
     { type: 'cancel', id: host.buildings[1].id, index: -1 }, { type: 'target', units: [own.id], target: 99999 },
     { type: 'train', id: host.buildings[1].id, unit: 'toString' },
+    { type: 'study', skill: 'constructor' }, { type: 'study' }, { type: 'study', skill: 'brneni' }, { type: 'unstudy' },
   ];
   for (const o of bad) host.order(1, wire(o));
   assert.equal(foe.order.type, 'idle'); assert.equal(own.order.type, 'idle');

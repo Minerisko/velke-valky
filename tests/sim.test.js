@@ -82,6 +82,57 @@ test('vojáci zničí nepřátelské centrum a hra skončí vítězstvím', () =
   assert.equal(g.winner, 0);
 });
 
+test('vylepšení stojí suroviny, trvá, hlídá pořadí a platí pro celou zemi', () => {
+  const g = make(), p = g.players[0], u = mine(g)[0], soldier = g.addUnit('pesak', 0, u.x, u.y), town = g.buildings[0];
+  for (const k in p.res) p.res[k] = 1000;
+  assert.match(g.study(0, 'brneni').error, /Ostré zbraně/);
+  assert.ok(!g.study(0, 'zbrane').error);
+  assert.equal(p.res.gold, 940);
+  assert.ok(g.study(0, 'nastroje').error);
+  run(g, 29); assert.equal(soldier.def.attack, 7);
+  run(g, 2); assert.equal(soldier.def.attack, 8);
+  assert.equal(g.addUnit('pesak', 0, 5, 5).def.attack, 8);
+  assert.equal(u.def.attack, 3); assert.equal(VV.UNITS.pesak.attack, 7);
+  assert.equal(g.addUnit('pesak', 1, 60, 60).def.attack, 7);
+  assert.ok(g.study(0, 'zbrane').error);
+  town.hp = 1000;
+  for (const id of ['stavitele', 'zdi']) { assert.ok(!g.study(0, id).error); run(g, 41); }
+  assert.equal(town.maxHp, 2500); assert.ok(Math.abs(town.hp - 1250) < 0.01);
+});
+
+test('každé vylepšení jde vyzkoumat a něco změní', () => {
+  for (const id in VV.SKILLS) {
+    const g = make(), p = g.players[0], s = VV.SKILLS[id], state = () => JSON.stringify([p.mods, ...Object.keys(VV.UNITS).map((t) => g.unitDef(0, t)), ...Object.keys(VV.BUILDINGS).map((t) => g.buildingDef(0, t))]);
+    for (const k in p.res) p.res[k] = 1000;
+    if (s.needs) p.skills.add(s.needs);
+    g.applySkills(p);
+    const before = state();
+    assert.ok(!g.study(0, id).error, id); run(g, s.time + 1);
+    assert.ok(p.skills.has(id)); assert.notEqual(state(), before, id);
+  }
+});
+
+test('zrušené zkoumání vrátí suroviny a bez centra se nezkoumá', () => {
+  const g = make(), p = g.players[0];
+  p.res.gold = 200;
+  const before = { ...p.res };
+  g.study(0, 'nastroje'); run(g, 5); g.cancelStudy(0); g.cancelStudy(0);
+  assert.deepEqual(p.res, before); assert.equal(p.study, null);
+  g.study(0, 'nastroje'); g.buildings[0].progress = 0.5; run(g, 30);
+  assert.equal(p.skills.size, 0);
+  g.cancelStudy(0); assert.match(g.study(0, 'nastroje').error, /centrum/);
+});
+
+test('větší nůše a lepší nástroje zrychlí sběr', () => {
+  const total = (skills) => {
+    const g = make(), p = g.players[0]; for (const id of skills) p.skills.add(id); g.applySkills(p);
+    for (const u of mine(g)) g.gather(u, g.nearestResource(u, 'wood'));
+    run(g, 120); return p.stats.gathered;
+  };
+  const base = total([]), tools = total(['nastroje']), all = total(['nastroje', 'nuse', 'boty']);
+  assert.ok(tools > base && all > tools, `${base} ${tools} ${all}`);
+});
+
 test('protivník rozvíjí hospodářství a porazí nečinného hráče', () => {
   for (const [seed, c] of [[3, 'cz'], [11, 'fr'], [29, 'os']]) {
     const g = make(seed, [c === 'cz' ? 'fr' : 'cz', c]);
@@ -90,7 +141,8 @@ test('protivník rozvíjí hospodářství a porazí nečinného hráče', () =>
     const n = g.units.filter((u) => u.owner === 1).length;
     assert.ok(n >= 10, `${c}: po 4 minutách ${n} jednotek`);
     for (let i = 0; i < 26 && g.winner === null; i++) run(g, 60);
-    console.log(c, 'jednotek po 4 min:', n, 'konec v', Math.round(g.time), 's, vítěz', g.winner);
+    console.log(c, 'jednotek po 4 min:', n, 'konec v', Math.round(g.time), 's, vítěz', g.winner, 'vylepšení', g.players[1].skills.size);
     assert.equal(g.winner, 1);
+    assert.ok(g.players[1].skills.size);
   }
 });
