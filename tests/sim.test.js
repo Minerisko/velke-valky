@@ -97,6 +97,26 @@ test('hradby zastaví všechny, brána pustí jen vlastní lidi', () => {
   for (const u of own) assert.ok(u.y < 33 && u.order.type === 'idle', `${u.x} ${u.y}`);
 });
 
+test('hradby a brána jdou postavit až na okraj mapy a nedají se tam obejít', () => {
+  const N = VV.MAP_SIZE, last = N - 1;
+  for (const [line, from, to] of [[[0, 36, last, 36], [1.5, 40.5], [2, 30]], [[36, 0, 36, last], [40.5, 1.5], [30, 2]], [[last, 36, 0, 36], [69.5, 40.5], [69, 30]], [[36, last, 36, 0], [40.5, 69.5], [30, 69]]]) {
+    const g = belt(0), p = g.players[1]; p.fog.fill(1); p.res.wood = 1000;
+    assert.equal(g.placeWall(...line, 1, []).buildings.length, N);
+    for (const b of g.buildings) { b.progress = 1; b.hp = b.maxHp; }
+    const us = squad(g, 0, 6, ...from), side = (u) => (line[1] === line[3] ? u.y : u.x);
+    g.move(us, ...to);
+    for (let i = 0; i < 400; i++) { g.tick(0.05); for (const u of us) assert.ok(side(u) > 36.9, `${u.x} ${u.y}`); }
+    for (const u of us) g.demolish(u); // ať se s nimi vlastní lidé nezdrží bojem
+    // Vlastní brána na samém kraji pustí svoje lidi
+    assert.ok(!g.placeBuilding('gate', line[0], line[1], 1, []).error);
+    const own = squad(g, 1, 3, 40.5, 40.5); g.move(own, 30, 30); run(g, 60);
+    for (const u of own) assert.ok(side(u) < 36, `${u.x} ${u.y}`);
+  }
+  const g = belt(0); g.players[0].fog.fill(1);
+  for (const [x, y] of [[-1, 5], [5, -1], [N, 5], [5, N]]) assert.ok(!g.canPlace('wall', x, y, 0));
+  assert.ok(!g.canPlace('house', 0, 5, 0) && !g.canPlace('house', N - 2, 5, 0));
+});
+
 test('šikmé hradby nemají mezi rohy škvíru', () => {
   const g = belt(0), N = VV.MAP_SIZE;
   for (let i = 0; i < N; i++) g.addBuilding('wall', 1, i, i, true);
