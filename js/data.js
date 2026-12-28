@@ -18,7 +18,7 @@
       name: 'České království',
       motto: 'Stříbrné doly a husitské cepy',
       color: '#c62f2b', dark: '#7f1715', light: '#ef6a5c',
-      unique: 'cepnik',
+      unique: 'cepnik', rider: 'harcovnik',
       bonus: 'Těží zlato o 25 % rychleji',
       gather: { gold: 1.25 }, trainSpeed: 1,
     },
@@ -26,7 +26,7 @@
       name: 'Francouzské království',
       motto: 'Úrodná země a kušníci',
       color: '#2f5fc4', dark: '#1a3578', light: '#7ba2f0',
-      unique: 'kusnik',
+      unique: 'kusnik', rider: 'zved',
       bonus: 'Sbírá jídlo o 25 % rychleji',
       gather: { food: 1.25 }, trainSpeed: 1,
     },
@@ -34,7 +34,7 @@
       name: 'Osmanská říše',
       motto: 'Kázeň a střelný prach',
       color: '#1f8f5a', dark: '#0f5233', light: '#64cf98',
-      unique: 'janicar',
+      unique: 'janicar', rider: 'akindzi',
       bonus: 'Cvičí vojáky o 25 % rychleji',
       gather: {}, trainSpeed: 1.25,
     },
@@ -55,9 +55,15 @@
     },
     barracks: {
       name: 'Kasárna', size: 3, hp: 1100, time: 30, pop: 0, vision: 6,
-      cost: { wood: 150 }, trains: ['pesak', 'unique'],
-      desc: 'Cvičí pěšáky a zvláštní jednotku tvé země.',
+      cost: { wood: 150 }, trains: ['pesak', 'unique', 'rider'],
+      desc: 'Cvičí pěšáky, jezdce a zvláštní jednotku tvé země.',
     },
+  };
+
+  // Lehký jezdec: rychlý a daleko vidí, ale v boji je slabší než pěšák. Každá země má vlastní podobu s drobnou výhodou.
+  const RIDER = {
+    hp: 50, attack: 5, armor: 0, range: 0, reload: 1.3, speed: 3.1,
+    vision: 9, time: 14, cost: { food: 80 }, siege: 1, mounted: true,
   };
 
   VV.UNITS = {
@@ -86,6 +92,9 @@
       vision: 7, time: 17, cost: { food: 50, gold: 45 }, siege: 0.7, shot: 'bullet',
       desc: 'Střelec s ručnicí. Silná rána, pomalé nabíjení.',
     },
+    harcovnik: { ...RIDER, name: 'Harcovník', hp: 60, desc: 'Lehký jezdec s kopím. Rychlý průzkumník, slabší v boji. Vydrží víc než jezdci jiných zemí.' },
+    zved: { ...RIDER, name: 'Jízdní zvěd', vision: 11, desc: 'Lehký jezdec s mečem. Rychlý průzkumník, slabší v boji. Vidí dál než jezdci jiných zemí.' },
+    akindzi: { ...RIDER, name: 'Akindži', speed: 3.4, desc: 'Lehký jezdec se šavlí. Slabší v boji, zato nejrychlejší ze všech.' },
   };
 
   // Strom vylepšení. needs = co musí být hotové dřív, time = sekundy zkoumání v městském centru.
@@ -130,5 +139,6 @@
     },
   };
 
-  VV.unitType = (country, t) => (t === 'unique' ? VV.COUNTRIES[country].unique : t);
+  // 'unique' a 'rider' znamenají jednotku podle země
+  VV.unitType = (country, t) => (t === 'unique' || t === 'rider' ? VV.COUNTRIES[country][t] : t);
 })(globalThis.VV = globalThis.VV || {});

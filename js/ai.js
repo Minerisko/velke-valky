@@ -11,7 +11,7 @@
       this.wave = opts.wave || 5;
       this.nextAttack = opts.firstAttack || 270;
       this.maxWorkers = opts.workers || 18;
-      this.nextStudy = 0;
+      this.nextStudy = 300; // dřív by kvůli šetření prohrával první bitvy
       this.attackers = new Set();
     }
 
@@ -99,7 +99,8 @@
       if (this.saving) return;
       for (const b of barracks) {
         if (b.progress < 1 || b.queue.length >= 2 || p.res.food < saving) continue;
-        const unique = VV.COUNTRIES[p.country].unique;
+        const { unique, rider } = VV.COUNTRIES[p.country];
+        if (Math.random() < 0.15 && !g.train(b, rider).error) continue;
         if (Math.random() < 0.55) { if (g.train(b, unique).error) g.train(b, 'pesak'); } else g.train(b, 'pesak');
       }
     }
@@ -109,7 +110,7 @@
       const g = this.game, p = g.players[this.id];
       this.saving = false;
       if (p.study || g.time < this.nextStudy || workers.length < 12 || !barracks.some((b) => b.progress >= 1)) return;
-      const next = ['nastroje', 'zbrane', 'brneni', 'nuse', 'dril', 'boty', 'stavitele', 'zdi', 'strelci'].find((id) => !p.skills.has(id));
+      const next = ['zbrane', 'nastroje', 'brneni', 'nuse', 'dril', 'boty', 'stavitele', 'zdi', 'strelci'].find((id) => !p.skills.has(id));
       if (!next) return;
       if (!g.study(this.id, next).error) this.nextStudy = g.time + 90; else this.saving = g.hasTown(this.id) && !this.threat();
     }

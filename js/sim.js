@@ -582,9 +582,9 @@
 
     // Jednotky se od sebe jemně odtlačují, aby nestály na jednom místě.
     separate(dt) {
-      const us = this.units, R = 0.5;
+      const us = this.units;
       for (let i = 0; i < us.length; i++) for (let j = i + 1; j < us.length; j++) {
-        const a = us[i], b = us[j];
+        const a = us[i], b = us[j], R = 0.5 + (a.def.mounted ? 0.12 : 0) + (b.def.mounted ? 0.12 : 0); // kůň zabere víc místa
         let dx = b.x - a.x, dy = b.y - a.y;
         if (dx > R || dx < -R || dy > R || dy < -R || !a.path !== !b.path) continue;
         let d = Math.hypot(dx, dy);
