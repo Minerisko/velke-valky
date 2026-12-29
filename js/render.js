@@ -39,6 +39,7 @@
       puff: white(new T.IcosahedronGeometry(1, 2)),
       flame: mk((g) => g.lathe(0, 0, 0, [[0.02, -0.1], [0.5, 0.05], [0.62, 0.35], [0.45, 0.8], [0.2, 1.3], [0, 1.75]], 9, W, { paint: (s, i) => ['#fff3b0', '#ffe07a', '#ffb93a', '#ff8a24', '#e8551a'][Math.min(4, i)] })),
       arrow: mk((g) => { g.rod([0, 0, -0.24], [0, 0, 0.2], 0.012, '#8b6437'); g.cyl(0, 0, 0.19, 0.026, 0.001, 0.09, 4, '#dfe6ea', { rx: Math.PI / 2, shine: 1 }); for (const r of [0, 1.57]) g.box(0, 0, -0.2, 0.075, 0.004, 0.1, '#f4efe0', { rz: r, skip: '' }); }),
+      ball: mk((g) => g.ball(0, 0, 0, 0.075, 0.075, 0.075, '#2c3034', { shine: 0.8, seg: 10 })),
       bullet: mk((g) => g.box(0, 0, -0.25, 0.022, 0.022, 0.55, '#ffe9a8', { skip: '' })),
       rubble: mk((g) => { g.box(0, 0.3, 0, 1, 0.6, 0.7, W, { skip: '' }); }),
       beam: mk((g) => g.rod([-0.5, 0, 0], [0.5, 0, 0], 0.07, '#5b3d24', { seg: 6 })),
@@ -57,7 +58,7 @@
       if (!gl) { gl = VV.makeRenderer(canvas, false); gl.setClearColor('#070604'); gl.info.autoReset = true; }
       this.bars = document.getElementById('bars'); this.b = this.bars.getContext('2d');
       this.cam = { x: 0, y: 0, zoom: 1 }; this.last = 0; this.time = 0; this.markers = []; this.puffs = []; this.fires = []; this.falling = []; this.stumps = [];
-      this.sites = new WeakMap(); this.homes = new Map(); this.figures = new Map(); this.shotsSeen = new WeakSet(); this.wrecks = new Map(); this.slow = 0;
+      this.sites = new WeakMap(); this.homes = new Map(); this.figures = new Map(); this.shotsSeen = new WeakSet(); this.landed = new WeakSet(); this.wrecks = new Map(); this.slow = 0;
 
       const s = this.scene = new T.Scene();
       this.camera = new T.OrthographicCamera(-1, 1, 1, -1, 1, 300);
@@ -75,11 +76,11 @@
       this.stumpB = new Batch(s, nature.stump, solid, 400, cast);
       this.puffB = new Batch(s, k.puff, VV.MAT.puff, 700, { color: true, cast: false, receive: true });
       this.chipB = new Batch(s, k.puff, solid, 200, { color: true });
-      this.flameB = new Batch(s, k.flame, VV.MAT.glow, 200); this.arrowB = new Batch(s, k.arrow, solid, 150, { cast: true }); this.bulletB = new Batch(s, k.bullet, VV.MAT.glow, 100);
+      this.flameB = new Batch(s, k.flame, VV.MAT.glow, 200); this.arrowB = new Batch(s, k.arrow, solid, 150, { cast: true }); this.bulletB = new Batch(s, k.bullet, VV.MAT.glow, 100); this.ballB = new Batch(s, k.ball, solid, 60, { cast: true });
       this.rubbleB = new Batch(s, k.rubble, solid, 900, { ...cast, color: true }); this.beamB = new Batch(s, k.beam, solid, 200, cast);
       this.dashB = new Batch(s, k.dash, k.basic({}), 300, { color: true }); this.poleB = new Batch(s, k.pole, solid, 40, { cast: true });
       this.markMat = k.basic({}); this.ringB = new Batch(s, k.ring, this.markMat, 200, { color: true });
-      this.batches = [...this.wood, ...this.food.flat(), ...this.gold, this.stumpB, this.puffB, this.chipB, this.flameB, this.arrowB, this.bulletB, this.rubbleB, this.beamB, this.dashB, this.poleB, this.ringB];
+      this.batches = [...this.wood, ...this.food.flat(), ...this.gold, this.stumpB, this.puffB, this.chipB, this.flameB, this.arrowB, this.bulletB, this.ballB, this.rubbleB, this.beamB, this.dashB, this.poleB, this.ringB];
       this.rally = new T.Mesh(k.cloth, this.clothOf(me)); this.rally.visible = false; s.add(this.rally);
       this.woods = new Map(game.resources.filter((r) => r.res === 'wood').map((r) => [r.id, r])); this.resCount = game.resources.length;
       for (const r of game.resources) if (r.res !== 'wood') this.terrain.clear(r.x, r.y, 1);
@@ -342,13 +343,16 @@
           f.root.position.set(p.x, u.post ? VV.DECK : 0, p.y);
         }
         f.seen = true; f.root.rotation.y = -f.face;
-        const worker = u.def.worker, tool = worker && u.act === 'work' ? u.order.res || '' : '', cargo = worker && u.carry && u.carry.n > 3 && (u.act === 'walk' || u.act === 'stand') ? u.carry.res : '', push = !!cart && u.act === 'walk';
+        const worker = u.def.worker, tool = worker && u.act === 'work' ? u.order.res || '' : '', cargo = worker && u.carry && u.carry.n > 3 && (u.act === 'walk' || u.act === 'stand') ? u.carry.res : '', push = !!cart && (u.act === 'walk' || cart.act === 'attack');
         let t = (u.actT * 0.28 + u.id * 0.37) % 1;
         if (u.act === 'walk') t = (u.actT * (cart ? 1 : u.def.mounted ? 2.1 : 1.6) + u.id * 0.13) % 1;
         else if (u.act === 'attack') { t = Math.min(0.999, u.actT / Math.min(1.2, u.def.reload)); if (!u.def.range) t = (t + 0.62) % 1; } else if (u.act !== 'stand') t = (u.actT * 0.9 + u.id * 0.17) % 1; // úder dopadne ve chvíli zásahu
         const hit = (u.act === 'work' && tool !== 'food') || u.act === 'build';
         if (hit && f.t < 0.68 && t >= 0.68) this.chips(p, f.face, tool);
-        f.t = t; f.pose({ act: u.act, t, time: u.actT, tool, cargo: push ? 'push' : cart ? '' : cargo, reload: u.def.reload, roll: f.roll, load: u.load });
+        // Zpětný ráz kanonu: prudce couvne a pomalu se vrátí
+        if (f.strikes !== undefined && f.strikes !== u.strikes) f.shotAt = this.time; f.strikes = u.strikes || 0;
+        const since = this.time - f.shotAt, kick = since < 1.4 ? (since < 0.08 ? since / 0.08 : 1 - ease((since - 0.08) / 1.3)) : 0;
+        f.t = t; f.pose({ act: u.act, t, time: u.actT, tool, cargo: push ? 'push' : cart ? '' : cargo, reload: u.def.reload, roll: f.roll, load: u.load, kick });
       }
       for (const k of g.corpses) if (!k.building) seen.add(k.id);
       for (const [id, f] of this.figures) if (!seen.has(id)) { this.scene.remove(f.root); f.dispose(); this.figures.delete(id); }
@@ -386,16 +390,23 @@
     // ---- střely, kouř a prach ----
     shots() {
       for (const s of this.game.projectiles) {
-        const arrow = s.shot === 'arrow', y0 = s.z / VV.RISE, y1 = s.tz / VV.RISE, len = Math.hypot(s.tx - s.x, s.ty - s.y), arc = arrow ? Math.min(1, len * 0.12) : 0;
+        const arrow = s.shot === 'arrow', y0 = s.z / VV.RISE, y1 = s.tz / VV.RISE, len = Math.hypot(s.tx - s.x, s.ty - s.y), ball = s.shot === 'ball', arc = arrow ? Math.min(1, len * 0.12) : ball ? len * 0.05 : 0;
         const at = (t, v) => v.set(s.x + (s.tx - s.x) * t, y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * arc, s.y + (s.ty - s.y) * t), dx = (s.tx - s.x) / (len || 1), dz = (s.ty - s.y) / (len || 1);
         if (!this.shotsSeen.has(s)) { // výšleh a kouř z ručnice
           this.shotsSeen.add(s);
-          if (!arrow && this.fogAt(s.x, s.y) === 2) { this.fires.push({ x: s.x + dx * 0.62, y: 0.56, z: s.y + dz * 0.62, t: 0 }); for (let i = 0; i < 7; i++) this.puffs.push({ x: s.x + dx * (0.6 + i * 0.06), y: 0.56, z: s.y + dz * (0.6 + i * 0.06), vx: dx * 0.5 + (Math.random() - 0.5) * 0.3, vy: 0.12 + Math.random() * 0.2, vz: dz * 0.5 + (Math.random() - 0.5) * 0.3, t: 0, life: 1.3, r: 0.045 + Math.random() * 0.04, c: 0.72 }); }
+          if (ball && this.fogAt(s.x, s.y) === 2) this.blast(s.x + dx * 0.78, 0.46, s.y + dz * 0.78, dx, dz);
+          else if (!arrow && this.fogAt(s.x, s.y) === 2) { this.fires.push({ x: s.x + dx * 0.62, y: 0.56, z: s.y + dz * 0.62, t: 0 }); for (let i = 0; i < 7; i++) this.puffs.push({ x: s.x + dx * (0.6 + i * 0.06), y: 0.56, z: s.y + dz * (0.6 + i * 0.06), vx: dx * 0.5 + (Math.random() - 0.5) * 0.3, vy: 0.12 + Math.random() * 0.2, vz: dz * 0.5 + (Math.random() - 0.5) * 0.3, t: 0, life: 1.3, r: 0.045 + Math.random() * 0.04, c: 0.72 }); }
         }
         if (this.fogAt(s.x, s.y) !== 2 && this.fogAt(s.tx, s.ty) !== 2) continue;
         const t = Math.min(1, s.t), a = at(t, new T.Vector3()), b = at(Math.min(1.02, t + 0.02), new T.Vector3()).sub(a); if (b.lengthSq() < 1e-9) b.set(dx, 0, dz);
-        M.compose(a, Q.setFromUnitVectors(V2.set(0, 0, 1), b.normalize()), S3.set(1, 1, 1)); (arrow ? this.arrowB : this.bulletB).add(M);
+        M.compose(a, Q.setFromUnitVectors(V2.set(0, 0, 1), b.normalize()), S3.set(1, 1, 1)); (arrow ? this.arrowB : ball ? this.ballB : this.bulletB).add(M);
+        if (ball && s.t > 0.88 && !this.landed.has(s)) { this.landed.add(s); for (let i = 0; i < 12; i++) this.dust(s.tx + (Math.random() - 0.5) * 0.5, y1 * Math.random(), s.ty + (Math.random() - 0.5) * 0.5, 0.1 + Math.random() * 0.14); }
       }
+    }
+    // Výstřel z kanonu: velký plamen a oblak kouře
+    blast(x, y, z, dx, dz) {
+      for (let i = 0; i < 3; i++) this.fires.push({ x: x + dx * i * 0.13, y: y + 0.04, z: z + dz * i * 0.13, t: -0.03 * i });
+      for (let i = 0; i < 22; i++) { const k = Math.random(); this.puffs.push({ x: x + dx * k * 0.4, y: y + (Math.random() - 0.5) * 0.12, z: z + dz * k * 0.4, vx: dx * k * 1.5 + (Math.random() - 0.5) * 0.5, vy: 0.12 + Math.random() * 0.3, vz: dz * k * 1.5 + (Math.random() - 0.5) * 0.5, t: 0, life: 1.5 + Math.random(), r: 0.09 + Math.random() * 0.1, c: 0.62 + Math.random() * 0.16 }); }
     }
     dust(x, y, z, r) { this.puffs.push({ x, y, z, vx: (Math.random() - 0.5) * 0.3, vy: 0.16 + Math.random() * 0.2, vz: (Math.random() - 0.5) * 0.3, t: 0, life: 1 + Math.random() * 0.6, r: r * 0.85, rgb: [0.56, 0.47, 0.32] }); }
     effects(dt) {

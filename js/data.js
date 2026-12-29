@@ -29,7 +29,7 @@
       name: 'Francouzské království',
       motto: 'Úrodná země a kušníci',
       color: '#2f5fc4', dark: '#1a3578', light: '#7ba2f0',
-      unique: 'kusnik', rider: 'zved',
+      unique: 'kusnik', rider: 'zved', wagon: 'kanon',
       bonus: 'Sbírá jídlo o 25 % rychleji',
       gather: { food: 1.25 }, trainSpeed: 1,
     },
@@ -140,7 +140,7 @@
     },
     kusnik: {
       name: 'Kušník', hp: 38, attack: 8, armor: 0, range: 5.5, reload: 2, speed: 1.8,
-      vision: 8, time: 16, cost: { wood: 40, gold: 40 }, siege: 0.6, shot: 'arrow',
+      vision: 8, time: 16, cost: { food: 30, gold: 40 }, siege: 0.6, shot: 'arrow',
       desc: 'Střílí na velkou vzdálenost, zblízka je slabý.',
     },
     janicar: {
@@ -155,6 +155,12 @@
       name: 'Husitský vagón', hp: 300, attack: 0, armor: 2, range: 0, reload: 1, speed: 0.9,
       vision: 6, time: 25, cost: { wood: 150, gold: 60 }, siege: 0, level: 2, crew: 2, cover: { range: 4, taken: 0.5 },
       desc: 'Kryje vlastní lidi v okolí: střely jim ublíží jen napůl. Pojede, až k němu pošleš 2 vojáky nebo vesničany. Je pomalý, neútočí a neprojede lesem.',
+    },
+    // soldiers = posádku tvoří jen vojáci; breach = účinnost proti hradbám a bráně místo siege; aim = sekundy míření před první ranou
+    kanon: {
+      name: 'Kanon', hp: 180, attack: 40, armor: 1, range: 9, reload: 5, speed: 0.9,
+      vision: 10, time: 30, cost: { wood: 120, gold: 120 }, siege: 2.5, breach: 5, aim: 0.6, shot: 'ball', level: 2, crew: 2, soldiers: true,
+      desc: 'Střílí nejdál ze všech a nejvíc ničí hradby. Pojede a bude střílet, až k němu pošleš 2 vojáky. Je pomalý a neprojede lesem.',
     },
     akindzi: { ...RIDER, name: 'Akindži', speed: 3.4, desc: 'Lehký jezdec se šavlí. Slabší v boji, zato nejrychlejší ze všech.' },
     samuraj: {
@@ -182,7 +188,7 @@
   };
   VV.skillsOf = (country) => Object.keys(VV.SKILLS).filter((id) => VV.SKILLS[id].country === country);
 
-  // 'unique', 'rider' a 'wagon' znamenají jednotku podle země; undefined, když ji země nemá
+  // 'unique', 'rider' a 'wagon' (stroj s posádkou) znamenají jednotku podle země; undefined, když ji země nemá
   VV.unitType = (country, t) => (t === 'unique' || t === 'rider' || t === 'wagon' ? VV.COUNTRIES[country][t] : t);
   VV.trainsIn = (country, building) => VV.BUILDINGS[building].trains.map((t) => VV.unitType(country, t)).filter(Boolean);
 })(globalThis.VV = globalThis.VV || {});
