@@ -45,6 +45,7 @@
     zved: { hair: '#7a4e2a', sleeve: '#d9cba6', legs: '#4f4438', hat: 'chaperon', horse: { coat: '#cfcac0', mane: '#8d8980', socks: '#a39e95', star: true } },
     rytir: { hair: '#4c3322', sleeve: '#aab3ba', legs: '#aab3ba', metal: true, hat: 'greathelm', horse: { coat: '#4a2f20', mane: '#20140d', socks: '#d9d2c4', armored: true } },
     akindzi: { hair: '#2b1c15', moustache: true, sleeve: '#efe6d0', legs: '#b7382c', baggy: true, hat: 'turban', cloth: '#f3ecda', horse: { coat: '#33241c', mane: '#15100d', socks: '#d9d2c4', star: true } },
+    knez: { hair: '#d8d2c6', beard: true, sleeve: '#f3ecda', legs: '#e6dcc4', robe: true, hat: 'mitre' },
     samuraj: { hair: '#1b1614', moustache: true, sleeve: '#3a3540', legs: '#e6dfd0', baggy: true, hat: 'kabuto' },
     kibamusa: { hair: '#1b1614', sleeve: '#3a3540', legs: '#4b4450', baggy: true, hat: 'jingasa', horse: { coat: '#a9713f', mane: '#ead9b0', socks: '#efe6d2', star: true } },
   };
@@ -66,6 +67,9 @@
     if (o.woman) {
       const folds = (s) => (s % 2 ? coat : blend(coat, '#000000', 0.2));
       oval(g, 0, [[0.1, -9.6], [5.6, -9.4], [5.1, -7], [4.1, -3], [3.2, 0.6], [2.5, 3.4], [2.4, 4.2]], 1.15, coat, { seg: 18, paint: (s, i) => (i <= 1 ? '#ead08e' : s < 2 || s > 15 ? blend(o.apron, '#000000', s % 2 ? 0.1 : 0) : folds(s)) });
+    } else if (o.robe) { // dlouhé roucho se štólou v barvě země
+      oval(g, 0, [[0.1, -9.6], [5, -9.4], [4.6, -7], [3.9, -3], [3.2, 0.6], [2.6, 3.4], [2.4, 4.2]], 1.15, o.sleeve, { seg: 18, paint: (s, i) => (i <= 1 ? GOLD : s % 2 ? o.sleeve : blend(o.sleeve, '#6b5a3c', 0.16)) });
+      for (const z of [-1.5, 1.5]) { g.rod([2.9, 4, z * 0.8], [4.9, -7, z * 1.15], 0.85, team.color, { seg: 6 }); g.ball(4.95, -7.3, z * 1.15, 0.7, 0.8, 1, GOLD, { shine: 0.8, seg: 7 }); }
     } else {
       const y1 = o.long ? -7.2 : -4.4;
       oval(g, 0, [[0.1, y1 + 0.3], [o.long ? 4.6 : 3.9, y1], [3.5, y1 * 0.4], [2.9, 1.2], [2.6, 3.6]], 1.22, coat, { seg: 16, paint: (s, i) => (i <= 1 ? (worker ? dark : type === 'cepnik' ? dark : GOLD) : s % 4 === 1 ? blend(coat, '#000000', 0.16) : coat) });
@@ -84,6 +88,10 @@
     oval(g, 0, [[2.5, -1], [2.75, 1.4], [3.1, 4.2], [3.05, 6.2], [2.3, 7.8], [1.2, 8.6], [0.1, 8.9]], w, coat, { seg: 16 });
     if (worker) { g.ball(1.5, 7, 0, 1.45, 1.7, 1.9, o.sleeve, { seg: 9 }); g.ring(0, 8.2, 0, 1.7, 0.45, o.sleeve, { rx: Math.PI / 2 }); }
     if (!o.woman && worker) g.box(3, 3.2, 0, 0.4, 5.4, 0.5, dark, { skip: '', rz: -0.05 });
+    if (o.robe) { // pláštík přes ramena se zlatým lemem a křížem
+      oval(g, 0, [[4.3, 2.6], [4.2, 3.2], [3.7, 5.6], [2.6, 7.8], [1.6, 8.8]], 1.36, team.color, { seg: 18, paint: (s, i) => (i < 1 ? GOLD : s % 2 ? team.color : blend(team.color, '#000000', 0.12)) });
+      g.box(4.35, 3.6, 0, 0.35, 3, 0.7, GOLD, { skip: '', shine: 0.9 }); g.box(4.4, 4.2, 0, 0.35, 0.7, 2.1, GOLD, { skip: '', shine: 0.9 });
+    }
     if (type === 'pesak') { emblemPlate(g, country, 3.15, 4); g.ring(0, 8.4, 0, 1.9, 0.8, '#8f969c', { rx: Math.PI / 2, shine: 0.6 }); for (const s of [-1, 1]) g.ball(0, 7.2, 4.4 * s, 1.9, 1.5, 1.9, STEEL, { shine: 0.9, seg: 9 }); }
     if (type === 'cepnik') { for (const s of [1, -1]) g.box(3 * s, 3.6, 0, 0.55, 8.4, 3.9, team.color, { skip: '', rz: s * 0.02 }); emblemPlate(g, country, 3.35, 4.2); for (const s of [-1, 1]) g.ball(0, 7.2, 4.4 * s, 1.8, 1.4, 1.8, '#7a5a3a', { seg: 8 }); }
     if (type === 'kusnik') { g.rod([-2.4, 7.4, -3], [2.4, 0.6, 3.6], 0.5, LEATHER); g.ring(0, 8.1, 0, 2.6, 1, team.dark, { rx: Math.PI / 2 }); }
@@ -119,6 +127,11 @@
     if (type === 'kusnik') { g.at = B.a; g.box(0, 1.5, 0, 1.2, 13, 1.1, WOOD, { skip: '', j: 0.05 }); g.box(0.75, 4, 0, 0.3, 7.4, 0.5, '#d8c9a8', { skip: '' }); for (const s of [1, -1]) { g.rod([0.2, 7.6, 0], [0.2, 6.8, 4 * s], 0.55, '#5b4a38'); g.rod([0.2, 6.8, 4 * s], [0.2, 4.6, 6.6 * s], 0.5, '#5b4a38', { r1: 0.28 }); g.rod([0.6, 4.7, 6.5 * s], [0.75, 2.4, 0], 0.12, '#f0e8d2', { seg: 3 }); } g.rod([0.9, 2.4, 0], [0.9, 9.4, 0], 0.2, '#3a2a18'); g.ring(0, 8.8, 0, 1.1, 0.22, '#8d979d', { shine: 0.8, ry: Math.PI / 2 }); g.box(-1.1, 0, 0, 1.6, 0.5, 0.5, '#8d979d', { skip: '' }); }
     if (type === 'janicar') { g.at = B.a; g.box(-0.5, -4.4, 0, 2.6, 4.4, 1.2, '#7a4c26', { skip: '', rz: 0.16 }); g.box(0, 3.4, 0, 1.2, 13, 1.1, '#7a4c26', { skip: '' }); g.cyl(0.55, -1.4, 0, 0.55, 0.5, 17, 7, '#9aa2a8', { shine: 1 }); for (const y of [1.5, 5.5, 9.4]) g.box(0.2, y, 0, 1.7, 0.6, 1.4, GOLD, { shine: 1, skip: '' }); g.box(0.5, -1.8, 0.8, 1.2, 1.6, 0.6, '#b9c0c6', { shine: 1, skip: '' }); }
     if (type === 'samuraj') { g.at = B.a; katana(g, 4.6); }
+    if (o.robe) { // hůl se zlatým křížem
+      g.at = B.a; g.cyl(0, -12.5, 0, 0.55, 0.5, 30, 7, WOOD); g.ball(0, 17.6, 0, 1.05, 0.9, 1.05, GOLD, { shine: 1, seg: 9 });
+      g.box(0, 21.4, 0, 0.8, 7, 1.1, GOLD, { skip: '', shine: 1 }); g.box(0, 22.4, 0, 0.8, 1.1, 5, GOLD, { skip: '', shine: 1 });
+      for (const [y, z] of [[25, 0], [22.4, 2.6], [22.4, -2.6]]) g.ball(0, y, z, 0.75, 0.75, 0.75, GOLD, { shine: 1, seg: 7 });
+    }
     if (o.horse) { (type === 'rytir' ? knightGear : riderGear)(g, type, country, team); horseModel(g, o.horse, country, team); }
     return g.build();
   }
@@ -443,6 +456,11 @@
         g.lathe(0, 0, 0, [[3.1, -4.9], [3.65, -3.2], [3.7, 1], [3.5, 2.5], [2.2, 4.1], [0, 4.6]], 14, STEEL, { shine: 1 }); g.ring(0, 2.4, 0, 3.55, 0.33, GOLD, { rx: Math.PI / 2, shine: 1, seg: 14 });
         g.box(3.45, 0.7, 0, 0.6, 0.7, 3.8, '#1a1512', { skip: '' }); g.box(3.75, -1, 0, 0.45, 6.2, 0.8, GOLD, { skip: '', shine: 1 }); for (const s of [-1, 1]) for (let i = 0; i < 2; i++) g.ball(3.45, -1.6 - i * 0.9, 1.3 * s, 0.3, 0.25, 0.25, '#1a1512', { seg: 5 });
         g.cyl(0, 4.6, 0, 0.8, 0.6, 1.3, 8, GOLD, { shine: 1 }); for (let i = 0; i < 7; i++) g.ball(-i * 1.05, 7 + Math.sin(i * 0.55) * 1.7 - i * 0.35, 0, 1.5 - i * 0.1, 1.5 - i * 0.1, 1.15 - i * 0.07, i % 2 ? '#f4efe2' : team.light, { seg: 5 }); break;
+      case 'mitre': // vysoká bílá čapka se zlatým pruhem
+        g.ring(-0.1, 1.7, 0, 3.15, 0.6, GOLD, { rx: Math.PI / 2, shine: 0.8, seg: 16 });
+        for (const s of [1, -1]) g.lathe(0.5 * s, 1.6, 0, [[3.2, 0], [3.3, 2], [2.5, 4.6], [1.1, 6.8], [0, 7.6]], 14, '#f8f3e4');
+        g.box(3.75, 4.4, 0, 0.35, 5, 0.8, GOLD, { skip: '', shine: 0.9, rz: 0.2 }); g.box(3.85, 4.4, 0, 0.35, 0.8, 2.4, GOLD, { skip: '', shine: 0.9, rz: 0.2 });
+        for (const z of [-1, 1]) g.box(-3.7, -1.8, z, 0.4, 6.4, 1.1, team.color, { skip: '', rz: -0.12 }); break;
       case 'bork': g.cyl(0, 1.2, 0, 3.45, 3.2, 1.7, 14, GOLD, { shine: 0.8 }); g.lathe(0, 2.6, 0, [[3.2, 0], [3.1, 3.4], [2.9, 6.4], [2, 7.8], [0, 8.2]], 14, '#f6f0de'); g.box(-2.6, 5, 0, 1.5, 10.6, 5, '#efe7d2', { skip: '', rz: -0.26 }); g.box(3.4, 4.4, 0, 0.6, 3.4, 0.8, GOLD, { shine: 1, skip: '' }); break;
     }
   }
@@ -504,6 +522,10 @@
       if (type === 'cepnik') { rh = [4.6, 14.6 - q * 0.12, 3.6]; dir = [-0.34, 0.94, 0.16]; lh = [5.8, 11, 0.8]; }
       if (type === 'samuraj') { rh = [5.4, 12.4 - Math.abs(q) * 0.1, 2.4]; dir = [0.62, 0.78, -0.12]; face = [0.78, -0.62, 0]; lh = [rh[0] - dir[0] * 3.4, rh[1] - dir[1] * 3.4, rh[2] - 1.6]; }
       if (type === 'kusnik') { rh = [4.4, 12.4 + q * 0.15, 3.6]; lh = [7, 15.4 + q * 0.15, -1.6]; dir = [0.42, 0.72, -0.62]; face = [0.8, -0.2, 0.4]; }
+      if (type === 'knez') { // opírá se o hůl; při přesvědčování ji zvedne a druhou rukou žehná
+        rh = act === 'pray' ? [6, 17 + Math.sin(ph) * 0.8, 3.6] : [5.4, 13.6 + Math.abs(q) * 0.2, 4.4]; dir = act === 'pray' ? [0.12, 1, 0] : [walk ? 0.12 - q * 0.03 : 0, 1, 0];
+        if (act === 'pray') lh = [6.6, 21 + Math.sin(ph + 1) * 1.1, -3.6];
+      }
       if (type === 'janicar') { rh = [4, 12.4, 4.4]; dir = [-0.3, 0.95, 0.06]; face = [1, 0.3, 0]; }
     }
     // Ruka nedosáhne dál, než jak je dlouhá

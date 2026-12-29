@@ -51,16 +51,33 @@
       gather: { wood: 1.25 }, trainSpeed: 1,
     },
     // everything = na zkoušku: umí všechno, co ostatní země dohromady (jednotky, budovy i stromy vylepšení se doplní samy), free = nic nestojí.
-    // Počítač za ni nehraje. looks = po které zemi má budovu; jednotky vypadají jako doma, jen v její barvě.
+    // Počítač za ni nehraje. neutrals = když za ni někdo hraje, jsou na mapě neutrální vesnice (js/neutral.js). looks = po které zemi má budovu; jednotky vypadají jako doma, jen v její barvě.
     tt: {
       name: 'Testovací země',
       motto: 'Všechno ze všech zemí a zadarmo',
       color: '#e07b1a', dark: '#7f4006', light: '#ffc06a',
-      everything: true, free: true, beast: 'slon',
+      everything: true, free: true, beast: 'slon', priest: 'knez', neutrals: true,
       looks: { town: 'jp', house: 'fr', camp: 'os', tower: 'os' },
       bonus: 'Bonusy všech zemí najednou: suroviny i výcvik vojáků o 25 % rychleji',
       gather: { food: 1.25, wood: 1.25, gold: 1.25 }, trainSpeed: 1.25,
     },
+  };
+
+  // Neutrální obyvatelé mapy. Není to země na výběr, proto se v seznamu zemí při procházení neukáže.
+  Object.defineProperty(VV.COUNTRIES, 'ne', { value: {
+    name: 'Neutrální', color: '#b3a88c', dark: '#5f5744', light: '#f1e9d2',
+    neutral: true, everything: true, looks: { house: 'cz', camp: 'cz' }, gather: {}, trainSpeed: 1,
+  } });
+  // anger = kolik sekund po posledním zásahu se brání tomu, kdo na ně zaútočil; leash = jak daleko od domova ho pronásledují
+  // count = kolik jich je na mapě (polovina blíž ke každému hráči), stock = zásoby v kempu, soldiers = kolik náhodných vojáků
+  VV.NEUTRAL = {
+    anger: 20, leash: 14, far: 24, apart: 13,
+    soldiers: ['pesak', 'cepnik', 'kusnik', 'janicar', 'samuraj', 'harcovnik', 'zved', 'akindzi', 'kibamusa'],
+    kinds: [
+      { name: 'vesnice', count: 6, buildings: [['house', -4, -3], ['house', 2, -4], ['house', 2, 2], ['camp', -4, 2]], stock: { food: 300, wood: 300, gold: 200 }, units: ['vesnican', 'vesnican', 'vesnican', 'vesnican', 'pesak', 'pesak'], soldiers: 0 },
+      { name: 'kemp', count: 6, buildings: [['camp', -3, -1]], stock: { food: 200, wood: 200, gold: 300 }, units: [], soldiers: 3 },
+      { name: 'skupinka', count: 8, buildings: [], units: [], soldiers: 2 },
+    ],
   };
 
   // size = strana v políčkách, time = sekundy práce jednoho vesničana
@@ -68,7 +85,7 @@
   VV.BUILDINGS = {
     town: {
       name: 'Městské centrum', size: 4, hp: 2000, time: 80, pop: 5, vision: 9, fixed: true,
-      trains: ['vesnican', 'vuz'], dropoff: true,
+      trains: ['vesnican', 'vuz', 'priest'], dropoff: true,
       attack: 6, range: 6, reload: 1.6,
       desc: 'Cvičí vesničany a vozy s oslem, odnášejí se sem suroviny a střílí na nepřátele. Kdo o něj přijde, prohrál.',
       upgrade: { name: 'Vylepšit na 2. úroveň', time: 45, cost: { food: 300, wood: 200, gold: 150 }, desc: 'Odemkne stavbu odstřelovací věže.', done: 'Můžeš stavět odstřelovací věže.' },
@@ -146,6 +163,12 @@
       name: 'Vůz s oslem', hp: 80, attack: 0, armor: 0, range: 0, reload: 1, speed: 2.2, forest: 0.35,
       vision: 5, time: 14, cost: { wood: 80 }, siege: 0, hauler: 78, crew: 1, driver: true,
       desc: 'Vozí suroviny z kempu do městského centra. Potřebuje vesničana jako vozku: označ ho a klikni pravým tlačítkem na vůz. Pak vozu stejně přiděl kemp. Je rychlejší než vesničan, uveze 78 surovin a lesem jede pomalu. Kdo ho zničí, získá 65 % nákladu.',
+    },
+    // converts = přetahuje neutrální jednotky: na dálku range a jednu za time sekund
+    knez: {
+      name: 'Kněz', hp: 35, attack: 0, armor: 0, range: 0, reload: 1, speed: 1.75,
+      vision: 8, time: 18, cost: { gold: 100 }, siege: 0, converts: { range: 4, time: 6 },
+      desc: 'Přetáhne neutrální jednotky na tvou stranu. Označ ho a klikni pravým tlačítkem na neutrální jednotku nebo vesnici, další obyvatele pak přesvědčí sám. Soupeřovy jednotky nepřetáhne a neumí bojovat.',
     },
     pesak: {
       name: 'Pěšák', hp: 55, attack: 7, armor: 1, range: 0, reload: 1.3, speed: 1.9,
@@ -227,8 +250,8 @@
   VV.skillsOf = (country) => Object.keys(VV.SKILLS).filter((id) => every(country) || VV.SKILLS[id].country === country);
   VV.canBuild = (country, building) => { const only = VV.BUILDINGS[building].country; return !only || only === country || every(country); };
 
-  // 'unique', 'rider', 'knight' (těžká jízda), 'wagon' (stroj s posádkou) a 'beast' znamenají jednotku podle země. Vrací seznam: prázdný, když ji země nemá.
-  const SLOTS = ['unique', 'rider', 'knight', 'wagon', 'beast'];
+  // 'unique', 'rider', 'knight' (těžká jízda), 'wagon' (stroj s posádkou), 'beast' a 'priest' znamenají jednotku podle země. Vrací seznam: prázdný, když ji země nemá.
+  const SLOTS = ['unique', 'rider', 'knight', 'wagon', 'beast', 'priest'];
   VV.unitTypes = (country, t) => (!SLOTS.includes(t) ? [t] : (every(country) ? Object.values(VV.COUNTRIES) : [VV.COUNTRIES[country]]).map((c) => c[t]).filter(Boolean));
   VV.trainsIn = (country, building) => VV.BUILDINGS[building].trains.flatMap((t) => VV.unitTypes(country, t));
 

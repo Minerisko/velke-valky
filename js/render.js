@@ -334,13 +334,13 @@
     }
 
     // ---- jednotky ----
-    figure(e, look, type = e.type) { const f = new VV.Figure(type, this.game.players[e.owner].country, look); f.face = e.face; this.scene.add(f.root); this.figures.set(e.id, f); return f; }
+    figure(e, look, type = e.type) { const f = new VV.Figure(type, this.game.players[e.owner].country, look); f.face = e.face; f.owner = e.owner; this.scene.add(f.root); this.figures.set(e.id, f); return f; }
     cart(u) { const w = u.post && this.game.byId.get(u.post); return w && w.kind === 'unit' ? w : null; }
     units(dt) {
       const g = this.game, seen = new Set();
       for (const u of g.units) {
         const p = this.upos(u), type = u.post && u.def.mounted ? 'pesak' : u.type; let f = this.figures.get(u.id); seen.add(u.id); // jezdec nechá koně pod věží
-        if (f && f.type !== type) { this.scene.remove(f.root); f.dispose(); this.figures.delete(u.id); f = null; }
+        if (f && (f.type !== type || f.owner !== u.owner)) { this.scene.remove(f.root); f.dispose(); this.figures.delete(u.id); f = null; }
         if (!this.shown(u) || !this.inView(p.x, p.y, 70)) { if (f) { f.root.visible = false; f.face = u.face; } continue; }
         if (!f) f = this.figure(u, u.def.worker ? u.id % 4 : 0, type);
         f.root.visible = true;
@@ -360,6 +360,7 @@
         let t = (u.actT * 0.28 + u.id * 0.37) % 1;
         if (u.act === 'walk') t = (u.actT * (cart ? 1 : u.def.huge ? 1.4 : u.def.mounted ? 2.1 : 1.6) + u.id * 0.13) % 1;
         else if (u.act === 'attack') { t = Math.min(0.999, u.actT / Math.min(u.def.huge ? 2 : 1.2, u.def.reload)); if (!u.def.range) t = (t + 0.62) % 1; } else if (u.act !== 'stand') t = (u.actT * 0.9 + u.id * 0.17) % 1; // úder dopadne ve chvíli zásahu
+        if (u.act === 'pray') this.pray(u, dt);
         const hit = (u.act === 'work' && tool !== 'food') || u.act === 'build';
         if (hit && f.t < 0.68 && t >= 0.68) this.chips(p, f.face, tool);
         // Zpětný ráz kanonu: prudce couvne a pomalu se vrátí
@@ -370,6 +371,13 @@
       for (const k of g.corpses) if (!k.building) seen.add(k.id);
       for (const [id, f] of this.figures) if (!seen.has(id)) { this.scene.remove(f.root); f.dispose(); this.figures.delete(id); }
     }
+    // Přesvědčování: kolem kněze i toho, koho přetahuje, stoupají zlaté jiskry.
+    pray(u, dt) {
+      const t = this.game.byId.get(u.order.target);
+      for (const e of [u, t]) if (e && Math.random() < dt * (e === t ? 6 + 26 * u.charge : 7)) { const p = this.upos(e), a = Math.random() * 6.283, r = 0.18 + Math.random() * 0.16; this.puffs.push({ x: p.x + Math.cos(a) * r, y: 0.1 + Math.random() * 0.5, z: p.y + Math.sin(a) * r, vx: 0, vy: 0.5 + Math.random() * 0.5, vz: 0, t: 0, life: 0.9, r: 0.02 + Math.random() * 0.018, rgb: [1, 0.8, 0.25] }); }
+      if (t) this.ringB.add(place(this.upos(t).x, 0.035, this.upos(t).y, 0, 0.16 + 0.2 * u.charge), C.set('#ffd45e'));
+    }
+    side(owner) { return owner === this.me ? '#ffffff' : this.game.players[owner].neutral ? '#ffe9a8' : '#ff5a48'; }
     // Odletující třísky, kamínky a prach od nářadí
     chips(p, face, tool) {
       const x = p.x + Math.cos(face) * 0.42, z = p.y + Math.sin(face) * 0.42, c = tool === 'wood' ? [0.72, 0.5, 0.26] : tool === 'gold' ? [1, 0.72, 0.15] : [0.55, 0.45, 0.3];
@@ -478,13 +486,13 @@
       const line = (x0, z0, x1, z1, color, gap, lift = 0.03) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / gap)), a = -Math.atan2(z1 - z0, x1 - x0); for (let i = 0; i < n; i++) { const k = (i + 0.5) / n; this.dashB.add(place(x0 + (x1 - x0) * k, lift, z0 + (z1 - z0) * k, a, gap < 0.2 ? (len / n) * 6.4 : 1, 1, 1), C.set(color)); } };
       for (const e of sel) {
         if (!this.shown(e)) continue;
-        if (e.kind === 'unit') { const p = this.upos(e), color = e.owner === this.me ? '#ffffff' : foe; this.ringB.add(place(p.x, (e.post ? VV.DECK : 0) + 0.03, p.y, 0, e.def.hauler ? 0.56 : e.def.hurl ? 0.85 : e.def.crew ? 0.68 : e.def.huge ? 0.74 : e.def.mounted && !e.post ? 0.44 : 0.29), C.set(color));
+        if (e.kind === 'unit') { const p = this.upos(e), color = this.side(e.owner); this.ringB.add(place(p.x, (e.post ? VV.DECK : 0) + 0.03, p.y, 0, e.def.hauler ? 0.56 : e.def.hurl ? 0.85 : e.def.crew ? 0.68 : e.def.huge ? 0.74 : e.def.mounted && !e.post ? 0.44 : 0.29), C.set(color));
           const camp = e.owner === this.me && e.camp && this.game.byId.get(e.camp); if (camp) line(p.x, p.y, camp.x + camp.w / 2, camp.y + camp.w / 2, '#ffe28a', 0.34); // přidělený kemp
           if (e.def.hurl && e.owner === this.me) for (let i = 0, r = e.def.hurl.range, n = 96; i < n; i++) { const a = (i / n) * Math.PI * 2; this.dashB.add(place(p.x + Math.cos(a) * r, 0.04, p.y + Math.sin(a) * r, -a - Math.PI / 2, 2, 1, 1.4), C.set('#ffb02e')); } // dostřel
           if (e.def.cover) for (let i = 0, n = 48, r = e.def.cover.range; i < n; i++) { const a = (i / n) * Math.PI * 2; this.dashB.add(place(p.x + Math.cos(a) * r, 0.04, p.y + Math.sin(a) * r, -a - Math.PI / 2, 1.5, 1, 1.4), C.set(e.owner === this.me ? '#ffd45e' : foe)); } // okruh, ve kterém vagón kryje
           continue;
         }
-        const color = e.kind === 'resource' ? '#fff3b0' : e.owner === this.me ? '#ffffff' : foe, a = e.x - 0.04, b = e.y - 0.04, w = e.w + 0.08;
+        const color = e.kind === 'resource' ? '#fff3b0' : this.side(e.owner), a = e.x - 0.04, b = e.y - 0.04, w = e.w + 0.08;
         for (const q of [[a, b, a + w, b], [a + w, b, a + w, b + w], [a + w, b + w, a, b + w], [a, b + w, a, b]]) { const len = w, m = place((q[0] + q[2]) / 2, 0.04, (q[1] + q[3]) / 2, -Math.atan2(q[3] - q[1], q[2] - q[0]), len * 6.25 + 0.25, 1, 1); this.dashB.add(m, C.set(color)); }
         if (e.kind === 'building' && e.rally && e.owner === this.me) { line(e.x + e.w / 2, e.y + e.w / 2, e.rally.x, e.rally.y, '#ffffff', 0.34); this.poleB.add(place(e.rally.x, 0, e.rally.y)); this.rally.visible = true; this.rally.position.set(e.rally.x, 0.74, e.rally.y); this.rally.rotation.y = 0.6; }
       }
@@ -528,11 +536,12 @@
     healthBars(sel) {
       const g = this.b, z = this.cam.zoom, game = this.game, selected = new Set(sel);
       g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.clearRect(0, 0, this.w, this.h);
-      const bar = (x, y, w, f, owner) => { g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(x - w / 2 - 1, y - 1, w + 2, 5.5); g.fillStyle = owner === this.me ? (f > 0.5 ? '#58c83c' : f > 0.25 ? '#e6b52c' : '#e0452c') : '#e0452c'; g.fillRect(x - w / 2, y, w * Math.max(0, f), 3.5); };
+      const bar = (x, y, w, f, owner) => { g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(x - w / 2 - 1, y - 1, w + 2, 5.5); g.fillStyle = owner === this.me ? (f > 0.5 ? '#58c83c' : f > 0.25 ? '#e6b52c' : '#e0452c') : game.players[owner].neutral ? '#dcc27a' : '#e0452c'; g.fillRect(x - w / 2, y, w * Math.max(0, f), 3.5); };
       for (const e of [...game.units, ...game.buildings]) {
-        if (!(selected.has(e) || (e.hitT !== undefined && game.time - e.hitT < 3)) || !this.shown(e)) continue;
+        if (!(selected.has(e) || (e.def.converts && e.charge && e.owner === this.me) || (e.hitT !== undefined && game.time - e.hitT < 3)) || !this.shown(e)) continue;
         if (e.kind === 'unit') { const p = this.upos(e), [x, y] = this.toScreen(p.x, p.y);
           if (e.def.hurl && e.owner === this.me) { const w = 20 * Math.max(0.8, z), top = y - 92 * z + 7; g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(x - w / 2 - 1, top - 1, w + 2, 5.5); g.fillStyle = '#ffb02e'; g.fillRect(x - w / 2, top, w * e.charge, 3.5); } // nabití
+          if (e.def.converts && e.charge) { const w = 20 * Math.max(0.8, z), top = y - 52 * z - 7; g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(x - w / 2 - 1, top - 1, w + 2, 5.5); g.fillStyle = '#ffd45e'; g.fillRect(x - w / 2, top, w * e.charge, 3.5); } // přesvědčování
           bar(x, y - (this.cart(e) ? 45 : e.post ? 45 + VV.DECK * VV.RISE : e.def.hurl ? 92 : e.def.huge ? 96 : e.def.mounted || e.def.crew ? 58 : 45) * z, 20 * Math.max(0.8, z), e.hp / e.maxHp, e.owner); } else { const [x, y] = this.toScreen(e.x + e.w / 2, e.y + e.w / 2), h = VV.buildingModel(e.type, game.players[e.owner].country, this.look(e)).h; bar(x, Math.max(48, y - (1 + (h * (e.def.post ? 1 : 0.72) - 1) * e.progress) * VV.RISE * z), (24 + e.w * 14) * z, e.hp / e.maxHp, e.owner); }
       }
     }

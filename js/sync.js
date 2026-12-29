@@ -3,8 +3,8 @@
 (function (VV) {
   'use strict';
   const UNIT = Object.keys(VV.UNITS), BUILDING = Object.keys(VV.BUILDINGS), RES = Object.keys(VV.RES), SKILL = Object.keys(VV.SKILLS);
-  const ACT = ['stand', 'walk', 'attack', 'work', 'build'];
-  const ORDER = ['idle', 'move', 'amove', 'attack', 'gather', 'build', 'enter', 'guard', 'haul'];
+  const ACT = ['stand', 'walk', 'attack', 'work', 'build', 'pray'];
+  const ORDER = ['idle', 'move', 'amove', 'attack', 'gather', 'build', 'enter', 'guard', 'haul', 'convert'];
   const SHOT = ['arrow', 'bullet', 'ball', 'stone'];
   const r2 = (v) => Math.round(v * 100) / 100;
   const goods = (g) => (g ? RES.map((k) => r2(g[k])) : 0), unpackGoods = (l) => Object.fromEntries(RES.map((k, i) => [k, l[i]]));
@@ -28,7 +28,7 @@
     unit(u) {
       const o = u.order;
       return [u.id, UNIT.indexOf(u.type), u.owner, r2(u.x), r2(u.y), r2(u.hp), r2(u.face), ACT.indexOf(u.act), u.strikes || 0,
-        ORDER.indexOf(o.type), o.type === 'gather' ? RES.indexOf(o.res) : -1, u.carry ? RES.indexOf(u.carry.res) : -1, u.carry ? Math.floor(u.carry.n) : 0, u.post || 0, goods(u.load), u.camp || 0, u.def.hurl ? Math.floor(u.charge * 100) / 100 : 0];
+        ORDER.indexOf(o.type), o.type === 'gather' ? RES.indexOf(o.res) : -1, u.carry ? RES.indexOf(u.carry.res) : -1, u.carry ? Math.floor(u.carry.n) : 0, u.post || 0, goods(u.load), u.camp || 0, u.charge ? Math.floor(u.charge * 100) / 100 : 0, o.type === 'convert' ? o.target : 0];
     }
     building(b) {
       const mine = b.owner === this.to;
@@ -120,7 +120,7 @@
       for (const r of m.u) this.applyUnit(r);
       for (const [id, n] of m.r) { const r = this.byId.get(id); if (r) r.amount = n; }
       for (const [x, y, z, tx, ty, tz, target, dur, shot] of m.shots) this.projectiles.push({ x, y, z, tx, ty, tz, target, dur, t: SHOT[shot] === 'stone' ? -VV.HURL / dur : 0, shot: SHOT[shot] });
-      for (const [owner, from, ...got] of m.loot) this.events.push({ type: 'loot', owner, from, got: unpackGoods(got) });
+      for (const [owner, victim, from, ...got] of m.loot) this.events.push({ type: 'loot', owner, victim, from, got: unpackGoods(got) });
       if (m.winner !== null && this.winner === null) { this.winner = m.winner; this.events.push({ type: 'end', winner: m.winner }); }
     }
 
@@ -136,7 +136,7 @@
       e.hp = hp;
     }
 
-    applyUnit([id, type, owner, x, y, hp, face, act, strikes, order, res, carry, n, post, load, camp, charge]) {
+    applyUnit([id, type, owner, x, y, hp, face, act, strikes, order, res, carry, n, post, load, camp, charge, soul]) {
       let u = this.byId.get(id);
       if (!u) {
         this.nextId = id; u = this.addUnit(UNIT[type], owner, x, y);
@@ -144,13 +144,14 @@
         const site = this.corpses.find((c) => c.building && c.t === 0 && VV.BUILDINGS[c.building].becomes === u.type && c.x + c.w / 2 === x && c.y + c.w / 2 === y);
         if (site) { this.corpses.splice(this.corpses.indexOf(site), 1); this.events.push({ type: 'built', owner, building: { type: site.building, def: VV.BUILDINGS[site.building] } }); }
       }
-      if (u.def.hurl) u.charge = charge;
+      if (u.owner !== owner) this.turn(u, owner); // přetáhl ho kněz
+      if (u.def.hurl || u.def.converts) u.charge = charge;
       u.x = x; u.y = y; u.face = face;
       if ((u.post || 0) !== post) { u.post = post; u.px = x; u.py = y; } // na věž a z věže se neklouže
       this.hurt(u, hp);
       if (u.act !== ACT[act] || u.strikes !== strikes) { u.act = ACT[act]; if (u.act !== 'walk') u.actT = 0; }
       u.strikes = strikes;
-      u.order = { type: ORDER[order], res: RES[res] };
+      u.order = { type: ORDER[order], res: RES[res], target: soul };
       u.carry = carry < 0 ? null : { res: RES[carry], n };
       if (load) { u.load = unpackGoods(load); u.camp = camp; }
     }
