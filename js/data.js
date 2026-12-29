@@ -52,10 +52,11 @@
   };
 
   // size = strana v políčkách, time = sekundy práce jednoho vesničana
+  // fixed = hráč ji má od začátku, nedá se postavit ani zbourat; zničit ji může jen soupeř
   VV.BUILDINGS = {
     town: {
-      name: 'Městské centrum', size: 4, hp: 2000, time: 80, pop: 5, vision: 9,
-      cost: { wood: 275, gold: 100 }, trains: ['vesnican', 'vuz'], dropoff: true,
+      name: 'Městské centrum', size: 4, hp: 2000, time: 80, pop: 5, vision: 9, fixed: true,
+      trains: ['vesnican', 'vuz'], dropoff: true,
       attack: 6, range: 6, reload: 1.6,
       desc: 'Cvičí vesničany a vozy s oslem, odnášejí se sem suroviny a střílí na nepřátele. Kdo o něj přijde, prohrál.',
       upgrade: { name: 'Vylepšit na 2. úroveň', time: 45, cost: { food: 300, wood: 200, gold: 150 }, desc: 'Odemkne stavbu odstřelovací věže.', done: 'Můžeš stavět odstřelovací věže.' },
@@ -103,9 +104,9 @@
     },
   };
 
-  // Záložky nabídky budov. Každá budova musí být právě v jedné, pořadí určuje klávesy Q W E R D F G.
+  // Záložky nabídky budov. Každá budova, která se dá postavit, musí být právě v jedné, pořadí určuje klávesy Q W E R D F G.
   VV.BUILD_TABS = [
-    { name: 'Hospodářství', key: 'X', icon: 'i-eco', desc: 'Domy, sklady a městské centrum.', list: ['house', 'camp', 'town'] },
+    { name: 'Hospodářství', key: 'X', icon: 'i-eco', desc: 'Domy a sklady.', list: ['house', 'camp'] },
     { name: 'Vojsko', key: 'C', icon: 'i-war', desc: 'Budovy, kde se cvičí vojáci.', list: ['barracks'] },
     { name: 'Obrana', key: 'V', icon: 'i-def', desc: 'Hradby, brána a věže.', list: ['wall', 'gate', 'lookout', 'tower'] },
   ];

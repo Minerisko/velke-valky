@@ -26,7 +26,7 @@
       case 'leave': { const e = own(o.id); if (e) this.leave(e); break; }
       case 'study': if (Object.hasOwn(VV.SKILLS, o.skill)) return this.study(p, o.skill); break;
       case 'unstudy': this.cancelStudy(p); break;
-      case 'demolish': { const e = own(o.id); if (e) this.demolish(e); break; }
+      case 'demolish': { const e = own(o.id); if (e && !e.def.fixed) this.demolish(e); break; }
     }
     return {};
   };

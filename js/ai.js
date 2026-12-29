@@ -96,14 +96,13 @@
       }
       const cap = g.popCap(id), pop = g.pop(id) + g.queued(id);
       let type = null, spot = null;
-      if (!town) type = 'town';
-      else if (cap - pop <= 2 && cap < VV.POP_MAX) type = 'house';
+      if (cap - pop <= 2 && cap < VV.POP_MAX) type = 'house';
       else if (!barracks.length && workers.length >= 7) type = 'barracks';
       else if (barracks.length === 1 && workers.length >= 14) type = 'barracks';
       else if (barracks.length && workers.length >= 9 && mine.filter((b) => b.def.store).length < 3 && (spot = this.campSpot())) type = 'camp';
       else if (g.townLevel(id) >= 2 && mine.filter((b) => b.type === 'tower').length < 2) type = 'tower';
-      if (!type || !g.canAfford(id, VV.BUILDINGS[type].cost)) return;
-      spot = spot || this.findSpot(type, g.center(town || mine[0] || workers[0]));
+      if (!town || !type || !g.canAfford(id, VV.BUILDINGS[type].cost)) return;
+      spot = spot || this.findSpot(type, g.center(town));
       if (!spot) return;
       const c = { x: spot.x + 1, y: spot.y + 1 };
       const crew = [...workers].sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y)).slice(0, type === 'house' ? 1 : 2);
