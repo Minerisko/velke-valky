@@ -60,8 +60,10 @@ test('konec po ztrátě městského centra vyjde oběma hráčům stejně', () =
     const { host, guest, run } = pair(), town = host.buildings[loser], s = new VV.AI(host, loser).findSpot('barracks', host.center(town));
     host.addBuilding('barracks', loser, s.x, s.y, true);
     run(1); assert.equal(guest.winner, null);
-    // Připojený hráč své centrum zbourá rozkazem, zakladatel rovnou.
+    // Vlastní centrum rozkazem zbourat nejde, ani připojenému hráči.
     if (loser) guest.order(1, { type: 'demolish', id: town.id }); else host.order(0, { type: 'demolish', id: town.id });
+    run(1); same(host, guest); assert.equal(guest.winner, null); assert.ok(town.hp > 0);
+    host.demolish(town);
     run(1); same(host, guest);
     assert.deepEqual([host.winner, guest.winner], [1 - loser, 1 - loser]);
     assert.equal(guest.events.filter((e) => e.type === 'end').length, 1);

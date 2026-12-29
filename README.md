@@ -37,7 +37,7 @@ Stáhni repozitář a otevři `index.html` v prohlížeči.
 - **Strom vylepšení** (tlačítko nahoře): každá země má mít vlastní, zatím ho má jen České království. Ostré krumpáče zrychlí těžbu zlata o 5 %. Na ně navazuje Bohatá žíla: za každý vytěžený kus zlata je šance 25 % na další, který z ložiska neubyde. Zkoumá se v městském centru, vždy jedno najednou, a platí pro celou zemi.
 - **Hra dvou hráčů přes internet** s lobby: kód hry, jména, výběr země, suroviny na začátku.
 - Počítačový protivník, který hraje podle stejných pravidel.
-- **Kdo přijde o městské centrum, prohrál**, i když mu zbývají jiné budovy a vojsko. Platí to pro hráče i počítač. Kdo má dostavěných center víc, prohraje až s posledním; rozestavěné se nepočítá.
+- **Kdo přijde o městské centrum, prohrál**, i když mu zbývají jiné budovy a vojsko. Platí to pro hráče i počítač. Centrum má každý jedno od začátku: nové se postavit nedá a vlastní nejde zbourat.
 
 ## Hra s kamarádem
 

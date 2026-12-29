@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-for (const f of ['data', 'map', 'sim', 'ai']) require('../js/' + f + '.js');
+for (const f of ['data', 'map', 'sim', 'orders', 'ai']) require('../js/' + f + '.js');
 const VV = globalThis.VV;
 
 const make = (seed = 5, countries = ['cz', 'fr']) => new VV.Game({ countries, seed });
@@ -628,9 +628,20 @@ test('počítač si u vzdálené suroviny postaví kemp a vozí z něj', () => {
   assert.ok(camp && hauled);
 });
 
+test('městské centrum nejde rozkazem postavit ani zbourat, ostatní budovy ano', () => {
+  const g = make(), town = g.buildings[0], res = g.players[0].res; for (const k in res) res[k] = 5000;
+  const s = new VV.AI(g, 0).findSpot('town', g.center(town)), before = { ...res };
+  assert.match(g.order(0, { type: 'place', building: 'town', ...s, units: [] }).error, /postavit nedá/);
+  assert.equal(g.buildings.length, 2); assert.deepEqual(res, before);
+  g.order(0, { type: 'demolish', id: town.id });
+  assert.ok(town.hp > 0 && g.winner === null);
+  const { building } = g.order(0, { type: 'place', building: 'house', ...s, units: [] });
+  g.order(0, { type: 'demolish', id: building.id }); assert.ok(!g.buildings.includes(building));
+});
+
 test('každá budova je v nabídce právě v jedné záložce', () => {
   const listed = VV.BUILD_TABS.flatMap((t) => t.list);
-  assert.deepEqual([...listed].sort(), Object.keys(VV.BUILDINGS).sort());
+  assert.deepEqual([...listed].sort(), Object.keys(VV.BUILDINGS).filter((t) => !VV.BUILDINGS[t].fixed).sort());
 });
 
 test('koupený vůz stojí, dokud mu hráč nepřidělí kemp, a pak vozí jen z něj', () => {
