@@ -655,3 +655,23 @@ test('koupený vůz stojí, dokud mu hráč nepřidělí kemp, a pak vozí jen z
   town.rally = { x: camp.x + 1, y: camp.y + 1, target: camp.id }; g.train(town, 'vuz'); run(g, 15);
   assert.equal(mine(g, 'vuz')[1].camp, camp.id);
 });
+
+test('rytířskou jízdu odemkne Francii druhá úroveň kasáren, nikdo jiný ji nemá', () => {
+  for (const c of Object.keys(VV.COUNTRIES)) {
+    const g = make(5, [c, c === 'cz' ? 'fr' : 'cz']), b = near(g, 'barracks'); for (const k in g.players[0].res) g.players[0].res[k] = 1000;
+    assert.match(g.train(b, 'rytir').error, c === 'fr' ? /2\. úroveň/ : /nejde/); b.level = 2;
+    if (c !== 'fr') { assert.match(g.train(b, 'rytir').error, /nejde/); continue; }
+    assert.ok(!g.train(b, 'rytir').error); run(g, 23); assert.equal(mine(g, 'rytir').length, 1);
+  }
+});
+
+test('rytíř porazí zblízka každého pěšáka i lehkého jezdce, je mezi nimi rychlostí', () => {
+  const k = VV.UNITS.rytir;
+  for (const [type, d] of Object.entries(VV.UNITS)) {
+    if (d.worker || d.crew || type === 'rytir') continue;
+    assert.ok(d.mounted ? d.speed > k.speed : d.speed < k.speed, type);
+    const g = make(5, ['fr', 'cz']), a = g.addUnit('rytir', 0, 36, 36), m = g.addUnit(type, 1, 36.8, 36);
+    g.attack(a, m); g.attack(m, a); run(g, 30);
+    assert.ok(a.hp > 0 && m.hp <= 0, type);
+  }
+});

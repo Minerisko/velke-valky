@@ -1,7 +1,7 @@
 // Spojení dvou hráčů přes internet. Kód hry propojí prohlížeče (PeerJS), hra pak běží přímo mezi nimi.
 (function (VV) {
   'use strict';
-  const VERSION = 18; // zvýšit při každé změně zpráv, jinak by si různé verze hry nerozuměly
+  const VERSION = 19; // zvýšit při každé změně zpráv, jinak by si různé verze hry nerozuměly
   const PREFIX = 'velke-valky-', ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', LENGTH = 6;
   const PATIENCE = 20000; // jak dlouho čekat na navázání spojení
 

@@ -42,6 +42,7 @@
     janicar: { hair: '#2b1c15', moustache: true, sleeve: null, legs: '#e4dac2', baggy: true, long: true, hat: 'bork' },
     harcovnik: { hair: '#6b4426', beard: true, sleeve: '#94846a', legs: '#5a4630', hat: 'kettle', horse: { coat: '#7d4a2a', mane: '#2a1a12', socks: '#2a1a12' } },
     zved: { hair: '#7a4e2a', sleeve: '#d9cba6', legs: '#4f4438', hat: 'chaperon', horse: { coat: '#cfcac0', mane: '#8d8980', socks: '#a39e95', star: true } },
+    rytir: { hair: '#4c3322', sleeve: '#aab3ba', legs: '#aab3ba', metal: true, hat: 'greathelm', horse: { coat: '#4a2f20', mane: '#20140d', socks: '#d9d2c4', armored: true } },
     akindzi: { hair: '#2b1c15', moustache: true, sleeve: '#efe6d0', legs: '#b7382c', baggy: true, hat: 'turban', cloth: '#f3ecda', horse: { coat: '#33241c', mane: '#15100d', socks: '#d9d2c4', star: true } },
     samuraj: { hair: '#1b1614', moustache: true, sleeve: '#3a3540', legs: '#e6dfd0', baggy: true, hat: 'kabuto' },
     kibamusa: { hair: '#1b1614', sleeve: '#3a3540', legs: '#4b4450', baggy: true, hat: 'jingasa', horse: { coat: '#a9713f', mane: '#ead9b0', socks: '#efe6d2', star: true } },
@@ -115,7 +116,7 @@
     if (type === 'kusnik') { g.at = B.a; g.box(0, 1.5, 0, 1.2, 13, 1.1, WOOD, { skip: '', j: 0.05 }); g.box(0.75, 4, 0, 0.3, 7.4, 0.5, '#d8c9a8', { skip: '' }); for (const s of [1, -1]) { g.rod([0.2, 7.6, 0], [0.2, 6.8, 4 * s], 0.55, '#5b4a38'); g.rod([0.2, 6.8, 4 * s], [0.2, 4.6, 6.6 * s], 0.5, '#5b4a38', { r1: 0.28 }); g.rod([0.6, 4.7, 6.5 * s], [0.75, 2.4, 0], 0.12, '#f0e8d2', { seg: 3 }); } g.rod([0.9, 2.4, 0], [0.9, 9.4, 0], 0.2, '#3a2a18'); g.ring(0, 8.8, 0, 1.1, 0.22, '#8d979d', { shine: 0.8, ry: Math.PI / 2 }); g.box(-1.1, 0, 0, 1.6, 0.5, 0.5, '#8d979d', { skip: '' }); }
     if (type === 'janicar') { g.at = B.a; g.box(-0.5, -4.4, 0, 2.6, 4.4, 1.2, '#7a4c26', { skip: '', rz: 0.16 }); g.box(0, 3.4, 0, 1.2, 13, 1.1, '#7a4c26', { skip: '' }); g.cyl(0.55, -1.4, 0, 0.55, 0.5, 17, 7, '#9aa2a8', { shine: 1 }); for (const y of [1.5, 5.5, 9.4]) g.box(0.2, y, 0, 1.7, 0.6, 1.4, GOLD, { shine: 1, skip: '' }); g.box(0.5, -1.8, 0.8, 1.2, 1.6, 0.6, '#b9c0c6', { shine: 1, skip: '' }); }
     if (type === 'samuraj') { g.at = B.a; katana(g, 4.6); }
-    if (o.horse) { riderGear(g, type, country, team); horseModel(g, o.horse, country, team); }
+    if (o.horse) { (type === 'rytir' ? knightGear : riderGear)(g, type, country, team); horseModel(g, o.horse, country, team); }
     return g.build();
   }
 
@@ -320,11 +321,40 @@
     for (const b of [B.c, B.d]) { g.at = b; g.cyl(0, 0, 0, 0.26, 0.26, 10, 4, LEATHER); } // otěže, délka 10
   }
 
+  // Rytíř: plátová zbroj, erbovní suknice, dlouhý dřevec a štít
+  function knightGear(g, type, country, team) {
+    g.at = B.chest;
+    for (const s of [1, -1]) g.box(3 * s, 3.4, 0, 0.6, 8.2, 4.2, team.color, { skip: '' });
+    emblemPlate(g, country, 3.4, 4.2); g.ring(0, 8.2, 0, 2.1, 0.8, '#8f969c', { rx: Math.PI / 2, shine: 0.7 });
+    for (const s of [-1, 1]) { g.ball(0, 7.3, 4.6 * s, 2.3, 1.8, 2.1, STEEL, { shine: 1, seg: 7 }); g.ball(0, 5.9, 5.2 * s, 2, 1.4, 1.5, '#aab3ba', { shine: 1, seg: 6 }); }
+    for (const b of [B.foreR, B.foreL]) { g.at = b; g.ball(0, 0, 0, 1.9, 1.7, 1.9, STEEL, { shine: 1, seg: 6 }); g.cyl(0, 3.4, 0, 1.45, 1.9, 1.3, 9, STEEL, { shine: 1 }); }
+    for (const b of [B.shinR, B.shinL]) { g.at = b; g.ball(0.3, 0, 0, 2, 1.9, 1.9, STEEL, { shine: 1, seg: 6 }); g.ball(0.9, 5.6, 0, 2.6, 1.15, 1.45, '#aab3ba', { shine: 1, seg: 6 }); }
+    // Dřevec s chráničem ruky a točenými pruhy
+    g.at = B.a; g.cyl(0, -10, 0, 0.75, 0.7, 9, 8, WOOD); g.cyl(0, 1.2, 0, 2.3, 0.8, 2.2, 10, STEEL, { shine: 1 });
+    for (let i = 0; i < 7; i++) g.cyl(0, 3 + i * 3, 0, 0.8 - i * 0.05, 0.75 - i * 0.05, 3.05, 8, i % 2 ? '#f4efe2' : team.color);
+    g.cyl(0, 24, 0, 0.8, 0.05, 3.8, 4, '#e6ecef', { shine: 1, oval: 0.5 }); g.plate([[-0.3, 23], [-0.3, 18.4], [-7.4, 19], [-5, 20.7], [-7.4, 22.4]], -0.14, 0.14, team.color); g.box(-2.6, 20.7, 0, 1, 1.8, 0.5, GOLD, { skip: '' });
+    g.at = B.b; g.in(0, 0, 0, 0, () => { shieldModel(g, country, team); g.plate([[-3.7, 4.9], [-3.7, 0], [-2.9, -3.3], [0, -6.6], [2.9, -3.3], [3.7, 0], [3.7, 4.9]], -0.7, -0.4, WOOD); }, 0, 0, 0.9);
+    for (const b of [B.c, B.d]) { g.at = b; g.cyl(0, 0, 0, 0.26, 0.26, 10, 4, LEATHER); }
+  }
+  // Dlouhá čabraka a plechová maska rytířského koně
+  function barding(g, team) {
+    const fold = blend(team.color, '#000000', 0.18);
+    g.at = H.body;
+    for (const s of [-1, 1]) for (const [x0, n] of [[-11.4, 4], [3.4, 3]]) for (let i = 0; i < n; i++) g.in(x0 + i * 2.5, -4.4, (5 + (i % 2) * 0.25) * s, 0, () => {
+      g.box(0, 0, 0, 2.6, 8.6, 0.5, i % 2 ? fold : team.color, { skip: '' }); g.box(0, -4.5, 0, 2.62, 0.9, 0.6, GOLD, { skip: '' });
+      if (i === 1) { g.box(0, 0.4, 0.35 * s, 0.6, 2.6, 0.2, GOLD, { skip: '' }); g.box(0, 0.2, 0.35 * s, 1.8, 0.6, 0.2, GOLD, { skip: '' }); }
+    }, -0.1 * s);
+    g.with(new T.Matrix4().makeScale(1, 1, 0.94), () => { g.ball(-9.6, 0.6, 0, 4.6, 5.6, 5.5, team.color, { seg: 9 }); g.ball(8, 0.4, 0, 4.9, 5.6, 5.4, team.color, { seg: 9 }); });
+    g.at = H.neck; g.cyl(0.1, -1.6, 0, 5, 3, 11.4, 12, team.color, { oval: 0.68 }); g.cyl(0.1, 9.6, 0, 3.1, 3, 0.8, 12, GOLD, { oval: 0.7 });
+    g.at = H.head; g.box(1.75, 3.6, 0, 0.6, 7.4, 2.6, STEEL, { skip: '', shine: 1, rz: 0.12 }); g.ball(1.9, 1.2, 0, 0.9, 1.6, 1.7, STEEL, { shine: 1, seg: 6 }); g.cyl(2.4, 1.4, 0, 0.45, 0.05, 3, 6, GOLD, { shine: 1, rz: -1.2 });
+  }
+
   function horseModel(g, h, country, team) {
+    if (h.armored) barding(g, team);
     const dark = blend(h.coat, '#000000', 0.22), eye = '#140d09';
     g.at = H.body;
     g.in(0, 0, 0, 0, () => g.with(new T.Matrix4().makeScale(1, 1, 0.88), () => g.lathe(0, 0, 0, [[0.1, -13.4], [3, -12.9], [4.7, -10.6], [5.3, -7.4], [4.9, -2.5], [5, 2.5], [5.3, 6.5], [4.6, 9.8], [2.6, 11.8], [0.1, 12.3]], 16, h.coat)), 0, -Math.PI / 2);
-    for (const s of [-1, 1]) { g.ball(-8.4, -0.6, 2.3 * s, 4.6, 5.6, 2.7, h.coat, { seg: 10 }); g.ball(7, -0.8, 2.2 * s, 3.8, 5, 2.6, h.coat, { seg: 10 }); }
+    if (!h.armored) for (const s of [-1, 1]) { g.ball(-8.4, -0.6, 2.3 * s, 4.6, 5.6, 2.7, h.coat, { seg: 10 }); g.ball(7, -0.8, 2.2 * s, 3.8, 5, 2.6, h.coat, { seg: 10 }); }
     // Čabraka v barvě země, sedlo a třmeny
     const cloth = (x0, x1, r, low, color, o) => g.in((x0 + x1) / 2, 0, 0, 0, () => { for (let i = 0; i < 9; i++) { const a = -low + (i + 0.5) * (2 * low / 9); g.box(0, Math.cos(a) * r, Math.sin(a) * r * 0.92, x1 - x0, 0.5, (2 * low / 9) * r * 1.02, color, { skip: '', rx: a, ...o }); } });
     cloth(-8.2, 5, 5.75, 1.75, team.color); cloth(-8.8, -8, 5.85, 1.78, GOLD); cloth(4.8, 5.5, 5.8, 1.78, GOLD);
@@ -372,13 +402,15 @@
   function head(g, o, skin, team, country, type) {
     const cloth = o.cloth || team.color, wrap = o.hat === 'scarf' || o.hat === 'veil' || o.hat === 'hood', hair = o.hair;
     g.cyl(-0.3, -5.2, 0, 1.35, 1.25, 3.4, 8, blend(skin, '#5a2a10', 0.2));
-    g.ball(0, 0, 0, 3.15, 3.5, 3, skin, { seg: 14 }); g.ball(0.7, -1.7, 0, 2.2, 1.7, 2.1, skin, { seg: 10 });
-    g.ball(3.2, -0.3, 0, 0.65, 0.75, 0.5, blend(skin, '#a04a30', 0.18), { seg: 6 });
-    for (const s of [-1, 1]) { g.ball(2.72, 0.55, 1.15 * s, 0.42, 0.55, 0.42, '#22150e', { seg: 6 }); g.box(2.8, 1.45, 1.2 * s, 0.4, 0.35, 1.2, hair, { skip: '' }); if (!wrap) g.ball(0, -0.1, 3 * s, 0.7, 0.9, 0.4, skin, { seg: 6 }); }
-    if (o.woman) g.box(2.95, -1.75, 0, 0.3, 0.45, 1.1, '#b4483e', { skip: '' });
-    if (o.beard) { g.ball(1.5, -2.4, 0, 2, 2.1, 2.3, hair, { seg: 9 }); g.box(3, -1.5, 0, 0.5, 0.5, 2, hair, { skip: '' }); }
-    if (o.moustache) for (const s of [-1, 1]) g.rod([3.1, -1.2, 0], [2.6, -1.9, 1.9 * s], 0.42, hair, { r1: 0.12 });
-    if (!wrap) g.ball(-0.75, 0.6, 0, 3.1, 3.45, 3.3, hair, { seg: 12 });
+    if (o.hat !== 'greathelm') { // pod hrncovou přilbou hlava není vidět
+      g.ball(0, 0, 0, 3.15, 3.5, 3, skin, { seg: 14 }); g.ball(0.7, -1.7, 0, 2.2, 1.7, 2.1, skin, { seg: 10 });
+      g.ball(3.2, -0.3, 0, 0.65, 0.75, 0.5, blend(skin, '#a04a30', 0.18), { seg: 6 });
+      for (const s of [-1, 1]) { g.ball(2.72, 0.55, 1.15 * s, 0.42, 0.55, 0.42, '#22150e', { seg: 6 }); g.box(2.8, 1.45, 1.2 * s, 0.4, 0.35, 1.2, hair, { skip: '' }); if (!wrap) g.ball(0, -0.1, 3 * s, 0.7, 0.9, 0.4, skin, { seg: 6 }); }
+      if (o.woman) g.box(2.95, -1.75, 0, 0.3, 0.45, 1.1, '#b4483e', { skip: '' });
+      if (o.beard) { g.ball(1.5, -2.4, 0, 2, 2.1, 2.3, hair, { seg: 9 }); g.box(3, -1.5, 0, 0.5, 0.5, 2, hair, { skip: '' }); }
+      if (o.moustache) for (const s of [-1, 1]) g.rod([3.1, -1.2, 0], [2.6, -1.9, 1.9 * s], 0.42, hair, { r1: 0.12 });
+      if (!wrap) g.ball(-0.75, 0.6, 0, 3.1, 3.45, 3.3, hair, { seg: 12 });
+    }
     switch (o.hat) {
       case 'straw': g.lathe(0, 1.7, 0, [[7, -0.5], [7.1, 0], [3.7, 0.9], [3.4, 2.6], [2.4, 3.6], [0, 3.9]], 20, '#e2c06c', { paint: (s, i) => (s % 2 ? '#dcb65e' : '#ecd08a') }); g.lathe(0, 1.6, 0, [[3.6, 0], [6.9, -1]].reverse(), 20, '#9b7430'); g.ring(0, 2.9, 0, 3.55, 0.5, team.color, { rx: Math.PI / 2 }); break;
       case 'felt': g.lathe(0, 1.2, 0, [[4.6, 0], [4.7, 0.9], [3.9, 1.3], [3.5, 3.2], [2, 4.6], [0, 5]], 16, cloth); g.rod([-0.6, 2.6, 3.6], [-3.6, 7.6, 4], 0.45, '#f0e6cf', { r1: 0.1 }); g.ring(0, 2.4, 0, 3.9, 0.3, blend(cloth, '#000000', 0.5), { rx: Math.PI / 2 }); break;
@@ -404,6 +436,10 @@
       case 'helmet': if (country === 'jp') { g.lathe(0, 1.3, 0, [[5.6, -0.7], [5.7, -0.3], [3.7, 1.1], [1.6, 2.8], [0, 3.4]], 18, STEEL, { shine: 1, paint: (s) => (s % 3 ? STEEL : '#a9b2b9') }); g.ring(0, 0.8, 0, 5.6, 0.25, GOLD, { rx: Math.PI / 2, shine: 1, seg: 18 }); g.ball(3.7, 2.5, 0, 0.4, 0.9, 0.9, team.color, { seg: 7 }); g.lathe(-1.3, -5, 0, [[4.1, 0], [3.3, 2], [2.9, 5.4]], 14, '#4a4652'); } else if (country === 'os') { g.lathe(0, 0.6, 0, [[3.6, 0], [3.6, 1.4], [2.8, 3.4], [1.2, 5.2], [0.4, 6.6], [0, 8.2]], 16, STEEL, { shine: 1, paint: (s) => (s % 2 ? STEEL : '#aeb7be') }); g.ring(0, 1.1, 0, 3.5, 0.85, '#f3ecda', { rx: Math.PI / 2 }); } else { g.lathe(0, 1.4, 0, [[3.7, 0], [3.6, 1.2], [2.8, 2.9], [1.4, 3.9], [0, 4.2]], 16, STEEL, { shine: 1 }); g.ring(0, 1.7, 0, 3.6, 0.42, country === 'fr' ? GOLD : '#8d979d', { rx: Math.PI / 2, shine: 1 }); if (country === 'fr') g.box(3.5, 0, 0, 0.5, 2.6, 0.9, STEEL, { shine: 1, skip: '' }); else for (let i = 0; i < 8; i++) { const a = i * 0.785; g.box(Math.cos(a) * 3.6, 1.7, Math.sin(a) * 3.6, 0.5, 0.5, 0.5, GOLD, { shine: 1, skip: '' }); } g.lathe(-1.5, -5.4, 0, [[4.2, 0], [3.4, 2], [2.9, 6]], 14, '#8f969c', { shine: 0.5 }); } break;
       case 'kettle': g.lathe(0, 1.1, 0, [[5.9, -0.9], [5.9, -0.5], [3.7, 0.5], [3.4, 2.2], [2.2, 3.8], [0, 4.4]], 18, STEEL, { shine: 1, paint: (s, i) => (i === 1 ? '#aab3b9' : STEEL) }); g.ring(0, 1.7, 0, 3.6, 0.3, '#7f888e', { rx: Math.PI / 2, shine: 1 }); break;
       case 'chaperon': g.ball(-0.6, 0.8, 0, 3.5, 3.6, 3.6, team.dark, { seg: 12 }); for (const y of [1.6]) g.ring(-0.1, y, 0, 3.3, 1.05, team.color, { rx: Math.PI / 2, rz: 0.12 }); g.rod([-1.6, 3, 2.4], [-6.4, 6.6, 3], 0.6, '#f0e6cf', { r1: 0.12 }); g.lathe(-1.3, -5.8, 0, [[4.4, 0], [3.4, 2], [2.9, 5]], 14, team.dark); break;
+      case 'greathelm': // hrncová přilba s průzorem a chocholem
+        g.lathe(0, 0, 0, [[3.1, -4.9], [3.65, -3.2], [3.7, 1], [3.5, 2.5], [2.2, 4.1], [0, 4.6]], 14, STEEL, { shine: 1 }); g.ring(0, 2.4, 0, 3.55, 0.33, GOLD, { rx: Math.PI / 2, shine: 1, seg: 14 });
+        g.box(3.45, 0.7, 0, 0.6, 0.7, 3.8, '#1a1512', { skip: '' }); g.box(3.75, -1, 0, 0.45, 6.2, 0.8, GOLD, { skip: '', shine: 1 }); for (const s of [-1, 1]) for (let i = 0; i < 2; i++) g.ball(3.45, -1.6 - i * 0.9, 1.3 * s, 0.3, 0.25, 0.25, '#1a1512', { seg: 5 });
+        g.cyl(0, 4.6, 0, 0.8, 0.6, 1.3, 8, GOLD, { shine: 1 }); for (let i = 0; i < 7; i++) g.ball(-i * 1.05, 7 + Math.sin(i * 0.55) * 1.7 - i * 0.35, 0, 1.5 - i * 0.1, 1.5 - i * 0.1, 1.15 - i * 0.07, i % 2 ? '#f4efe2' : team.light, { seg: 5 }); break;
       case 'bork': g.cyl(0, 1.2, 0, 3.45, 3.2, 1.7, 14, GOLD, { shine: 0.8 }); g.lathe(0, 2.6, 0, [[3.2, 0], [3.1, 3.4], [2.9, 6.4], [2, 7.8], [0, 8.2]], 14, '#f6f0de'); g.box(-2.6, 5, 0, 1.5, 10.6, 5, '#efe7d2', { skip: '', rz: -0.26 }); g.box(3.4, 4.4, 0, 0.6, 3.4, 0.8, GOLD, { shine: 1, skip: '' }); break;
     }
   }
@@ -491,7 +527,7 @@
 
   // Jezdec: nejdřív kůň, potom člověk v sedle
   function poseRider(m, s) {
-    const { type, act, t } = s, ph = t * Math.PI * 2, walk = act === 'walk', hit = act === 'attack', lance = type === 'harcovnik' || type === 'kibamusa';
+    const { type, act, t } = s, ph = t * Math.PI * 2, walk = act === 'walk', hit = act === 'attack', lance = type === 'harcovnik' || type === 'kibamusa' || type === 'rytir';
     const power = !hit ? 0 : t < 0.52 ? 1 - ez(t / 0.52) : t < 0.68 ? ((t - 0.52) / 0.16) ** 2 : 1;
     const rock = walk ? Math.sin(ph + 0.6) * 0.075 : hit ? 0.05 * (1 - power) : 0, lift = walk ? 0.9 + Math.sin(ph) * 0.9 : Math.sin(ph) * 0.12;
     const cr = Math.cos(rock), sr = Math.sin(rock), cy = 15.6 + lift, on = (x, y, z) => [x * cr - y * sr, cy + x * sr + y * cr, z]; // bod na hřbetě
