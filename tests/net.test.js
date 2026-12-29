@@ -276,3 +276,12 @@ test('stavbu trebuchetu, nabíjení i výstřel vidí oba hráči stejně', () =
   let seen = 0; run(3, () => { same(host, guest); seen += guest.projectiles.some((q) => q.shot === 'stone'); });
   assert.ok(seen > 5 && t.strikes === 1 && t.charge < 0.2); assert.ok(guest.byId.get(foe.id).hp <= 441);
 });
+
+test('rytířskou jízdu z kasáren 2. úrovně vidí oba hráči stejně', () => {
+  const { host, guest, run } = pair(5, ['cz', 'fr']), spot = new VV.AI(host, 1).findSpot('barracks', host.center(host.buildings[1])), b = host.addBuilding('barracks', 1, spot.x, spot.y, true);
+  for (const k in host.players[1].res) host.players[1].res[k] = 1000;
+  b.level = 2; run(1);
+  assert.ok(!guest.order(1, { type: 'train', id: b.id, unit: 'rytir' }).error); run(24);
+  const u = guest.units.find((x) => x.type === 'rytir'); assert.ok(u && u.owner === 1);
+  guest.order(1, { type: 'move', units: [u.id], x: 36, y: 36 }); run(4); same(host, guest);
+});
