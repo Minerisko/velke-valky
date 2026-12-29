@@ -34,18 +34,24 @@ i[class^="i-"] { display: inline-block; width: 16px; height: 16px; flex: none; v
 #panel { bottom: 0; height: var(--panel); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding: 8px; border-top: 2px solid var(--edge); box-shadow: 0 -2px 9px rgba(0,0,0,.55); }
 #panel > div { background: rgba(12,7,2,.5); border-radius: 3px; min-width: 0; }
 #acts { display: flex; } #tabs { order: -2; } #build { order: -1; }
-#commands, #build { display: grid; grid-template-rows: repeat(2, 70px); grid-auto-flow: column; grid-auto-columns: 82px; gap: 5px; padding: 5px; align-content: start; }
+#commands, #ups, #build { display: grid; grid-template-rows: repeat(2, 70px); grid-auto-flow: column; grid-auto-columns: 82px; gap: 5px; padding: 5px; align-content: start; }
 #build { grid-auto-flow: row; grid-template-columns: repeat(var(--cols, 2), 82px); }
 #tabs { display: grid; grid-template-rows: repeat(3, 45px); grid-template-columns: 88px; gap: 5px; padding: 5px 0 5px 5px; align-content: start; }
 #tabs i { width: 24px; height: 24px; margin: auto; } #tabs .on { background: linear-gradient(#94683a, #6b4722); box-shadow: inset 0 0 0 2px var(--gold); } #tabs .on span { color: var(--gold); }
-#commands:empty { display: none; } #commands { border-left: 2px solid var(--edge); }
+#commands:empty, #ups:empty, #raze:empty { display: none; } #commands, #ups { border-left: 2px solid var(--edge); }
+/* Vylepšení budovy je modré se šipkou, bourání červené a stranou od ostatních tlačítek */
+#ups button { background: linear-gradient(#3f6485, #223c55); box-shadow: inset 0 0 0 2px #8fc1e6; } #ups button:hover { background: linear-gradient(#4e789d, #2c4c6a); } #ups span { color: #dcefff; }
+#ups canvas ~ span::before { content: '▲ '; color: #9fd4ff; font-size: 10px; }
+#about { display: flex; overflow: hidden; } #selection { flex: 1; min-width: 0; }
+#raze { flex: none; padding: 5px; align-self: flex-end; } #raze button { width: 74px; height: 70px; background: linear-gradient(#6e2a1e, #421410); box-shadow: inset 0 0 0 1px rgba(255, 141, 109, .45); } #raze button:hover { background: linear-gradient(#8c3626, #561b14); } #raze .glyph { color: #ff9d80; }
 #build .on { box-shadow: inset 0 0 0 2px var(--gold); }
-#acts button { position: relative; padding: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+#acts button, #raze button { position: relative; padding: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
 #acts canvas { position: absolute; top: 1px; width: 66px; height: 52px; }
-#acts .glyph { position: absolute; top: 6px; font-size: 25px; font-weight: 400; line-height: 1.4; color: var(--gold); }
-#acts span { font-size: 11px; line-height: 15px; width: 100%; text-align: center; background: rgba(18,10,3,.78); z-index: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#acts .glyph, #raze .glyph { position: absolute; top: 6px; font-size: 25px; font-weight: 400; line-height: 1.4; color: var(--gold); }
+#acts span, #raze span { font-size: 11px; line-height: 15px; width: 100%; text-align: center; background: rgba(18,10,3,.78); z-index: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #acts .poor canvas { filter: grayscale(.8) brightness(.65); }
 #tip { position: absolute; left: 8px; bottom: calc(var(--panel) + 8px); max-width: 320px; padding: 8px 12px; background: rgba(24,14,5,.95); border: 1px solid var(--edge); border-radius: 3px; }
+#tip.right { left: auto; right: 8px; }
 #tip p { color: var(--dim); font-size: 14px; }
 .cost { margin-left: 8px; white-space: nowrap; } .cost i { margin-right: 3px; } .cost.short { color: #ff8d6d; }
 #selection { padding: 8px 10px; overflow: auto; }
@@ -135,13 +141,13 @@ h1 { font-size: clamp(40px, 7vw, 74px); line-height: 1.05; font-weight: 700; col
 
 @media (max-width: 1100px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 760px; } .card .town { aspect-ratio: 2; } }
 /* Úzká obrazovka: jedna řada tlačítek, která se posouvá do stran. Napřed rozkazy, za nimi budovy. */
-@media (max-width: 1120px) {
+@media (max-width: 1280px) {
   :root { --panel: 206px; }
   #panel { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 82px minmax(0, 1fr); gap: 6px; padding: 6px; }
   #acts { grid-column: 1 / -1; overflow: auto hidden; } #tabs, #build { order: 0; }
-  #commands, #build { grid-template: 70px / none; grid-auto-flow: column; grid-auto-columns: 82px; }
+  #commands, #ups, #build { grid-template: 70px / none; grid-auto-flow: column; grid-auto-columns: 82px; }
   #tabs { grid-template: 70px / repeat(3, 72px); }
-  #commands { border-left: 0; border-right: 2px solid var(--edge); }
+  #commands, #ups { border-left: 0; border-right: 2px solid var(--edge); }
   #minimap { width: 200px; height: 100px; }
 }
 @media (max-width: 860px) {
@@ -149,6 +155,7 @@ h1 { font-size: clamp(40px, 7vw, 74px); line-height: 1.05; font-weight: 700; col
   #minimap { width: 150px; height: 75px; }
   .face { display: none; } #selection { padding: 6px 8px; font-size: 14px; }
   #top { gap: 4px; padding: 0 4px; } #my-shield, #clock, .res small { display: none; } .res { min-width: 0; padding: 0 5px; gap: 3px; }
+  #raze { padding: 4px; } #raze button { width: 56px; height: 62px; }
 }
 @media (max-width: 860px) {
   #b-skills span { display: none; } #top button { min-width: 34px; padding: 0 6px; }
@@ -159,10 +166,11 @@ h1 { font-size: clamp(40px, 7vw, 74px); line-height: 1.05; font-weight: 700; col
   :root { --panel: 98px; }
   #panel { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; grid-template-rows: none; gap: 5px; padding: 5px; }
   #acts { grid-column: auto; overflow: auto hidden; } #tabs, #build { order: 0; }
-  #commands, #build { grid-template: 70px / none; grid-auto-flow: column; grid-auto-columns: 74px; }
+  #commands, #ups, #build { grid-template: 70px / none; grid-auto-flow: column; grid-auto-columns: 74px; }
   #tabs { grid-template: 70px / repeat(3, 72px); }
-  #commands { border-left: 0; border-right: 2px solid var(--edge); }
+  #commands, #ups { border-left: 0; border-right: 2px solid var(--edge); }
   #selection { padding: 4px 8px; font-size: 13px; } .face { display: none; }
   #map { flex-direction: row; } .quick { flex-direction: column; } #minimap { width: 144px; height: 72px; }
   #top { height: 34px; } #toasts { top: 40px; }
+  #raze { padding: 4px; } #raze button { width: 60px; height: 62px; }
 }
