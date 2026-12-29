@@ -263,3 +263,16 @@ test('kemp, vůz, jeho náklad i kořist vidí oba hráči stejně', () => {
   const loot = guest.events.filter((e) => e.type === 'loot');
   assert.equal(loot.length, 1); assert.equal(loot[0].owner, 0); assert.equal(loot[0].got.gold, 30);
 });
+
+test('stavbu trebuchetu, nabíjení i výstřel vidí oba hráči stejně', () => {
+  const { host, guest, run } = pair(5, ['fr', 'cz']); for (const k in host.players[1].res) host.players[1].res[k] = 1000; run(1);
+  const s = new VV.AI(host, 1).findSpot('trebuchet', host.center(host.buildings[1])), men = guest.units.filter((u) => u.owner === 1), ids = men.map((u) => u.id);
+  assert.ok(!guest.order(1, { type: 'place', building: 'trebuchet', ...s, units: ids }).error); guest.events.length = 0; run(40, () => assert.equal(guest.corpses.length, 0)); same(host, guest);
+  assert.equal(guest.events.filter((e) => e.type === 'built').length, 1);
+  const t = guest.units.find((u) => u.type === 'trebuchet'); guest.order(1, { type: 'target', units: [ids[0]], target: t.id }); run(5); same(host, guest);
+  assert.match(guest.order(1, { type: 'fire', units: [t.id], x: t.x - 5, y: t.y }).error, /nabíjí/); run(21); assert.equal(t.charge, 1);
+  const foe = host.addUnit('pesak', 0, t.x - 8, t.y); foe.hp = 500; host.setOrder(foe, { type: 'guard' });
+  assert.ok(!guest.order(1, { type: 'fire', units: [t.id], x: t.x - 8, y: t.y }).error);
+  let seen = 0; run(3, () => { same(host, guest); seen += guest.projectiles.some((q) => q.shot === 'stone'); });
+  assert.ok(seen > 5 && t.strikes === 1 && t.charge < 0.2); assert.ok(guest.byId.get(foe.id).hp <= 441);
+});

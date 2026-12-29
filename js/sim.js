@@ -63,6 +63,7 @@
         order: { type: 'idle' }, path: null, carry: null, cd: 0, scan: Math.random() * 0.5, face: Math.PI / 2, act: 'stand', actT: 0,
       });
       if (def.hauler) u.load = EMPTY();
+      if (def.hurl) u.charge = 0; // nabití 0..1
       this.units.push(u);
       return u;
     }
@@ -200,6 +201,41 @@
       if (camp) this.haul(b, camp);
     }
 
+    // ---- trebuchet ----
+    hurlError(u, x, y) {
+      if (!u.def.hurl) return 'Tahle jednotka na místo střílet neumí.';
+      if (!this.manned(u)) return `${u.def.name} nemá obsluhu.`;
+      if (u.charge < 1) return `${u.def.name} se ještě nabíjí.`;
+      if (Math.hypot(x - u.x, y - u.y) > u.def.hurl.range) return `Tam ${u.def.name.toLowerCase()} nedostřelí.`;
+      return null;
+    }
+    // Vystřelí všechny označené, které můžou. Chyba, jen když nemůže žádný.
+    fireError(units, x, y) { const errors = units.map((u) => this.hurlError(u, x, y)); return errors.includes(null) ? null : errors[0]; }
+    fire(units, x, y) {
+      const error = this.fireError(units, x, y);
+      if (error) return { error };
+      for (const u of units) if (!this.hurlError(u, x, y)) {
+        const { hurl } = u.def, d = Math.hypot(x - u.x, y - u.y), dur = Math.max(0.9, d / hurl.speed);
+        this.setOrder(u, { type: 'idle' });
+        if (d > 0.01) u.face = Math.atan2(y - u.y, x - u.x);
+        u.charge = 0; u.strikes = (u.strikes || 0) + 1;
+        this.projectiles.push({ x: u.x, y: u.y, z: 75, tx: x, ty: y, target: 0, tz: 0, t: -VV.HURL / dur, dur, hurl, by: u.id, owner: u.owner, shot: 'stone' });
+      }
+      return {};
+    }
+    // Kámen dopadl: zraní nepřátele v okruhu. Vlastním neublíží a na posádky a hlídky nedosáhne.
+    crash(s) {
+      const by = this.byId.get(s.by) || { owner: s.owner, hp: 0 }, hit = (e) => e.owner !== s.owner && e.hp > 0 && !e.post && VV.rectDist(s.tx, s.ty, this.rect(e)) <= s.hurl.splash;
+      for (const e of [...this.units, ...this.buildings].filter(hit)) this.damage(e, e.kind === 'building' ? s.hurl.siege : Math.max(1, s.hurl.damage - e.def.armor) * this.cover(e), by);
+    }
+    // Dostavěný stroj přestane být budovou a stane se jednotkou.
+    rollOut(b) {
+      const c = this.center(b);
+      this.byId.delete(b.id); this.buildings.splice(this.buildings.indexOf(b), 1); this.occupy(b, false);
+      const u = this.addUnit(b.def.becomes, b.owner, c.x, c.y);
+      u.hp = Math.max(1, (b.hp / b.maxHp) * u.maxHp);
+    }
+
     // ---- dotazy ----
     pop(p) { return this.units.reduce((n, u) => n + (u.owner === p), 0); }
     queued(p) { return this.buildings.reduce((n, b) => n + (b.owner === p ? b.queue.length : 0), 0); }
@@ -308,6 +344,8 @@
     // Proč stavba nebo výcvik nejde; null, když jde.
     placeError(type, x, y, owner) {
       if (VV.BUILDINGS[type].fixed) return `${VV.BUILDINGS[type].name} se postavit nedá.`;
+      const only = VV.BUILDINGS[type].country;
+      if (only && only !== this.players[owner].country) return 'Tohle tvoje země stavět neumí.';
       if (this.townLevel(owner) < (VV.BUILDINGS[type].town || 0)) return `Nejdřív vylepši městské centrum na ${VV.BUILDINGS[type].town}. úroveň.`;
       if (!this.canAfford(owner, VV.BUILDINGS[type].cost)) return 'Nemáš dost surovin.';
       if (!this.canPlace(type, x, y, owner)) return 'Tady se stavět nedá.';
@@ -471,6 +509,7 @@
       const o = u.order;
       u.cd = Math.max(0, u.cd - dt);
       u.actT += dt;
+      if (u.def.hurl && u.charge < 1 && this.manned(u)) u.charge = Math.min(1, u.charge + dt / u.def.reload);
       // Bez posádky vagón stojí, jen uvolní místo stavbě, kterou na něm někdo založil.
       if (!this.manned(u) && this.groundFor(u) !== VV.SOLID) { if (o.type !== 'idle') this.setOrder(u, { type: 'idle' }); u.act = 'stand'; return; }
       switch (o.type) {
@@ -721,6 +760,7 @@
           b.progress = 1;
           this.players[b.owner].stats.built++;
           this.events.push({ type: 'built', owner: b.owner, building: b });
+          if (b.def.becomes) this.rollOut(b);
         }
       } else {
         const wood = this.players[u.owner].res;
@@ -795,6 +835,7 @@
         s.t += dt / s.dur;
         const t = this.byId.get(s.target);
         if (t) { const c = this.center(t); s.tx = c.x; s.ty = c.y; }
+        if (s.t >= 1 && s.hurl) this.crash(s);
         if (s.t >= 1 && t) this.damage(t, s.dmg * this.cover(t), this.byId.get(s.by) || { owner: s.owner, hp: 0 });
       }
       this.projectiles = this.projectiles.filter((s) => s.t < 1);

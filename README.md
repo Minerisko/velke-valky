@@ -30,6 +30,7 @@ Stáhni repozitář a otevři `index.html` v prohlížeči.
 - **Druhá úroveň kasáren** (200 jídla, 150 dřeva, 100 zlata): Českému království odemkne Husitský vagón, Osmanské říši Kanon. Ostatním zemím zatím přinese jen nový vzhled, vojáci se cvičí pořád stejně rychle.
 - **Husitský vagón** (jen Česko): vlastním lidem do 4 políček kolem něj ublíží střely jen napůl. Aby jel, pošli k němu pravým tlačítkem 2 vojáky nebo vesničany. Je pomalý, neútočí a neprojede lesem. Kryje, i když stojí bez posádky. Počítačový protivník ho nepoužívá.
 - **Kanon** (jen Osmané, 120 dřeva a 120 zlata): dostřel 9, útok 40, jedna rána za 5 sekund. Do budov dává 100 zranění, do hradeb a brány 200. Jede a střílí, jen když ho obsluhují 2 vojáci (ne vesničané). Je pomalý a neprojede lesem. Počítačový protivník ho nepoužívá.
+- **Trebuchet** (jen Česko, 200 dřeva a 100 zlata, záložka Vojsko): postavíš ho od začátku hry bez jakékoliv podmínky. Potřebuje obsluhu, 1 vesničana nebo vojáka, pošli ho k němu pravým tlačítkem. Nabíjí se 20 sekund. Když je nabitý a označený, objeví se na zemi kurzor a kliknutím vystřelí až na 14 políček. V okruhu 1,5 políčka zraní všechny nepřátele za 60 a budovy za 350, vlastním neublíží. Jezdí hodně pomalu, neprojede lesem a sám od sebe nestřílí. Počítačový protivník ho nepoužívá.
 - **Lehký jezdec** v kasárnách každé země: rychlý průzkumník, daleko vidí, v boji je slabší než pěšák.
 - Stavba po krocích: výkop, zdi v lešení, krov, krytina, každý kámen a taška zvlášť; u větších budov pracuje jeřáb.
 - Vesničané a vesničanky ve čtyřech podobách pro každou zemi, s nářadím a nákladem.
@@ -59,6 +60,7 @@ Hru počítá prohlížeč zakladatele, druhý hráč posílá rozkazy a dostáv
 | Šipky, okraj obrazovky, prostřední tlačítko | posun mapy |
 | Kolečko | přiblížení |
 | Tlačítka v panelu | stavba, výcvik, vylepšení, útočný pochod, zastavení; jen kliknutím, klávesy nemají |
+| Levé tlačítko s nabitým trebuchetem | vystřelí na místo pod kurzorem; vlastní lidi a budovy dál označuje, míření schová Esc nebo tlačítko Nemířit |
 | Tažení s vybranými hradbami | postaví hradby v čáře, Shift nechá stavbu hradeb zapnutou |
 | Esc | zruší vybranou stavbu nebo útok, jinak pauza a nápověda |
 
@@ -79,6 +81,7 @@ Na dotyku: ťuknutí označí a pošle, tažení posouvá mapu, dva prsty přibl
 | `js/buildings.js` | modely budov, lešení a jeřábu |
 | `js/towns.js` | hlavní budovy: každá země má vlastní |
 | `js/people.js` | modely lidí a koní a jejich pohyby |
+| `js/trebuchet.js` | model trebuchetu a jeho pohyb |
 | `js/nature.js`, `js/terrain.js` | stromy, keře, zlato, půda a voda |
 | `js/render.js` | kamera a vykreslování světa |
 | `js/skills.js` | okno se stromem vylepšení a 3D ikony |

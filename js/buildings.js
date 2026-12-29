@@ -629,6 +629,7 @@
     flag.push(pole(g, 0.5, top + (k === 'fr' ? 0.03 : k === 'jp' ? 0.36 : 0.42), 0.5, 0.5));
     return flag;
   };
+  DRAW.trebuchet = function (g, st, team, k) { VV.trebuchet.draw(g, k); return []; };
   // Padací mříž: visí dolů od vrchu průchodu, otevírá se zkrácením
   let bars = null;
   VV.gateBars = function () {
@@ -647,6 +648,7 @@
     townos: { r: [[0.45, 0.45, 2.6, 2.6, 1.3], [0.8, 0.8, 2.25, 2.25, 2.1]], piles: [[3.4, 3.5], [3.6, 2.4], [2.3, 3.6]] },
     townjp: { r: [[0.5, 0.5, 2.5, 2.5, 3.2], [2.86, 0.42, 3.62, 1.18, 1.2], [0.42, 2.86, 1.18, 3.62, 1.2]], piles: [[3.2, 2.7], [3.4, 2], [2.4, 3.3]] },
     wall: { r: [[0.3, 0.3, 0.7, 0.7, 0.6]], piles: [] }, gate: { r: [[0.05, 0.17, 0.95, 0.83, 1.5]], piles: [] },
+    trebuchet: { r: [[0.55, 0.45, 1.45, 1.6, 0.85]], piles: [[1.8, 1.6], [0.45, 1.88]] },
     camp: { r: [[0.24, 0.2, 1.24, 1.2, 0.8]], piles: [[1.65, 1.6], [0.7, 1.7]] },
     lookout: { r: [[0.4, 0.4, 1.6, 1.6, 1.9]], piles: [[1.7, 1.8], [0.5, 1.86]] }, tower: { r: [[0.34, 0.34, 1.66, 1.66, 2.3]], piles: [[1.75, 1.86], [0.5, 1.88]] } };
   VV.shell = (type, country) => SHELL[type + country] || SHELL[type];
@@ -681,7 +683,7 @@
   VV.buildingModel = function (type, country, variant) {
     const key = type + country + (variant === undefined ? '' : variant);
     if (models[key]) return models[key];
-    const g = new Geo(42 + VV.BUILDINGS[type].size), H = { house: 1.9, barracks: 3.4, town: 5, camp: 1.6, lookout: 2.6, tower: 3.8, wall: 1.3, gate: 2.6 }[type], done = 9;
+    const g = new Geo(42 + VV.BUILDINGS[type].size), H = { house: 1.9, barracks: 3.4, town: 5, camp: 1.6, lookout: 2.6, tower: 3.8, wall: 1.3, gate: 2.6, trebuchet: 1.8 }[type], done = 9;
     g.time0 = (y) => [0.08 + 0.8 * Math.min(1, Math.max(0, y) / H) ** (type === 'house' ? 1 : 0.8), done];
     g.time = g.time0;
     // Okolí domů dostane na konci místo stavebního materiálu své vybavení, spodek zdí je ušpiněný.
