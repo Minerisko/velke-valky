@@ -103,11 +103,11 @@
     },
   };
 
-  // Záložky nabídky budov. Každá budova musí být právě v jedné, pořadí určuje klávesy Q W E R D F G.
+  // Záložky nabídky budov. Každá budova musí být právě v jedné.
   VV.BUILD_TABS = [
-    { name: 'Hospodářství', key: 'X', icon: 'i-eco', desc: 'Domy, sklady a městské centrum.', list: ['house', 'camp', 'town'] },
-    { name: 'Vojsko', key: 'C', icon: 'i-war', desc: 'Budovy, kde se cvičí vojáci.', list: ['barracks'] },
-    { name: 'Obrana', key: 'V', icon: 'i-def', desc: 'Hradby, brána a věže.', list: ['wall', 'gate', 'lookout', 'tower'] },
+    { name: 'Hospodářství', icon: 'i-eco', desc: 'Domy, sklady a městské centrum.', list: ['house', 'camp', 'town'] },
+    { name: 'Vojsko', icon: 'i-war', desc: 'Budovy, kde se cvičí vojáci.', list: ['barracks'] },
+    { name: 'Obrana', icon: 'i-def', desc: 'Hradby, brána a věže.', list: ['wall', 'gate', 'lookout', 'tower'] },
   ];
 
   // Lehký jezdec: rychlý a daleko vidí, ale v boji je slabší než pěšák. Každá země má vlastní podobu s drobnou výhodou.

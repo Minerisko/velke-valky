@@ -1,4 +1,4 @@
-// Ovládání myší, klávesnicí a dotykem, herní panel.
+// Ovládání myší a dotykem, herní panel. Z kláves fungují jen šipky a Esc.
 (function (VV) {
   'use strict';
   const $ = (id) => document.getElementById(id);
@@ -6,12 +6,11 @@
   const costHtml = (cost, res) => Object.keys(cost).map((k) => `<span class="cost${res && res[k] < cost[k] ? ' short' : ''}"><i class="${RES_ICON[k]}"></i>${cost[k]}</span>`).join('');
   const GOODS = { food: 'jídla', wood: 'dřeva', gold: 'zlata' };
   const goodsHtml = (g) => Object.keys(g).map((k) => `<i class="${RES_ICON[k]}"></i> ${Math.floor(g[k])}`).join(' &nbsp; ');
-  const KEYS = ['Q', 'W', 'E', 'R', 'D', 'F', 'G']; // T, A a S mají jinou práci
 
   class UI {
     constructor(game, renderer, me, hooks) {
       this.game = game; this.r = renderer; this.me = me; this.hooks = hooks;
-      this.sel = []; this.tab = 0; this.placing = null; this.attackMode = false; this.groups = {}; this.keys = {};
+      this.sel = []; this.tab = 0; this.placing = null; this.attackMode = false; this.keys = {};
       this.mouse = { x: 0, y: 0, in: false }; this.pointers = new Map(); this.idleAt = 0; this.alertAt = -99;
       this.ac = new AbortController();
       this.bind();
@@ -38,6 +37,8 @@
       this.on(c, 'wheel', (e) => { e.preventDefault(); this.r.zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0012)); }, { passive: false });
       this.on(window, 'keydown', (e) => this.key(e));
       this.on(window, 'keyup', (e) => { this.keys[e.code] = false; });
+      // Po kliknutí nesmí tlačítko zůstat aktivní, jinak by ho mačkal mezerník a Enter.
+      this.on($('hud'), 'click', (e) => { const b = e.detail && e.target.closest('button'); if (b) b.blur(); });
       const mini = $('minimap');
       const go = (e, cmd) => {
         const b = mini.getBoundingClientRect(), t = this.r.miniToTile((e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height);
@@ -185,23 +186,7 @@
     key(e) {
       if (e.code === 'Escape') { if (!this.hooks.paused() && this.skills.open) this.skills.toggle(false); else if (!this.hooks.paused() && (this.placing || this.attackMode)) this.cancelMode(); else this.hooks.togglePause(); return; }
       if (this.hooks.paused() || e.ctrlKey || e.metaKey || e.altKey) return;
-      this.keys[e.code] = true;
-      if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
-      if (e.repeat) return;
-      const digit = /^Digit([1-9])$/.exec(e.code);
-      if (digit) {
-        if (e.shiftKey) { this.groups[digit[1]] = [...this.sel]; this.toast(`Skupina ${digit[1]} uložena.`); } else if (this.groups[digit[1]]) {
-          const g = this.groups[digit[1]].filter((x) => x.hp > 0), again = g.length && g.every((x) => this.sel.includes(x));
-          this.select(g); if (again) { const c = this.game.center(g[0]); this.r.centerOn(c.x, c.y); }
-        }
-        return;
-      }
-      const act = [...(this.actions || []), ...(this.tabs || []), ...(this.builds || [])].find((a) => (a.key && 'Key' + a.key === e.code) || (a.code && a.code === e.code));
-      if (act) act.run();
-      else if (e.code === 'KeyT') { if (this.skills.empty) this.toast('Tvoje země zatím strom vylepšení nemá.'); else this.skills.toggle(); }
-      else if (e.code === 'KeyH') { const t = this.game.buildings.find((b) => b.owner === this.me && b.type === 'town'); if (t) { this.select([t]); this.r.centerOn(t.x + 2, t.y + 2); } } else if (e.code === 'Period' || e.code === 'KeyI') this.idleWorker();
-      else if (e.code === 'KeyM') this.selectArmy();
-      else if (e.code === 'Space' && this.sel[0]) { const c = this.game.center(this.sel[0]); this.r.centerOn(c.x, c.y); }
+      if (/^Arrow/.test(e.code)) { this.keys[e.code] = true; e.preventDefault(); }
     }
     idleWorkers() { return this.game.units.filter((u) => u.owner === this.me && (u.def.worker || u.def.hauler) && u.order.type === 'idle'); }
     idleWorker() { const l = this.idleWorkers(); if (!l.length) { this.toast('Všichni vesničané pracují.'); return; } const u = l[this.idleAt++ % l.length]; this.select([u]); this.r.centerOn(u.x, u.y); }
@@ -259,30 +244,30 @@
 
     commands(p) {
       const g = this.game, us = this.myUnits(), b = this.sel[0], acts = [];
-      if (this.placing || this.attackMode) acts.push({ label: 'Zrušit', key: 'S', glyph: '✕', run: () => this.cancelMode(), desc: this.placing ? 'Klikni na mapu, kam chceš stavět.' : 'Klikni na mapu, kam má vojsko útočit.' });
+      if (this.placing || this.attackMode) acts.push({ label: 'Zrušit', glyph: '✕', run: () => this.cancelMode(), desc: this.placing ? 'Klikni na mapu, kam chceš stavět.' : 'Klikni na mapu, kam má vojsko útočit.' });
       else if (us.length) {
-        if (us.some((u) => !u.def.worker && u.def.attack)) acts.push({ label: 'Útočný pochod', key: 'A', glyph: '⚔', desc: 'Vojáci půjdou na místo a cestou zaútočí na vše nepřátelské.', run: () => { this.attackMode = true; this.dirty = true; } });
-        acts.push({ label: 'Zastavit', key: 'S', glyph: '■', desc: 'Jednotky nechají práce a zůstanou stát.', run: () => this.order({ type: 'stop', units: us.map((u) => u.id) }) });
-        if (us.length === 1 && g.crewOf(us[0]).length) acts.push({ label: us[0].def.driver ? 'Uvolnit vozku' : 'Uvolnit posádku', key: 'Q', glyph: '↓', desc: us[0].def.driver ? 'Vozka sleze a vůz zůstane stát, dokud nenasedne jiný vesničan.' : us[0].def.cover ? 'Posádka od vagónu odejde. Vagón zůstane stát a dál kryje okolí.' : 'Obsluha od kanonu odejde. Kanon zůstane stát a přestane střílet.', run: () => { this.order({ type: 'leave', id: us[0].id }); this.dirty = true; } });
+        if (us.some((u) => !u.def.worker && u.def.attack)) acts.push({ label: 'Útočný pochod', glyph: '⚔', desc: 'Vojáci půjdou na místo a cestou zaútočí na vše nepřátelské.', run: () => { this.attackMode = true; this.dirty = true; } });
+        acts.push({ label: 'Zastavit', glyph: '■', desc: 'Jednotky nechají práce a zůstanou stát.', run: () => this.order({ type: 'stop', units: us.map((u) => u.id) }) });
+        if (us.length === 1 && g.crewOf(us[0]).length) acts.push({ label: us[0].def.driver ? 'Uvolnit vozku' : 'Uvolnit posádku', glyph: '↓', desc: us[0].def.driver ? 'Vozka sleze a vůz zůstane stát, dokud nenasedne jiný vesničan.' : us[0].def.cover ? 'Posádka od vagónu odejde. Vagón zůstane stát a dál kryje okolí.' : 'Obsluha od kanonu odejde. Kanon zůstane stát a přestane střílet.', run: () => { this.order({ type: 'leave', id: us[0].id }); this.dirty = true; } });
       } else if (b && b.kind === 'building' && b.owner === this.me && b.progress >= 1) {
         const trains = VV.trainsIn(p.country, b.type);
-        trains.forEach((type, i) => {
+        trains.forEach((type) => {
           const d = VV.UNITS[type], locked = b.level < (d.level || 1);
-          acts.push({ label: d.name, key: KEYS[i], cost: d.cost, locked, desc: locked ? `${d.desc} Nejdřív vylepši kasárna na ${d.level}. úroveň.` : d.desc, pic: ['u', type], run: () => { const r = this.order({ type: 'train', id: b.id, unit: type }); if (r.error) this.toast(r.error, true); this.dirty = true; } });
+          acts.push({ label: d.name, cost: d.cost, locked, desc: locked ? `${d.desc} Nejdřív vylepši kasárna na ${d.level}. úroveň.` : d.desc, pic: ['u', type], run: () => { const r = this.order({ type: 'train', id: b.id, unit: type }); if (r.error) this.toast(r.error, true); this.dirty = true; } });
         });
         const up = b.def.upgrade;
-        if (up && b.up !== null) acts.push({ label: 'Zrušit vylepšení', key: KEYS[trains.length + 1], glyph: '✕', desc: 'Suroviny se vrátí.', run: () => { this.order({ type: 'unupgrade', id: b.id }); this.dirty = true; } });
-        else if (up && b.level < 2) acts.push({ label: '2. úroveň', key: KEYS[trains.length], cost: up.cost, desc: `${up.name}. ${[up.desc, ...this.unlocks(b).map((d) => `Odemkne: ${d.name}.`)].filter(Boolean).join(' ') || 'Tvojí zemi zatím přinese jen nový vzhled.'}`, pic: ['b2', b.type], run: () => { const r = this.order({ type: 'upgrade', id: b.id }); if (r.error) this.toast(r.error, true); this.dirty = true; } });
-        if (g.crew(b)) acts.push({ label: 'Slézt z věže', key: 'Q', glyph: '↓', desc: 'Hlídka sleze dolů a věž přestane vidět do dálky.', run: () => { this.order({ type: 'leave', id: b.id }); this.dirty = true; } });
+        if (up && b.up !== null) acts.push({ label: 'Zrušit vylepšení', glyph: '✕', desc: 'Suroviny se vrátí.', run: () => { this.order({ type: 'unupgrade', id: b.id }); this.dirty = true; } });
+        else if (up && b.level < 2) acts.push({ label: '2. úroveň', cost: up.cost, desc: `${up.name}. ${[up.desc, ...this.unlocks(b).map((d) => `Odemkne: ${d.name}.`)].filter(Boolean).join(' ') || 'Tvojí zemi zatím přinese jen nový vzhled.'}`, pic: ['b2', b.type], run: () => { const r = this.order({ type: 'upgrade', id: b.id }); if (r.error) this.toast(r.error, true); this.dirty = true; } });
+        if (g.crew(b)) acts.push({ label: 'Slézt z věže', glyph: '↓', desc: 'Hlídka sleze dolů a věž přestane vidět do dálky.', run: () => { this.order({ type: 'leave', id: b.id }); this.dirty = true; } });
       }
       const own = this.sel.length === 1 && b.owner === this.me;
-      if (own && !this.placing) acts.push({ label: b.kind === 'unit' ? 'Propustit' : 'Zbourat', code: 'Delete', keyLabel: 'Del', glyph: '☠', desc: b.kind === 'unit' ? 'Odstraní jednotku.' : this.lastTown(b) ? 'Zboří tvoje poslední městské centrum a tím prohraješ.' : b.def.store ? 'Zboří kemp. Suroviny, které v něm leží, propadnou.' : 'Zboří budovu. Suroviny se nevrátí.', run: () => { if (this.arm === b.id && performance.now() - this.armT < 2500) this.order({ type: 'demolish', id: b.id }); else { this.arm = b.id; this.armT = performance.now(); this.toast(this.lastTown(b) ? 'Bez městského centra prohraješ. Pro potvrzení stiskni ještě jednou.' : 'Pro potvrzení stiskni ještě jednou.', this.lastTown(b)); } } });
+      if (own && !this.placing) acts.push({ label: b.kind === 'unit' ? 'Propustit' : 'Zbourat', glyph: '☠', desc: b.kind === 'unit' ? 'Odstraní jednotku.' : this.lastTown(b) ? 'Zboří tvoje poslední městské centrum a tím prohraješ.' : b.def.store ? 'Zboří kemp. Suroviny, které v něm leží, propadnou.' : 'Zboří budovu. Suroviny se nevrátí.', run: () => { if (this.arm === b.id && performance.now() - this.armT < 2500) this.order({ type: 'demolish', id: b.id }); else { this.arm = b.id; this.armT = performance.now(); this.toast(this.lastTown(b) ? 'Bez městského centra prohraješ. Pro potvrzení klikni ještě jednou.' : 'Pro potvrzení klikni ještě jednou.', this.lastTown(b)); } } });
       this.actions = acts;
-      // Budovy jsou v nabídce pořád. Klávesu, kterou právě používá označená budova, jim nabídka nechá volnou.
-      this.tabs = VV.BUILD_TABS.map((t, i) => ({ label: t.name, key: t.key, icon: t.icon, desc: t.desc, on: this.tab === i, run: () => this.openTab(i) }));
-      this.builds = VV.BUILD_TABS[this.tab].list.map((t, i) => {
+      // Budovy jsou v nabídce pořád.
+      this.tabs = VV.BUILD_TABS.map((t, i) => ({ label: t.name, icon: t.icon, desc: t.desc, on: this.tab === i, run: () => this.openTab(i) }));
+      this.builds = VV.BUILD_TABS[this.tab].list.map((t) => {
         const d = VV.BUILDINGS[t], locked = g.townLevel(this.me) < (d.town || 0), need = `Nejdřív vylepši městské centrum na ${d.town}. úroveň.`;
-        return { label: d.name, key: acts.some((a) => a.key === KEYS[i]) ? '' : KEYS[i], cost: d.cost, locked, on: this.placing === t, desc: locked ? `${d.desc} ${need}` : d.desc, pic: ['b', t], run: () => { if (locked) this.toast(need, true); else if (!g.canAfford(this.me, d.cost)) this.toast('Nemáš dost surovin.', true); else { this.attackMode = false; this.placing = t; this.dirty = true; if (t === 'wall') this.toast('Táhni po mapě, kudy mají hradby vést.'); if (t === 'gate') this.toast('Klikni na hradbu nebo na volné místo.'); } } };
+        return { label: d.name, cost: d.cost, locked, on: this.placing === t, desc: locked ? `${d.desc} ${need}` : d.desc, pic: ['b', t], run: () => { if (locked) this.toast(need, true); else if (!g.canAfford(this.me, d.cost)) this.toast('Nemáš dost surovin.', true); else { this.attackMode = false; this.placing = t; this.dirty = true; if (t === 'wall') this.toast('Táhni po mapě, kudy mají hradby vést.'); if (t === 'gate') this.toast('Klikni na hradbu nebo na volné místo.'); } } };
       });
       if (this.buttons('commands', acts, p)) { $('tip').hidden = true; $('acts').scrollLeft = 0; }
       this.buttons('tabs', this.tabs, p);
@@ -296,7 +281,7 @@
     }
     buttons(id, acts, p) {
       const g = this.game;
-      const html = acts.map((a, i) => `<button data-i="${i}" class="${a.on ? 'on ' : ''}${a.locked || (a.cost && !g.canAfford(this.me, a.cost)) ? 'poor' : ''}" aria-label="${a.label}"${a.icon ? ` aria-pressed="${a.on}"` : ''}>${a.icon ? `<i class="${a.icon}"></i>` : a.pic ? `<canvas width="112" height="88" data-pic="${a.pic.join('|')}"></canvas>` : `<b class="glyph">${a.glyph}</b>`}${a.keyLabel || a.key ? `<kbd>${a.keyLabel || a.key}</kbd>` : ''}<span>${a.label}</span></button>`).join('');
+      const html = acts.map((a, i) => `<button data-i="${i}" class="${a.on ? 'on ' : ''}${a.locked || (a.cost && !g.canAfford(this.me, a.cost)) ? 'poor' : ''}" aria-label="${a.label}"${a.icon ? ` aria-pressed="${a.on}"` : ''}>${a.icon ? `<i class="${a.icon}"></i>` : a.pic ? `<canvas width="112" height="88" data-pic="${a.pic.join('|')}"></canvas>` : `<b class="glyph">${a.glyph}</b>`}<span>${a.label}</span></button>`).join('');
       if (!this.html(id, html)) return false;
       for (const c of $(id).querySelectorAll('canvas')) { const [k, t] = c.dataset.pic.split('|'); VV.portrait(c, k, t, p.country); }
       return true;

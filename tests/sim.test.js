@@ -631,7 +631,6 @@ test('počítač si u vzdálené suroviny postaví kemp a vozí z něj', () => {
 test('každá budova je v nabídce právě v jedné záložce', () => {
   const listed = VV.BUILD_TABS.flatMap((t) => t.list);
   assert.deepEqual([...listed].sort(), Object.keys(VV.BUILDINGS).sort());
-  assert.ok(VV.BUILD_TABS.every((t) => t.list.length <= 7), 'na budovy v záložce je jen 7 kláves');
 });
 
 test('koupený vůz stojí, dokud mu hráč nepřidělí kemp, a pak vozí jen z něj', () => {
