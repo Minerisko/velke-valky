@@ -26,6 +26,7 @@
       f.shade.visible = false; f.pose({ act: 'stand', t: 0.1, time: 9, tool: '', cargo: '', reload: 1 }); f.root.rotation.y = -Math.PI / 4 + 0.35 + turn; holder.add(f.root);
       el = 0.26; w = 0.7; h = 1.14; mid = 0.5; r = 1.4;
       if (VV.UNITS[type].mounted) { f.root.rotation.y += 0.45; w = 1.12; h = 1.46; mid = 0.63; r = 1.8; }
+      if (VV.UNITS[type].converts) { w = 0.8; h = 1.4; mid = 0.6; }
       if (VV.UNITS[type].huge) { w = 1.75; h = 2.15; mid = 0.88; }
       if (VV.UNITS[type].hauler) { f.root.rotation.y += 0.35; w = 1.25; h = 1.05; mid = 0.36; r = 1.8; }
       if (VV.UNITS[type].crew && !VV.UNITS[type].hauler) { f.root.rotation.y += 0.3; w = 1.5; h = 1.7; mid = 0.6; r = 1.8; }

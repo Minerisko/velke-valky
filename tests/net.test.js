@@ -2,7 +2,7 @@
 // Síťová hra bez sítě: zprávy projdou přes JSON stejně jako mezi dvěma počítači.
 const test = require('node:test');
 const assert = require('node:assert');
-for (const f of ['data', 'map', 'sim', 'orders', 'sync', 'ai']) require('../js/' + f + '.js');
+for (const f of ['data', 'map', 'sim', 'neutral', 'orders', 'sync', 'ai']) require('../js/' + f + '.js');
 const VV = globalThis.VV;
 const wire = (m) => JSON.parse(JSON.stringify(m));
 
@@ -295,4 +295,16 @@ test('testovací zemi se slonem vidí oba hráči stejně', () => {
   const foes = [0, 0.7].map((d) => host.addUnit('pesak', 0, u.x + 3, u.y + d)); run(1); guest.order(1, { type: 'target', units: [u.id], target: foes[0].id }); run(12); same(host, guest);
   assert.ok(foes.every((f) => f.hp <= 0) && u.strikes > 1);
   assert.ok(!guest.order(1, { type: 'study', skill: 'krumpace' }).error); run(26); same(host, guest); assert.ok(guest.players[1].skills.has('krumpace'));
+});
+
+test('neutrální vesnice a práci kněze vidí oba hráči stejně', () => {
+  const { host, guest, run } = pair(5, ['cz', 'tt']);
+  assert.deepEqual(guest.sites.map((s) => [s.x, s.y]), host.sites.map((s) => [s.x, s.y])); run(1); same(host, guest);
+  const i = host.sites.findIndex((s) => s.kind === 'kemp'), s = host.sites[i], p = host.freeSpot({ x: s.x + 4, y: s.y + 2, w: 1 }, { x: s.x + 5, y: s.y + 2 }), k = host.addUnit('knez', 1, p.x, p.y), men = host.units.filter((u) => u.site === i);
+  run(0.2); guest.order(1, { type: 'target', units: [k.id], target: men[0].id });
+  let seen = false; run(12, () => { const g = guest.byId.get(k.id); seen = seen || (g.act === 'pray' && g.charge > 0 && g.order.target === k.order.target); });
+  assert.ok(seen, 'je vidět, jak přesvědčuje'); same(host, guest);
+  assert.ok(men.some((u) => u.owner === 1)); assert.ok(guest.events.some((e) => e.type === 'join' && e.owner === 1));
+  const gun = host.addUnit('slon', 0, p.x, p.y), camp = host.buildings.find((b) => b.site === i); host.attack(gun, camp); run(25); same(host, guest);
+  const loot = guest.events.find((e) => e.type === 'loot'); assert.deepEqual([loot.owner, loot.victim], [0, 2]);
 });

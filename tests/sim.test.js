@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-for (const f of ['data', 'map', 'sim', 'orders', 'ai']) require('../js/' + f + '.js');
+for (const f of ['data', 'map', 'sim', 'neutral', 'orders', 'ai']) require('../js/' + f + '.js');
 const VV = globalThis.VV;
 const LANDS = Object.keys(VV.COUNTRIES).filter((c) => !VV.COUNTRIES[c].everything); // bez testovací země, která umí všechno
 
@@ -733,7 +733,7 @@ test('testovací země umí všechno, co ostatní země dohromady, a slona má j
   const all = VV.trainsIn('tt', 'barracks');
   assert.equal(new Set(all).size, all.length);
   for (const c of LANDS) { for (const t of VV.trainsIn(c, 'barracks')) assert.ok(all.includes(t), t); assert.ok(!VV.trainsIn(c, 'barracks').includes('slon'), c); }
-  for (const t in VV.UNITS) assert.ok(all.includes(t) || VV.BUILDINGS.town.trains.includes(t) || Object.values(VV.BUILDINGS).some((b) => b.becomes === t), t);
+  for (const t in VV.UNITS) assert.ok(all.includes(t) || VV.trainsIn('tt', 'town').includes(t) || Object.values(VV.BUILDINGS).some((b) => b.becomes === t), t);
   for (const t in VV.BUILDINGS) assert.ok(VV.canBuild('tt', t), t);
   assert.deepEqual(VV.skillsOf('tt'), Object.keys(VV.SKILLS));
   const test = VV.COUNTRIES.tt; // bonusy jsou stejné jako nejlepší z ostatních zemí
@@ -770,4 +770,66 @@ test('bojový slon porazí každého jednotlivce, zraní víc nepřátel naráz 
 test('počítač umí hrát i za testovací zemi', () => {
   const g = make(3, ['tt', 'cz']); g.players[0].ai = new VV.AI(g, 0); for (let i = 0; i < 400 * 10 && g.winner === null; i++) g.tick(0.1);
   assert.ok(mine(g).length > 10);
+});
+
+const folk = (g, site) => g.units.filter((u) => u.site === site);
+// Klidné místo: kněz nebo vojáci začnou pár políček od neutrálního kempu.
+const visit = (type, kind = 'kemp', n = 1) => {
+  const g = make(5, ['tt', 'cz']), i = g.sites.findIndex((s) => s.kind === kind), s = g.sites[i];
+  const us = Array.from({ length: n }, (_, k) => { const p = g.freeSpot({ x: s.x + 5, y: s.y + 2 + k, w: 1 }, { x: s.x + 6, y: s.y + 2 + k }); return g.addUnit(type, 0, p.x, p.y); });
+  return { g, i, s, us };
+};
+
+test('neutrální vesnice jsou jen v partii s testovací zemí a oba hráči jich mají blíž stejně', () => {
+  assert.ok(make().players.length === 2 && !make().sites.length);
+  const want = VV.NEUTRAL.kinds.reduce((n, k) => n + k.count, 0);
+  for (const seed of [1, 2, 3, 7, 11, 19]) {
+    const g = make(seed, ['cz', 'tt']), near = [0, 0];
+    assert.equal(g.sites.length, want, `mapa ${seed}`);
+    for (const s of g.sites) { const d = VV.STARTS.map((q) => Math.hypot(s.x - q.x - 2, s.y - q.y - 2)); near[d[0] < d[1] ? 0 : 1]++; assert.ok(Math.min(...d) >= VV.NEUTRAL.far); }
+    assert.equal(near[0], near[1]);
+    for (const u of g.units.filter((x) => g.isNeutral(x))) assert.equal(g.ground(u.x, u.y), 0);
+  }
+});
+
+test('neutrální sami neútočí a nikdo neútočí sám na ně', () => {
+  const { g, i, s, us } = visit('pesak', 'kemp', 3), hp = [...folk(g, i), ...us].map((u) => u.hp);
+  g.move(us, s.x + 2, s.y + 3, true); run(g, 40);
+  assert.deepEqual([...folk(g, i), ...us].map((u) => u.hp), hp);
+  assert.ok(g.units.filter((u) => g.isNeutral(u)).every((u) => Math.hypot(u.x - u.home.x, u.y - u.home.y) < 7), 'nerozutečou se');
+});
+
+test('napadený kemp se brání celý a za jeho dobytí je kořist', () => {
+  const { g, i, us } = visit('slon', 'kemp', 2), men = folk(g, i), camp = g.buildings.find((b) => b.site === i), before = { ...g.players[0].res }, stock = { ...camp.store };
+  g.command(us, men[0]); let fought = 0;
+  for (let k = 0; k < 90 * 20; k++) { g.tick(0.05); fought = Math.max(fought, men.filter((u) => u.order.type === 'attack').length); }
+  assert.ok(fought >= 2, 'brání se i ostatní'); assert.equal(folk(g, i).length, 0);
+  assert.ok(!g.byId.has(camp.id), 'vojáci sami dobyli i kemp');
+  for (const k in stock) assert.equal(g.players[0].res[k], before[k] + Math.round(stock[k] * VV.LOOT.camp));
+  assert.equal(g.winner, null);
+});
+
+test('kněz přetáhne celou vesnici, zdraví zůstane a z vesničanů jsou normální vesničané', () => {
+  const { g, i, us } = visit('knez', 'vesnice'), men = folk(g, i), town = g.buildings.find((b) => b.site === i);
+  men[0].hp = 10; g.command(us, men[0]); let t = 0;
+  while (men[0].owner && t < 60) { g.tick(0.05); t += 0.05; }
+  assert.ok(t > VV.UNITS.knez.converts.time && men[0].hp === 10, `${t} s`);
+  g.command(us, town); run(g, 110);
+  assert.ok(men.every((u) => u.owner === 0 && !g.isNeutral(u)), men.map((u) => u.owner).join()); assert.equal(us[0].order.type, 'idle');
+  g.gather(men[0], g.nearestResource(men[0], 'wood')); run(g, 20); assert.equal(men[0].order.type, 'gather');
+  assert.equal(town.owner, 2); assert.equal(g.players[0].res.wood, 200);
+});
+
+test('kněz nepřetáhne soupeře, vojáci s ním neútočí a cvičí ho jen testovací země', () => {
+  const { g, i, us } = visit('knez'), foe = g.units.find((u) => u.owner === 1), guard = g.addUnit('pesak', 0, us[0].x, us[0].y);
+  g.command(us, foe); assert.equal(us[0].order.type, 'move');
+  g.command([us[0], guard], folk(g, i)[0]); assert.deepEqual([us[0].order.type, guard.order.type], ['convert', 'move']);
+  for (const c of LANDS) assert.ok(!VV.trainsIn(c, 'town').includes('knez'), c);
+  const other = g.addUnit('knez', 0, us[0].x + 1, us[0].y); g.command([other], folk(g, i)[0]); assert.notEqual(other.order.target, us[0].order.target, 'dva kněží si práci rozdělí');
+  g.command([us[0]], g.buildings.find((b) => b.owner === 1)); run(g, 1); assert.equal(foe.owner, 1);
+});
+
+test('bojující přestane útočit na jednotku, kterou mu kněz přetáhl', () => {
+  const { g, i, us } = visit('pesak'), t = folk(g, i)[0]; g.attack(us[0], t); g.tick(0.05); g.turn(t, 0); g.tick(0.05); g.tick(0.05);
+  assert.notEqual(us[0].order.target, t.id);
 });
