@@ -20,6 +20,8 @@ Stáhni repozitář a otevři `index.html` v prohlížeči.
   | Osmanská říše | výcvik vojáků o 25 % rychleji | Janičář | Akindži (nejrychlejší) |
   | Japonské císařství | dřevo o 25 % rychleji | Samuraj | Kibamuša (nejlevnější) |
 
+- **Testovací země** na zkoušení: má jednotky, budovy, bonusy a vylepšení všech ostatních zemí a nic neplatí. Čas výcviku, stavby a vylepšení, limit obyvatel i potřebné úrovně budov platí dál. Co přibude jiné zemi, dostane sama. Jednotky a budovy vypadají jako v zemi, odkud pocházejí, jen v její oranžové barvě. Počítač si ji jako soupeře nevybere.
+- **Bojový slon** (jen Testovací země, z kasáren 2. úrovně): 380 životů, útok 20, do budov 70. Zraní i nepřátele do 1,2 políčka od cíle, dostanou polovinu. Je pomalejší než pěšák, projde lesem, nevleze na věž ani do posádky.
 - **Budovy**: Městské centrum (vesničané, vozy s oslem, sklad surovin, obrana), Dům (+5 obyvatel), Kemp (odkladiště surovin), Kasárna (vojáci).
 - **Stavění**: nabídka budov má záložky Hospodářství, Vojsko a Obrana a je v panelu pořád, i když nikdo není označený. Bez označených vesničanů vznikne jen staveniště a čeká, až na něj někoho pošleš pravým tlačítkem. Označení vesničané začnou stavět sami.
 - **Kemp** (60 dřeva, záložka Hospodářství): vesničané do něj odnášejí suroviny, když ho mají blíž než městské centrum. Suroviny v něm zůstanou ležet a utrácet jdou, až je vůz doveze do centra. Kdo kemp dobyje (zničí), získá 30 % surovin, které v něm leží.
@@ -83,6 +85,7 @@ Na dotyku: ťuknutí označí a pošle, tažení posouvá mapu, dva prsty přibl
 | `js/towns.js` | hlavní budovy: každá země má vlastní |
 | `js/people.js` | modely lidí a koní a jejich pohyby |
 | `js/trebuchet.js` | model trebuchetu a jeho pohyb |
+| `js/elephant.js` | model bojového slona a jeho pohyb |
 | `js/nature.js`, `js/terrain.js` | stromy, keře, zlato, půda a voda |
 | `js/render.js` | kamera a vykreslování světa |
 | `js/skills.js` | okno se stromem vylepšení a 3D ikony |

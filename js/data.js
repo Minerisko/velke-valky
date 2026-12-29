@@ -50,6 +50,17 @@
       bonus: 'Kácí dřevo o 25 % rychleji',
       gather: { wood: 1.25 }, trainSpeed: 1,
     },
+    // everything = na zkoušku: umí všechno, co ostatní země dohromady (jednotky, budovy i stromy vylepšení se doplní samy), free = nic nestojí.
+    // Počítač za ni nehraje. looks = po které zemi má budovu; jednotky vypadají jako doma, jen v její barvě.
+    tt: {
+      name: 'Testovací země',
+      motto: 'Všechno ze všech zemí a zadarmo',
+      color: '#e07b1a', dark: '#7f4006', light: '#ffc06a',
+      everything: true, free: true, beast: 'slon',
+      looks: { town: 'jp', house: 'fr', camp: 'os', tower: 'os' },
+      bonus: 'Bonusy všech zemí najednou: suroviny i výcvik vojáků o 25 % rychleji',
+      gather: { food: 1.25, wood: 1.25, gold: 1.25 }, trainSpeed: 1.25,
+    },
   };
 
   // size = strana v políčkách, time = sekundy práce jednoho vesničana
@@ -69,7 +80,7 @@
     },
     barracks: {
       name: 'Kasárna', size: 3, hp: 1100, time: 30, pop: 0, vision: 6,
-      cost: { wood: 150 }, trains: ['pesak', 'unique', 'rider', 'knight', 'wagon'],
+      cost: { wood: 150 }, trains: ['pesak', 'unique', 'rider', 'knight', 'wagon', 'beast'],
       desc: 'Cvičí pěšáky, jezdce a zvláštní jednotku tvé země.',
       upgrade: { name: 'Vylepšit na 2. úroveň', time: 40, cost: { food: 200, wood: 150, gold: 100 }, },
     },
@@ -189,6 +200,12 @@
       desc: 'Šermíř s katanou. Seká nejrychleji ze všech, na budovy je slabý.',
     },
     kibamusa: { ...RIDER, name: 'Kibamuša', cost: { food: 65 }, desc: 'Lehký jezdec s kopím a praporcem na zádech. Slabší v boji, ale levnější než jezdci jiných zemí.' },
+    // huge = zvíře velké jako stroj: nevleze na věž ani do posádky; reach = kam dosáhne ze středu těla; stomp = při úderu zraní i ostatní nepřátele do range políček od cíle, dostanou díl part
+    slon: {
+      name: 'Bojový slon', hp: 380, attack: 20, armor: 2, range: 0, reload: 2, speed: 1.4,
+      vision: 7, time: 30, cost: { food: 200, gold: 120 }, siege: 3.5, mounted: true, huge: true, level: 2, reach: 1.15, stomp: { range: 1.2, part: 0.5 },
+      desc: 'Obrovské zvíře s věžičkou na hřbetě. Jedním úderem zraní víc nepřátel najednou a boří budovy. Je pomalejší než pěšák a nevleze na věž.',
+    },
   };
 
   // Stromy vylepšení: každá země má vlastní, zatím jen České království. country = čí strom to je,
@@ -206,9 +223,16 @@
       desc: 'Z každého kusu zlata má vesničan šanci 25 % na další zadarmo', player: { luck: { gold: 0.25 } },
     },
   };
-  VV.skillsOf = (country) => Object.keys(VV.SKILLS).filter((id) => VV.SKILLS[id].country === country);
+  const every = (country) => !!VV.COUNTRIES[country].everything;
+  VV.skillsOf = (country) => Object.keys(VV.SKILLS).filter((id) => every(country) || VV.SKILLS[id].country === country);
+  VV.canBuild = (country, building) => { const only = VV.BUILDINGS[building].country; return !only || only === country || every(country); };
 
-  // 'unique', 'rider', 'knight' (těžká jízda) a 'wagon' (stroj s posádkou) znamenají jednotku podle země; undefined, když ji země nemá
-  VV.unitType = (country, t) => (['unique', 'rider', 'knight', 'wagon'].includes(t) ? VV.COUNTRIES[country][t] : t);
-  VV.trainsIn = (country, building) => VV.BUILDINGS[building].trains.map((t) => VV.unitType(country, t)).filter(Boolean);
+  // 'unique', 'rider', 'knight' (těžká jízda), 'wagon' (stroj s posádkou) a 'beast' znamenají jednotku podle země. Vrací seznam: prázdný, když ji země nemá.
+  const SLOTS = ['unique', 'rider', 'knight', 'wagon', 'beast'];
+  VV.unitTypes = (country, t) => (!SLOTS.includes(t) ? [t] : (every(country) ? Object.values(VV.COUNTRIES) : [VV.COUNTRIES[country]]).map((c) => c[t]).filter(Boolean));
+  VV.trainsIn = (country, building) => VV.BUILDINGS[building].trains.flatMap((t) => VV.unitTypes(country, t));
+
+  // Podle které země jednotka nebo budova vypadá: u obyčejné země podle ní samé, u testovací podle té, odkud pochází. look = podoba vesničana.
+  const PLAIN = Object.keys(VV.COUNTRIES).filter((k) => !every(k));
+  VV.styleOf = (country, type, look = 0) => (!every(country) ? country : VV.COUNTRIES[country].looks[type] || PLAIN.find((k) => SLOTS.some((s) => VV.COUNTRIES[k][s] === type)) || PLAIN[look % PLAIN.length]);
 })(globalThis.VV = globalThis.VV || {});

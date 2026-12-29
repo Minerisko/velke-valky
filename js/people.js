@@ -6,6 +6,7 @@
   const B = { hips: 0, chest: 1, head: 2, armR: 3, foreR: 4, armL: 5, foreL: 6, thighR: 7, shinR: 8, thighL: 9, shinL: 10, a: 11, b: 12, c: 13, d: 14, e: 15, f: 16 };
   // Kosti koně navíc; předek R a L, zadek R a L po dvou článcích
   const H = { body: 17, neck: 18, head: 19, tail: 20, legs: 21 }, HORSE_BONES = 29;
+  const OWN = { trebuchet: VV.trebuchet, slon: VV.elephant }; // modely s vlastním souborem
   const BONES = 17, GOLD = '#efb93c', STEEL = '#c3cbd1', WOOD = '#8a5f34', LEATHER = '#5a3c25';
   const SKIN = { cz: '#e6b58c', fr: '#e6b58c', os: '#c98f5d', jp: '#ecc096' };
   // Čtyři podoby vesničanů pro každou zemi
@@ -54,9 +55,10 @@
 
   function model(type, country, look) {
     if (VV.UNITS[type].hauler) return cartModel(country);
-    if (type === 'trebuchet') return VV.trebuchet.model(country);
+    if (OWN[type]) return OWN[type].model(country);
     if (VV.UNITS[type].crew) return type === 'kanon' ? cannonModel(country) : wagonModel(country);
-    const team = VV.COUNTRIES[country], worker = type === 'vesnican', o = worker ? LOOKS[country][look] : SOLDIER[type], g = new Geo(look * 7 + 3), skin = SKIN[country];
+    const team = VV.COUNTRIES[country], worker = type === 'vesnican'; country = VV.styleOf(country, type, look);
+    const o = worker ? LOOKS[country][look] : SOLDIER[type], g = new Geo(look * 7 + 3), skin = SKIN[country];
     g.skinned = true;
     const coat = type === 'cepnik' ? '#8a7350' : blend(team.color, '#6b6257', 0.16), dark = blend(coat, '#000000', 0.35), belt = country === 'os' ? '#e0ae3c' : '#46301d';
     // Boky a sukně
@@ -572,15 +574,15 @@
 
   class Figure {
     constructor(type, country, look = 0) {
-      this.type = type; this.woman = type === 'vesnican' && !!LOOKS[country][look].woman;
-      const geo = VV.unitGeo(type, country, look), bones = Array.from({ length: type === 'trebuchet' ? VV.trebuchet.BONES : VV.UNITS[type].hauler ? CART_BONES : VV.UNITS[type].crew ? 1 + WHEELS.length : VV.UNITS[type].mounted ? HORSE_BONES : BONES }, () => new T.Bone());
+      this.type = type; this.woman = type === 'vesnican' && !!LOOKS[VV.styleOf(country, type, look)][look].woman;
+      const geo = VV.unitGeo(type, country, look), bones = Array.from({ length: OWN[type] ? OWN[type].BONES : VV.UNITS[type].hauler ? CART_BONES : VV.UNITS[type].crew ? 1 + WHEELS.length : VV.UNITS[type].mounted ? HORSE_BONES : BONES }, () => new T.Bone());
       this.skeleton = new T.Skeleton(bones, bones.map(() => IDENT)); this.m = bones.map((b) => b.matrixWorld);
       this.body = new T.SkinnedMesh(geo, VV.MAT.man); this.shade = new T.SkinnedMesh(geo, ghost(country));
       for (const b of [this.shade, this.body]) { b.bindMode = T.DetachedBindMode; b.bind(this.skeleton, IDENT); b.frustumCulled = false; }
       this.body.castShadow = this.body.receiveShadow = true; this.body.renderOrder = 10; this.shade.renderOrder = 5;
-      this.root = new T.Group(); this.root.scale.setScalar(type === 'trebuchet' ? SCALE * VV.trebuchet.SIZE : SCALE); this.root.add(this.shade, this.body);
+      this.root = new T.Group(); this.root.scale.setScalar(SCALE * (OWN[type] ? OWN[type].SIZE : 1)); this.root.add(this.shade, this.body);
     }
-    pose(s) { s.type = this.type; s.woman = this.woman; (this.type === 'trebuchet' ? VV.trebuchet.pose : this.type === 'kanon' ? poseCannon : VV.UNITS[this.type].hauler ? poseCart : VV.UNITS[this.type].crew ? poseWagon : VV.UNITS[this.type].mounted ? poseRider : pose)(this.m, s); }
+    pose(s) { s.type = this.type; s.woman = this.woman; (OWN[this.type] ? OWN[this.type].pose : this.type === 'kanon' ? poseCannon : VV.UNITS[this.type].hauler ? poseCart : VV.UNITS[this.type].crew ? poseWagon : VV.UNITS[this.type].mounted ? poseRider : pose)(this.m, s); }
     dispose() { this.skeleton.dispose(); }
   }
   VV.Figure = Figure;

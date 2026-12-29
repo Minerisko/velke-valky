@@ -114,24 +114,24 @@
     // Proč vylepšení zkoumat nejde; null, když jde.
     studyError(p, id) {
       const pl = this.players[p], s = VV.SKILLS[id];
-      if (s.country !== pl.country) return 'Tohle vylepšení tvoje země nemá.';
+      if (!VV.skillsOf(pl.country).includes(id)) return 'Tohle vylepšení tvoje země nemá.';
       if (pl.skills.has(id)) return 'Tohle vylepšení už máš.';
       if (s.needs && !pl.skills.has(s.needs)) return `Nejdřív potřebuješ: ${VV.SKILLS[s.needs].name}.`;
       if (pl.study) return 'Zkoumat jde jen jedno vylepšení najednou.';
       if (!this.hasTown(p)) return 'K vylepšování potřebuješ městské centrum.';
-      if (!this.canAfford(p, s.cost)) return 'Nemáš dost surovin.';
+      if (!this.canAfford(p, this.price(p, s.cost))) return 'Nemáš dost surovin.';
       return null;
     }
     study(p, id) {
       const error = this.studyError(p, id);
       if (error) return { error };
-      this.pay(p, VV.SKILLS[id].cost);
+      this.pay(p, this.price(p, VV.SKILLS[id].cost));
       this.players[p].study = { id, t: 0 };
       return {};
     }
     cancelStudy(p) {
       const pl = this.players[p];
-      if (pl.study) { this.pay(p, VV.SKILLS[pl.study.id].cost, 1); pl.study = null; }
+      if (pl.study) { this.pay(p, this.price(p, VV.SKILLS[pl.study.id].cost), 1); pl.study = null; }
     }
     updateStudy(p, dt) {
       if (!p.study || !this.hasTown(p.id)) return; // bez centra zkoumání stojí
@@ -151,24 +151,24 @@
       if (!b.def.upgrade || b.progress < 1) return 'Tuhle budovu vylepšit nejde.';
       if (b.level > 1) return 'Budova už je na nejvyšší úrovni.';
       if (b.up !== null) return 'Budova se už vylepšuje.';
-      if (!this.canAfford(b.owner, b.def.upgrade.cost)) return 'Nemáš dost surovin.';
+      if (!this.canAfford(b.owner, this.price(b.owner, b.def.upgrade.cost))) return 'Nemáš dost surovin.';
       return null;
     }
     upgrade(b) {
       const error = this.upgradeError(b);
       if (error) return { error };
-      this.pay(b.owner, b.def.upgrade.cost);
+      this.pay(b.owner, this.price(b.owner, b.def.upgrade.cost));
       b.up = 0;
       return {};
     }
-    cancelUpgrade(b) { if (b.up !== null) { this.pay(b.owner, b.def.upgrade.cost, 1); b.up = null; } }
+    cancelUpgrade(b) { if (b.up !== null) { this.pay(b.owner, this.price(b.owner, b.def.upgrade.cost), 1); b.up = null; } }
 
     // ---- pozorovací věž, vagón a kanon ----
     // Kdo stojí na věži nebo veze vagón, zůstává obyčejnou jednotkou, jen má v `post` id věže nebo vagónu.
     crewOf(e) { return this.units.filter((u) => u.post === e.id); }
     crew(b) { return (b.def.post && this.units.find((u) => u.post === b.id)) || null; }
     room(e) { return e.kind === 'resource' || (e.kind === 'building' && e.progress < 1) ? 0 : Math.max(0, (e.kind === 'unit' ? e.def.crew || 0 : e.def.post ? 1 : 0) - this.crewOf(e).length); }
-    canEnter(u, e) { return e.owner === u.owner && !u.def.crew && (!e.def.driver || !!u.def.worker) && (!e.def.soldiers || (!u.def.worker && !!u.def.attack)) && u.post !== e.id && this.room(e) > 0; }
+    canEnter(u, e) { return e.owner === u.owner && !u.def.crew && !u.def.huge && (!e.def.driver || !!u.def.worker) && (!e.def.soldiers || (!u.def.worker && !!u.def.attack)) && u.post !== e.id && this.room(e) > 0; }
     // Vagón bez plné posádky nikam nejede a kanon ani nestřílí.
     manned(u) { return !u.def.crew || !this.room(u); }
     // Kolik zranění ze střely projde: v okolí vlastního vagónu jen část. Víc vagónů se nesčítá.
@@ -245,6 +245,8 @@
     popCap(p) {
       return Math.min(VV.POP_MAX, this.buildings.reduce((n, b) => n + (b.owner === p && b.progress >= 1 ? b.def.pop : 0), 0));
     }
+    // Kolik to hráče opravdu stojí. Některá země má všechno zadarmo.
+    price(p, cost) { return VV.COUNTRIES[this.players[p].country].free ? {} : cost; }
     canAfford(p, cost) { return Object.keys(cost).every((k) => this.players[p].res[k] >= cost[k]); }
     pay(p, cost, sign = -1) { for (const k in cost) this.players[p].res[k] += sign * cost[k]; }
     rect(e) { return e.kind === 'unit' ? { x: e.x, y: e.y, w: 0 } : { x: e.x, y: e.y, w: e.w }; }
@@ -347,10 +349,9 @@
     // Proč stavba nebo výcvik nejde; null, když jde.
     placeError(type, x, y, owner) {
       if (VV.BUILDINGS[type].fixed) return `${VV.BUILDINGS[type].name} se postavit nedá.`;
-      const only = VV.BUILDINGS[type].country;
-      if (only && only !== this.players[owner].country) return 'Tohle tvoje země stavět neumí.';
+      if (!VV.canBuild(this.players[owner].country, type)) return 'Tohle tvoje země stavět neumí.';
       if (this.townLevel(owner) < (VV.BUILDINGS[type].town || 0)) return `Nejdřív vylepši městské centrum na ${VV.BUILDINGS[type].town}. úroveň.`;
-      if (!this.canAfford(owner, VV.BUILDINGS[type].cost)) return 'Nemáš dost surovin.';
+      if (!this.canAfford(owner, this.price(owner, VV.BUILDINGS[type].cost))) return 'Nemáš dost surovin.';
       if (!this.canPlace(type, x, y, owner)) return 'Tady se stavět nedá.';
       return null;
     }
@@ -362,14 +363,14 @@
       if (this.pop(p) + this.queued(p) >= this.popCap(p)) {
         return this.popCap(p) >= VV.POP_MAX ? 'Dosáhl jsi nejvyššího počtu obyvatel.' : 'Nemáš kde ubytovat další lidi. Postav dům.';
       }
-      if (!this.canAfford(p, VV.UNITS[type].cost)) return 'Nemáš dost surovin.';
+      if (!this.canAfford(p, this.price(p, VV.UNITS[type].cost))) return 'Nemáš dost surovin.';
       return null;
     }
 
     placeBuilding(type, x, y, owner, builders) {
       const def = VV.BUILDINGS[type], error = this.placeError(type, x, y, owner);
       if (error) return { error };
-      this.pay(owner, def.cost);
+      this.pay(owner, this.price(owner, def.cost));
       const old = def.gate && this.ownWall(x, y, owner);
       if (old) { this.byId.delete(old.id); this.buildings.splice(this.buildings.indexOf(old), 1); this.occupy(old, false); }
       const b = this.addBuilding(type, owner, x, y);
@@ -381,7 +382,7 @@
     // Hradby v čáře. Obsazená políčka se přeskočí a staví se, dokud stačí suroviny.
     wallPlan(x0, y0, x1, y1, owner) {
       let left = Infinity;
-      const { cost } = VV.BUILDINGS.wall, { res } = this.players[owner];
+      const cost = this.price(owner, VV.BUILDINGS.wall.cost), { res } = this.players[owner];
       for (const k in cost) left = Math.min(left, Math.floor(res[k] / cost[k]));
       return VV.lineTiles(x0, y0, x1, y1).map((t) => {
         const free = this.canPlace('wall', t.x, t.y, owner);
@@ -396,7 +397,7 @@
       const error = this.wallError(x0, y0, x1, y1, owner);
       if (error) return { error };
       const parts = this.wallPlan(x0, y0, x1, y1, owner).filter((t) => t.ok).map((t) => {
-        this.pay(owner, VV.BUILDINGS.wall.cost);
+        this.pay(owner, this.price(owner, VV.BUILDINGS.wall.cost));
         return this.addBuilding('wall', owner, t.x, t.y);
       });
       if (!builders.some((u) => u.def.worker)) for (const b of parts) b.waiting = true;
@@ -408,13 +409,13 @@
     train(b, type) {
       const error = this.trainError(b, type);
       if (error) return { error };
-      this.pay(b.owner, VV.UNITS[type].cost);
+      this.pay(b.owner, this.price(b.owner, VV.UNITS[type].cost));
       b.queue.push({ type, t: 0 });
       return {};
     }
     cancelTrain(b, i) {
       const [q] = b.queue.splice(i, 1);
-      if (q) this.pay(b.owner, VV.UNITS[q.type].cost, 1);
+      if (q) this.pay(b.owner, this.price(b.owner, VV.UNITS[q.type].cost), 1);
     }
 
     demolish(e) { this.damage(e, 1e9, null); }
@@ -571,7 +572,7 @@
         u.scan = 0;
         return;
       }
-      const reach = Math.max(REACH, u.def.range);
+      const reach = u.def.reach || Math.max(REACH, u.def.range);
       if (this.dist(u, t) <= reach) {
         u.path = null;
         this.lookAt(u, t);
@@ -604,7 +605,12 @@
           x: s.x, y: s.y, z: a.kind === 'building' ? 90 : 18, tx: c.x, ty: c.y, target: t.id, tz: t.kind === 'building' ? 30 : 12,
           t: 0, dur: Math.max(0.12, Math.hypot(c.x - s.x, c.y - s.y) / ({ bullet: 22, ball: 16 }[def.shot] || 10)), dmg, by: a.id, owner: a.owner, shot: def.shot || 'arrow',
         });
-      } else this.damage(t, dmg, a);
+      } else {
+        // Kdo dupe, zraní i nepřátele kolem cíle.
+        const near = def.stomp ? this.units.filter((u) => u !== t && u.owner !== a.owner && u.hp > 0 && !u.post && this.dist(u, t) <= def.stomp.range) : [];
+        this.damage(t, dmg, a);
+        for (const u of near) this.damage(u, Math.max(1, def.attack * def.stomp.part - u.def.armor), a);
+      }
     }
 
     damage(t, dmg, by) {
@@ -646,7 +652,7 @@
       } else {
         this.buildings.splice(this.buildings.indexOf(t), 1);
         this.occupy(t, false);
-        for (const q of t.queue) this.pay(t.owner, VV.UNITS[q.type].cost, 1);
+        for (const q of t.queue) this.pay(t.owner, this.price(t.owner, VV.UNITS[q.type].cost), 1);
         this.cancelUpgrade(t);
         this.corpses.push({ building: t.type, w: t.w, owner: t.owner, x: t.x, y: t.y, t: 0 });
       }
@@ -766,9 +772,9 @@
           if (b.def.becomes) this.rollOut(b);
         }
       } else {
-        const wood = this.players[u.owner].res;
-        if (wood.wood < 1) { this.stop(u); return; }
-        wood.wood -= dt;
+        const { wood = 0 } = this.price(u.owner, { wood: dt });
+        if (wood && this.players[u.owner].res.wood < 1) { this.stop(u); return; }
+        this.pay(u.owner, { wood });
         b.hp = Math.min(b.maxHp, b.hp + 15 * dt);
       }
     }
@@ -846,7 +852,7 @@
 
     // Jednotky se od sebe jemně odtlačují, aby nestály na jednom místě.
     separate(dt) {
-      const us = this.units, bulk = (u) => (u.def.hauler ? 0.2 : u.def.hurl ? 0.4 : u.def.crew ? 0.3 : u.def.mounted ? 0.12 : 0); // kůň a vagón zaberou víc místa
+      const us = this.units, bulk = (u) => (u.def.hauler ? 0.2 : u.def.hurl ? 0.4 : u.def.crew || u.def.huge ? 0.3 : u.def.mounted ? 0.12 : 0); // kůň a vagón zaberou víc místa
       for (let i = 0; i < us.length; i++) for (let j = i + 1; j < us.length; j++) {
         const a = us[i], b = us[j], R = 0.5 + bulk(a) + bulk(b);
         let dx = b.x - a.x, dy = b.y - a.y;
@@ -871,7 +877,7 @@
       if (g === VV.SOLID || (g === VV.FOREST && (this.ground(u.x, u.y) !== VV.FOREST || VV.hitsTrunk(x, y)))) return;
       if (u.act === 'work' || u.act === 'build' || u.act === 'attack') {
         const t = this.byId.get(u.order.target);
-        if (t && VV.rectDist(x, y, this.rect(t)) > Math.max(REACH, u.def.range) - 0.02) return;
+        if (t && VV.rectDist(x, y, this.rect(t)) > (u.def.reach || Math.max(REACH, u.def.range)) - 0.02) return;
       }
       u.x = x; u.y = y;
     }

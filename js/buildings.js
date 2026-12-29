@@ -629,7 +629,7 @@
     flag.push(pole(g, 0.5, top + (k === 'fr' ? 0.03 : k === 'jp' ? 0.36 : 0.42), 0.5, 0.5));
     return flag;
   };
-  DRAW.trebuchet = function (g, st, team, k) { VV.trebuchet.draw(g, k); return []; };
+  DRAW.trebuchet = function (g, st, team, k, variant, country) { VV.trebuchet.draw(g, country); return []; };
   // Padací mříž: visí dolů od vrchu průchodu, otevírá se zkrácením
   let bars = null;
   VV.gateBars = function () {
@@ -651,7 +651,7 @@
     trebuchet: { r: [[0.45, 0.35, 1.55, 1.65, 1.25]], piles: [[1.8, 1.6], [0.45, 1.88]] },
     camp: { r: [[0.24, 0.2, 1.24, 1.2, 0.8]], piles: [[1.65, 1.6], [0.7, 1.7]] },
     lookout: { r: [[0.4, 0.4, 1.6, 1.6, 1.9]], piles: [[1.7, 1.8], [0.5, 1.86]] }, tower: { r: [[0.34, 0.34, 1.66, 1.66, 2.3]], piles: [[1.75, 1.86], [0.5, 1.88]] } };
-  VV.shell = (type, country) => SHELL[type + country] || SHELL[type];
+  VV.shell = (type, country) => SHELL[type + VV.styleOf(country, type)] || SHELL[type];
   function scaffold(type, country, seed) {
     const shell = VV.shell(type, country);
     const g = new Geo(seed), w = VV.BUILDINGS[type].size, wood = '#a77a45', D = 0.15, gap = 0.5, rise = 0.42;
@@ -688,10 +688,10 @@
     g.time = g.time0;
     // Okolí domů dostane na konci místo stavebního materiálu své vybavení, spodek zdí je ušpiněný.
     g.tint = (x, y) => 0.74 + 0.26 * Math.min(1, Math.max(0, y) / 0.3);
-    const flags = DRAW[type](g, STYLE[country], VV.COUNTRIES[country], country, variant), geo = g.build();
+    const k = VV.styleOf(country, type), flags = DRAW[type](g, STYLE[k], VV.COUNTRIES[country], k, variant, country), geo = g.build();
     return (models[key] = { geo, flags, h: geo.boundingBox.max.y });
   };
-  VV.scaffoldModel = (type, country) => { const key = SHELL[type + country] ? type + country : type; return sites[key] || (sites[key] = scaffold(type, country, 5)); };
+  VV.scaffoldModel = (type, country) => { const own = type + VV.styleOf(country, type), key = SHELL[own] ? own : type; return sites[key] || (sites[key] = scaffold(type, country, 5)); };
 
   // Udusaná hlína pod stavbou: do ztracena
   const pads = {};
