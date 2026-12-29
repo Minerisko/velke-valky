@@ -39,10 +39,9 @@
       $('branches').innerHTML = grow(null);
       $('b-skills').hidden = this.empty; $('skills-title').textContent = `Strom vylepšení: ${VV.COUNTRIES[ui.country].name}`;
       for (const el of $('branches').querySelectorAll('.skill')) { this.nodes[el.dataset.skill] = el; VV.portrait(el.querySelector('canvas'), 's', el.dataset.skill, ui.country); }
-      const quiet = (e) => { if (e.detail) e.currentTarget.blur(); }; // po kliknutí nesmí mezerník mačkat tlačítko místo hry
-      ui.on($('b-skills'), 'click', (e) => { this.toggle(); quiet(e); });
+      ui.on($('b-skills'), 'click', () => this.toggle());
       ui.on($('b-skills-close'), 'click', () => this.toggle(false));
-      ui.on($('branches'), 'click', (e) => { const b = e.target.closest('.skill'); if (b) { this.pick(b.dataset.skill); if (e.detail) b.blur(); } });
+      ui.on($('branches'), 'click', (e) => { const b = e.target.closest('.skill'); if (b) this.pick(b.dataset.skill); });
       this.toggle(false);
     }
     get open() { return !$('skills').hidden; }

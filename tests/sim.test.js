@@ -642,7 +642,6 @@ test('městské centrum nejde rozkazem postavit ani zbourat, ostatní budovy ano
 test('každá budova je v nabídce právě v jedné záložce', () => {
   const listed = VV.BUILD_TABS.flatMap((t) => t.list);
   assert.deepEqual([...listed].sort(), Object.keys(VV.BUILDINGS).filter((t) => !VV.BUILDINGS[t].fixed).sort());
-  assert.ok(VV.BUILD_TABS.every((t) => t.list.length <= 7), 'na budovy v záložce je jen 7 kláves');
 });
 
 test('koupený vůz stojí, dokud mu hráč nepřidělí kemp, a pak vozí jen z něj', () => {

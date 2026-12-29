@@ -18,7 +18,7 @@
     <div class="res" title="Zlato (malé číslo: kolik vesničanů ho sbírá)"><i class="i-gold"></i><b id="r-gold">0</b><small id="n-gold">0</small></div>
     <div class="res" id="pop" title="Obyvatelé a jejich limit"><i class="i-pop"></i><b id="r-pop">0/0</b></div>
     <span class="gap"></span>
-    <button id="b-skills" title="Strom vylepšení (T)" aria-expanded="false"><i class="i-skill"></i><span>Vylepšení</span><b id="skill-n"></b></button>
+    <button id="b-skills" title="Strom vylepšení" aria-expanded="false"><i class="i-skill"></i><span>Vylepšení</span><b id="skill-n"></b></button>
     <span id="clock">0:00</span>
     <button id="b-speed" title="Rychlost hry">1×</button>
     <button id="b-pause" title="Pauza (Esc)" aria-label="Pauza">❚❚</button>
@@ -43,8 +43,8 @@
     </div>
     <div id="map">
       <div class="quick">
-        <button id="b-idle" title="Další nečinný vesničan (I)">Nečinní <b id="idle-n">0</b></button>
-        <button id="b-army" title="Označit celé vojsko (M)">Vojsko</button>
+        <button id="b-idle" title="Další nečinný vesničan">Nečinní <b id="idle-n">0</b></button>
+        <button id="b-army" title="Označit celé vojsko">Vojsko</button>
       </div>
       <canvas id="minimap" width="440" height="220"></canvas>
     </div>
@@ -97,13 +97,9 @@
       <dt>Levé tlačítko</dt><dd>označit, tažením označit víc jednotek</dd>
       <dt>Pravé tlačítko</dt><dd>jít, sbírat, stavět, útočit</dd>
       <dt>Šipky, okraj obrazovky</dt><dd>posun mapy, kolečkem přiblížení</dd>
-      <dt>Q W E R D F G</dt><dd>stavba, výcvik a vylepšení podle panelu</dd>
-      <dt>X C V</dt><dd>záložky budov: hospodářství, vojsko, obrana</dd>
+      <dt>Panel dole</dt><dd>stavba, výcvik, vylepšení a rozkazy, všechno kliknutím</dd>
       <dt>Stavba</dt><dd>vyber budovu i místo, pak na staveniště pošli vesničany; označení začnou sami</dd>
-      <dt>A</dt><dd>útočný pochod</dd>
-      <dt>T</dt><dd>strom vylepšení (jen České království)</dd>
-      <dt>H, I, M</dt><dd>centrum, nečinný vesničan, vojsko</dd>
-      <dt>Shift + 1 až 9</dt><dd>uložit skupinu, číslem ji vyvolat</dd>
+      <dt>Esc</dt><dd>zrušit stavbu nebo útok, jinak pauza</dd>
       <dt>Dotyk</dt><dd>ťuknutím označit a poslat, tažením posun, dvěma prsty přiblížení</dd>
     </dl>
     <div class="row"><button id="b-resume" class="big">Pokračovat</button><button id="b-quit">Ukončit hru</button></div>

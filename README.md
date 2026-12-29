@@ -34,7 +34,7 @@ Stáhni repozitář a otevři `index.html` v prohlížeči.
 - Stavba po krocích: výkop, zdi v lešení, krov, krytina, každý kámen a taška zvlášť; u větších budov pracuje jeřáb.
 - Vesničané a vesničanky ve čtyřech podobách pro každou zemi, s nářadím a nákladem.
 - Tři suroviny: jídlo, dřevo a zlato.
-- **Strom vylepšení** (tlačítko nahoře nebo T): každá země má mít vlastní, zatím ho má jen České království. Ostré krumpáče zrychlí těžbu zlata o 5 %. Na ně navazuje Bohatá žíla: za každý vytěžený kus zlata je šance 25 % na další, který z ložiska neubyde. Zkoumá se v městském centru, vždy jedno najednou, a platí pro celou zemi.
+- **Strom vylepšení** (tlačítko nahoře): každá země má mít vlastní, zatím ho má jen České království. Ostré krumpáče zrychlí těžbu zlata o 5 %. Na ně navazuje Bohatá žíla: za každý vytěžený kus zlata je šance 25 % na další, který z ložiska neubyde. Zkoumá se v městském centru, vždy jedno najednou, a platí pro celou zemi.
 - **Hra dvou hráčů přes internet** s lobby: kód hry, jména, výběr země, suroviny na začátku.
 - Počítačový protivník, který hraje podle stejných pravidel.
 - **Kdo přijde o městské centrum, prohrál**, i když mu zbývají jiné budovy a vojsko. Platí to pro hráče i počítač. Centrum má každý jedno od začátku: nové se postavit nedá a vlastní nejde zbourat.
@@ -58,14 +58,9 @@ Hru počítá prohlížeč zakladatele, druhý hráč posílá rozkazy a dostáv
 | Pravé tlačítko | jít, sbírat, stavět, útočit; u budovy nastaví shromaždiště |
 | Šipky, okraj obrazovky, prostřední tlačítko | posun mapy |
 | Kolečko | přiblížení |
-| Q W E R D F G | tlačítka v panelu (stavba, výcvik, vylepšení budovy); označená budova má přednost |
-| X C V | záložky budov: hospodářství, vojsko, obrana |
+| Tlačítka v panelu | stavba, výcvik, vylepšení, útočný pochod, zastavení; jen kliknutím, klávesy nemají |
 | Tažení s vybranými hradbami | postaví hradby v čáře, Shift nechá stavbu hradeb zapnutou |
-| A / S | útočný pochod / zastavit |
-| T | strom vylepšení (jen České království) |
-| H / I / M | městské centrum / nečinný vesničan / celé vojsko |
-| Shift + 1 až 9 | uložit skupinu, samotné číslo ji vyvolá |
-| Esc | pauza a nápověda |
+| Esc | zruší vybranou stavbu nebo útok, jinak pauza a nápověda |
 
 Na dotyku: ťuknutí označí a pošle, tažení posouvá mapu, dva prsty přibližují.
 
