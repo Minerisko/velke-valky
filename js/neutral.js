@@ -33,7 +33,7 @@
     },
     addSite(kind, x, y, owner, rnd) {
       const site = this.sites.length;
-      this.sites.push({ kind: kind.name, x, y, foes: {} }); // foes = do kdy se brání kterému hráči
+      this.sites.push({ kind: kind.name, x, y, foes: {}, wary: {} }); // foes = do kdy se brání kterému hráči, wary = kolikrát u nich jeho kněz neuspěl
       for (const [type, dx, dy] of kind.buildings) {
         const b = this.addBuilding(type, owner, x + dx, y + dy, true);
         b.site = site;
@@ -73,10 +73,14 @@
     // Kdo zaútočí na jednoho, má proti sobě vojáky celé vesnice.
     provoke(t, by) {
       if (!this.isNeutral(t) || by.owner === t.owner) return;
-      this.sites[t.site].foes[by.owner] = this.time + SET.anger;
+      this.rouse(t.site, by, false);
+    },
+    // Vesnice se obrátí proti hráči. everyone = útočí i vesničané, jinak jen vojáci.
+    rouse(site, by, everyone) {
+      this.sites[site].foes[by.owner] = this.time + SET.anger;
       if (!(by.hp > 0)) return;
       for (const u of this.units) {
-        if (u.site !== t.site || !this.isNeutral(u) || u.def.worker || !u.def.attack || u.order.type === 'attack' || this.strayed(u)) continue;
+        if (u.site !== site || !this.isNeutral(u) || (u.def.worker && !everyone) || !u.def.attack || u.order.type === 'attack' || this.strayed(u)) continue;
         this.setOrder(u, { type: 'attack', target: by.id, home: { ...u.home } });
       }
     },
@@ -96,7 +100,7 @@
         if (t) this.setOrder(u, { type: 'convert', target: t.id, site: o.site }); else this.stop(u);
         return;
       }
-      const { range, time } = u.def.converts;
+      const { range, time, chance } = u.def.converts;
       if (this.dist(u, t) > range + (u.act === 'pray' ? 1 : 0)) {
         u.charge = 0;
         if (u.act === 'pray') u.act = 'stand';
@@ -114,7 +118,22 @@
       t.held = this.time + 0.3;
       if (t.order.type === 'move') this.stop(t);
       u.charge = Math.min(1, u.charge + dt / time);
-      if (u.charge >= 1) { u.charge = 0; this.turn(t, u.owner); }
+      if (u.charge < 1) return;
+      u.charge = 0;
+      if (Math.random() < chance) { this.turn(t, u.owner); return; }
+      if ((this.sites[t.site].foes[u.owner] || 0) > this.time) return; // už se bouří
+      const revolt = Math.random() < this.risk(t.site, u.owner);
+      this.sermon(u.owner, t.site, revolt, t.id);
+      if (revolt) this.rouse(t.site, u, true);
+    },
+    // Šance, že po příštím neúspěchu vesnice na kněze zaútočí.
+    risk(site, owner) { return Math.min(SET.waryMax, SET.wary * ((this.sites[site].wary[owner] || 0) + 1)); },
+    // Neúspěšný pokus. Volá se i u připojeného hráče, aby riziko viděl stejně.
+    sermon(owner, site, revolt, target) {
+      const s = this.sites[site];
+      s.wary[owner] = revolt ? 0 : (s.wary[owner] || 0) + 1; // po vzpouře začíná riziko růst znovu od začátku
+      this.sermons.push([owner, site, revolt ? 1 : 0, target]);
+      this.events.push({ type: 'sermon', owner, revolt, target });
     },
     // Jednotka přejde k jinému hráči. Zdraví jí zůstane.
     turn(u, owner) {

@@ -629,6 +629,26 @@
     flag.push(pole(g, 0.5, top + (k === 'fr' ? 0.03 : k === 'jp' ? 0.36 : 0.42), 0.5, 0.5));
     return flag;
   };
+  // Kostel: loď s lomenou střechou, hranolová věž s jehlancem a zlatými kříži
+  DRAW.church = function (g, st, team, k) {
+    const nave = [1.05, 0.95, 2.72, 2.1], tower = [0.32, 1.08, 1.12, 1.88], ap = [1.5, 0.55, 2.3, 0.95], H = 1.15, T = 2.35;
+    const cross = (x, y, z, s) => g.piece(x, y, z, () => { g.box(x, y + 0.2 * s, z, 0.045 * s, 0.42 * s, 0.045 * s, GOLD, { shine: 1, skip: '' }); for (const a of [Math.PI / 4]) g.box(x, y + 0.26 * s, z, 0.26 * s, 0.045 * s, 0.045 * s, GOLD, { shine: 1, skip: '', ry: a }); });
+    paving(g, 3, 31);
+    plinth(g, nave, 0.16, st); plinth(g, tower, 0.16, st);
+    walls(g, ap, 0, 0.8, st, 'plaster', {}); // sakristie vzadu
+    walls(g, nave, 0.15, H - 0.15, st, 'plaster', { front: [win(0.2, 0.2, 0.36, 0.58), win(0.5, 0.2, 0.36, 0.58), win(0.8, 0.2, 0.36, 0.58)], back: [win(0.85, 0.2, 0.36, 0.58)], right: [door(0.5, 0.36, 0.72)] });
+    for (const u of [1.08, 1.6, 2.15, 2.69]) g.piece(u, 0.4, 2.16, () => { g.box(u, 0.36, 2.17, 0.12, 0.72, 0.16, st.stone, { j: 0.06, skip: '' }); g.box(u, 0.76, 2.15, 0.13, 0.09, 0.13, st.trim, { rx: 0.5, skip: '' }); }); // opěráky
+    gable(g, ap, 0.8, 0.3, 'z', st);
+    gable(g, nave, H, 0.82, 'x', st, { eye: true });
+    walls(g, tower, 0.15, T - 0.15, st, 'stone', { front: [door(0.5, 0.3, 0.62), win(0.5, 0.15, 1.02, 0.34), win(0.32, 0.17, 1.76, 0.42), win(0.68, 0.17, 1.76, 0.42)], all: [win(0.32, 0.17, 1.76, 0.42), win(0.68, 0.17, 1.76, 0.42)] });
+    for (const y of [1.5, T]) g.box(0.72, y, 1.48, 0.92, 0.07, 0.92, st.trim, { j: 0.03, skip: '' });
+    spire(g, tower, T + 0.03, 1.25, st, 0.09, false);
+    cross(0.72, T + 1.2, 1.48, 1.15); cross(2.74, H + 0.85, 1.525, 0.75);
+    side(g, 'front', tower, (len) => banner(g, len / 2, 1.42, 0.26, 0.36, team, k));
+    // Živý plot, květiny a lavička u zdi
+    for (const [x, z] of [[1.35, 2.5], [1.6, 2.54], [1.85, 2.5], [2.62, 2.42]]) g.piece(x, 0.1, z, () => { g.rock(x, 0.09, z, 0.13, 0.11, 0.11, '#4f7f35', { d: 1 }); for (let i = 0; i < 4; i++) g.rock(x + Math.cos(i * 1.7) * 0.09, 0.15, z + Math.sin(i * 1.7) * 0.08, 0.022, 0.022, 0.022, i % 2 ? '#f4efe2' : '#d8483f'); });
+    return [pole(g, 0.3, 0, 2.55, 1.25)];
+  };
   DRAW.trebuchet = function (g, st, team, k, variant, country) { VV.trebuchet.draw(g, country); return []; };
   // Padací mříž: visí dolů od vrchu průchodu, otevírá se zkrácením
   let bars = null;
@@ -649,6 +669,7 @@
     townjp: { r: [[0.5, 0.5, 2.5, 2.5, 3.2], [2.86, 0.42, 3.62, 1.18, 1.2], [0.42, 2.86, 1.18, 3.62, 1.2]], piles: [[3.2, 2.7], [3.4, 2], [2.4, 3.3]] },
     wall: { r: [[0.3, 0.3, 0.7, 0.7, 0.6]], piles: [] }, gate: { r: [[0.05, 0.17, 0.95, 0.83, 1.5]], piles: [] },
     trebuchet: { r: [[0.45, 0.35, 1.55, 1.65, 1.25]], piles: [[1.8, 1.6], [0.45, 1.88]] },
+    church: { r: [[1.05, 0.95, 2.72, 2.1, 1.3], [0.32, 1.08, 1.12, 1.88, 2.4]], piles: [[2.3, 2.6], [1.3, 2.6]] },
     camp: { r: [[0.24, 0.2, 1.24, 1.2, 0.8]], piles: [[1.65, 1.6], [0.7, 1.7]] },
     lookout: { r: [[0.4, 0.4, 1.6, 1.6, 1.9]], piles: [[1.7, 1.8], [0.5, 1.86]] }, tower: { r: [[0.34, 0.34, 1.66, 1.66, 2.3]], piles: [[1.75, 1.86], [0.5, 1.88]] } };
   VV.shell = (type, country) => SHELL[type + VV.styleOf(country, type)] || SHELL[type];
@@ -683,7 +704,7 @@
   VV.buildingModel = function (type, country, variant) {
     const key = type + country + (variant === undefined ? '' : variant);
     if (models[key]) return models[key];
-    const g = new Geo(42 + VV.BUILDINGS[type].size), H = { house: 1.9, barracks: 3.4, town: 5, camp: 1.6, lookout: 2.6, tower: 3.8, wall: 1.3, gate: 2.6, trebuchet: 2.2 }[type], done = 9;
+    const g = new Geo(42 + VV.BUILDINGS[type].size), H = { house: 1.9, barracks: 3.4, church: 4.2, town: 5, camp: 1.6, lookout: 2.6, tower: 3.8, wall: 1.3, gate: 2.6, trebuchet: 2.2 }[type], done = 9;
     g.time0 = (y) => [0.08 + 0.8 * Math.min(1, Math.max(0, y) / H) ** (type === 'house' ? 1 : 0.8), done];
     g.time = g.time0;
     // Okolí domů dostane na konci místo stavebního materiálu své vybavení, spodek zdí je ušpiněný.

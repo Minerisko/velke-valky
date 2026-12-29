@@ -69,9 +69,10 @@
     neutral: true, everything: true, looks: { house: 'cz', camp: 'cz' }, gather: {}, trainSpeed: 1,
   } });
   // anger = kolik sekund po posledním zásahu se brání tomu, kdo na ně zaútočil; leash = jak daleko od domova ho pronásledují
+  // wary = o kolik po každém neúspěchu kněze vzroste šance, že na něj celá vesnice zaútočí; waryMax = víc už neroste
   // count = kolik jich je na mapě (polovina blíž ke každému hráči), stock = zásoby v kempu, soldiers = kolik náhodných vojáků
   VV.NEUTRAL = {
-    anger: 20, leash: 14, far: 24, apart: 13,
+    anger: 20, wary: 0.05, waryMax: 0.6, leash: 14, far: 24, apart: 13,
     soldiers: ['pesak', 'cepnik', 'kusnik', 'janicar', 'samuraj', 'harcovnik', 'zved', 'akindzi', 'kibamusa'],
     kinds: [
       { name: 'vesnice', count: 6, buildings: [['house', -4, -3], ['house', 2, -4], ['house', 2, 2], ['camp', -4, 2]], stock: { food: 300, wood: 300, gold: 200 }, units: ['vesnican', 'vesnican', 'vesnican', 'vesnican', 'pesak', 'pesak'], soldiers: 0 },
@@ -85,7 +86,7 @@
   VV.BUILDINGS = {
     town: {
       name: 'Městské centrum', size: 4, hp: 2000, time: 80, pop: 5, vision: 9, fixed: true,
-      trains: ['vesnican', 'vuz', 'priest'], dropoff: true,
+      trains: ['vesnican', 'vuz'], dropoff: true,
       attack: 6, range: 6, reload: 1.6,
       desc: 'Cvičí vesničany a vozy s oslem, odnášejí se sem suroviny a střílí na nepřátele. Kdo o něj přijde, prohrál.',
       upgrade: { name: 'Vylepšit na 2. úroveň', time: 45, cost: { food: 300, wood: 200, gold: 150 }, desc: 'Odemkne stavbu odstřelovací věže.', done: 'Můžeš stavět odstřelovací věže.' },
@@ -106,6 +107,11 @@
       name: 'Kemp', size: 2, hp: 500, time: 16, pop: 0, vision: 5,
       cost: { wood: 60 }, trains: [], dropoff: true, store: true,
       desc: 'Vesničané sem odnášejí suroviny, když je blíž než městské centrum. Utrácet je můžeš, až je odveze vůz s oslem. Kdo kemp dobyje, získá 30 % surovin, které v něm leží.',
+    },
+    church: {
+      name: 'Kostel', size: 3, hp: 900, time: 30, pop: 0, vision: 6, country: 'tt',
+      cost: { wood: 120, gold: 80 }, trains: ['priest'],
+      desc: 'Cvičí kněze, kteří přetahují neutrální jednotky na tvou stranu.',
     },
     // post = dohled, když na věži někdo stojí; prázdná vidí jen kolem sebe
     lookout: {
@@ -141,7 +147,7 @@
 
   // Záložky nabídky budov. Každá budova, která se dá postavit, musí být právě v jedné.
   VV.BUILD_TABS = [
-    { name: 'Hospodářství', icon: 'i-eco', desc: 'Domy a sklady.', list: ['house', 'camp'] },
+    { name: 'Hospodářství', icon: 'i-eco', desc: 'Domy, sklady a kostel.', list: ['house', 'camp', 'church'] },
     { name: 'Vojsko', icon: 'i-war', desc: 'Kasárna a válečné stroje.', list: ['barracks', 'trebuchet'] },
     { name: 'Obrana', icon: 'i-def', desc: 'Hradby, brána a věže.', list: ['wall', 'gate', 'lookout', 'tower'] },
   ];
@@ -164,11 +170,11 @@
       vision: 5, time: 14, cost: { wood: 80 }, siege: 0, hauler: 78, crew: 1, driver: true,
       desc: 'Vozí suroviny z kempu do městského centra. Potřebuje vesničana jako vozku: označ ho a klikni pravým tlačítkem na vůz. Pak vozu stejně přiděl kemp. Je rychlejší než vesničan, uveze 78 surovin a lesem jede pomalu. Kdo ho zničí, získá 65 % nákladu.',
     },
-    // converts = přetahuje neutrální jednotky: na dálku range a jednu za time sekund
+    // converts = přetahuje neutrální jednotky: na dálku range, jeden pokus trvá time sekund a vyjde s pravděpodobností chance
     knez: {
       name: 'Kněz', hp: 35, attack: 0, armor: 0, range: 0, reload: 1, speed: 1.75,
-      vision: 8, time: 18, cost: { gold: 100 }, siege: 0, converts: { range: 4, time: 6 },
-      desc: 'Přetáhne neutrální jednotky na tvou stranu. Označ ho a klikni pravým tlačítkem na neutrální jednotku nebo vesnici, další obyvatele pak přesvědčí sám. Soupeřovy jednotky nepřetáhne a neumí bojovat.',
+      vision: 8, time: 18, cost: { gold: 100 }, siege: 0, converts: { range: 4, time: 4.6, chance: 0.2 },
+      desc: 'Přetáhne neutrální jednotky na tvou stranu. Označ ho a klikni pravým tlačítkem na neutrální jednotku nebo vesnici, pak už zkouší dál sám. Pokus vyjde na 20 % a po každém neúspěchu roste riziko, že na něj obyvatelé zaútočí. Soupeřovy jednotky nepřetáhne a neumí bojovat.',
     },
     pesak: {
       name: 'Pěšák', hp: 55, attack: 7, armor: 1, range: 0, reload: 1.3, speed: 1.9,

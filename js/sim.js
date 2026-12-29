@@ -12,6 +12,7 @@
       this.map = map || VV.createMap(seed);
       // Neutrální obyvatelé jsou další strana ve hře, za kterou nikdo nehraje.
       if (countries.some((c) => VV.COUNTRIES[c].neutrals)) countries = [...countries, 'ne'];
+      this.sermons = []; // neúspěšné pokusy kněží, aby se o nich dozvěděl i druhý hráč
       this.sites = []; // neutrální vesnice, kempy a skupinky, plní je js/neutral.js
       this.viewer = viewer; // hráč, který se na hru dívá
       this.time = 0;
@@ -577,7 +578,7 @@
       if (t && t.post) { o.target = t.post; t = this.byId.get(t.post); u.path = null; } // cíl vylezl na věž: zaútočí na ni
       const lost = t && t.kind === 'unit' && this.dist(u, t) > u.def.vision + 5;
       if (this.strayed(u)) { this.setOrder(u, { type: 'move', ...u.home }); return; }
-      if (!t || t.hp <= 0 || lost || t.owner === u.owner) { // vlastní se z cíle stane, když ho mezitím přetáhne kněz
+      if (!t || t.hp <= 0 || lost || t.owner === u.owner || (this.isNeutral(u) && !this.hostile(u, t))) { // vlastní se z cíle stane, když ho mezitím přetáhne kněz
         const next = o.then || (o.home ? { type: 'amove', x: o.home.x, y: o.home.y } : { type: 'idle' });
         this.setOrder(u, { ...next });
         u.scan = 0;
