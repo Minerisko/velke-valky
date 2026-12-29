@@ -99,7 +99,7 @@ test('hradby zastaví všechny, brána pustí jen vlastní lidi', () => {
 
 test('hradby a brána jdou postavit až na okraj mapy a nedají se tam obejít', () => {
   const N = VV.MAP_SIZE, last = N - 1;
-  for (const [line, from, to] of [[[0, 36, last, 36], [1.5, 40.5], [2, 30]], [[36, 0, 36, last], [40.5, 1.5], [30, 2]], [[last, 36, 0, 36], [69.5, 40.5], [69, 30]], [[36, last, 36, 0], [40.5, 69.5], [30, 69]]]) {
+  for (const [line, from, to] of [[[0, 36, last, 36], [1.5, 40.5], [2, 30]], [[36, 0, 36, last], [40.5, 1.5], [30, 2]], [[last, 36, 0, 36], [N - 2.5, 40.5], [N - 3, 30]], [[36, last, 36, 0], [40.5, N - 2.5], [30, N - 3]]]) {
     const g = belt(0), p = g.players[1]; p.fog.fill(1); p.res.wood = 1000;
     assert.equal(g.placeWall(...line, 1, []).buildings.length, N);
     for (const b of g.buildings) { b.progress = 1; b.hp = b.maxHp; }
@@ -126,12 +126,13 @@ test('šikmé hradby nemají mezi rohy škvíru', () => {
 });
 
 test('útočný pochod i útok na cíl za hradbami hradby prorazí, obyčejný pochod ne', () => {
+  const N = VV.MAP_SIZE;
   for (const how of ['amove', 'attack', 'move']) {
     const g = walled(), us = squad(g, 0, 8, 34.5, 45.5), house = g.addBuilding('house', 1, 35, 20, true);
     if (how === 'attack') for (const u of us) g.attack(u, house); else g.move(us, 36, 21, how === 'amove');
     run(g, 120);
     const walls = g.buildings.filter((b) => b.type === 'wall').length;
-    if (how === 'move') { assert.equal(walls, 72); assert.ok(house.hp === house.maxHp); } else { assert.ok(walls < 72 && walls >= 69, `${how}: ${walls}`); assert.ok(house.hp <= 0, how); }
+    if (how === 'move') { assert.equal(walls, N); assert.ok(house.hp === house.maxHp); } else { assert.ok(walls < N && walls >= N - 3, `${how}: ${walls}`); assert.ok(house.hp <= 0, how); }
   }
 });
 

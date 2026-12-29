@@ -29,7 +29,8 @@
   VV.fbm = (x, y, s) => noise(x, y, s) * 0.6 + noise(x * 2.1, y * 2.1, s + 7) * 0.28 + noise(x * 4.3, y * 4.3, s + 13) * 0.12;
 
   // Levý horní roh městských center; druhý hráč je zrcadlově naproti.
-  VV.STARTS = [{ x: 12, y: 56 }, { x: 56, y: 12 }];
+  const NEAR = Math.round(N / 6), AWAY = N - NEAR - 4;
+  VV.STARTS = [{ x: NEAR, y: AWAY }, { x: AWAY, y: NEAR }];
   const startDist = (x, y) => Math.min(...VV.STARTS.map((s) => Math.hypot(x - s.x - 2, y - s.y - 2)));
 
   // Hladina vody v libovolném bodě; kreslení i průchodnost používají stejnou funkci.
@@ -74,8 +75,8 @@
         patch(type, s.x + 1.5 + (p ? dy : dx), s.y + 1.5 + (p ? dx : dy), count);
       }
     });
-    // Volná krajina: ložiska a lesy.
-    for (let i = 0; i < 16; i++) {
+    // Volná krajina: ložiska a lesy. Ložisek přibývá s plochou mapy.
+    for (let i = 0; i < Math.round((N * N) / 324); i++) {
       const x = 5 + rnd() * (N - 10), y = 5 + rnd() * (N - 10);
       if (startDist(x, y) > 14) patch(i % 2 ? 'gold' : 'food', x, y, 5);
     }
