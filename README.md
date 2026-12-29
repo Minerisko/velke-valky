@@ -21,7 +21,7 @@ Stáhni repozitář a otevři `index.html` v prohlížeči.
   | Japonské císařství | dřevo o 25 % rychleji | Samuraj | Kibamuša (nejlevnější) |
 
 - **Budovy**: Městské centrum (vesničané, sklad surovin, obrana), Dům (+5 obyvatel), Kasárna (vojáci).
-- **Stavění**: nabídka budov je v panelu pořád, i když nikdo není označený. Bez označených vesničanů vznikne jen staveniště a čeká, až na něj někoho pošleš pravým tlačítkem. Označení vesničané začnou stavět sami.
+- **Stavění**: nabídka budov má záložky Hospodářství, Vojsko a Obrana a je v panelu pořád, i když nikdo není označený. Bez označených vesničanů vznikne jen staveniště a čeká, až na něj někoho pošleš pravým tlačítkem. Označení vesničané začnou stavět sami.
 - **Hradby a brána**: hradby se stavějí tažením po mapě a samy se napojí. Brána pouští jen vlastní lidi a dá se vsadit i do hotových hradeb. Vojáci v útočném pochodu hradby prorazí, jen když jim stojí v cestě.
 - **Pozorovací věž**: pošli na ni pravým tlačítkem jednoho vojáka nebo vesničana a uvidíš daleko do okolí. Prázdná nevidí skoro nic. Hlídka je nahoře v bezpečí, dolů sleze tlačítkem nebo jakýmkoliv rozkazem.
 - **Druhá úroveň městského centra** (300 jídla, 200 dřeva, 150 zlata) odemkne **odstřelovací věž**, která sama střílí na nepřátele.
@@ -56,6 +56,7 @@ Hru počítá prohlížeč zakladatele, druhý hráč posílá rozkazy a dostáv
 | Šipky, okraj obrazovky, prostřední tlačítko | posun mapy |
 | Kolečko | přiblížení |
 | Q W E R D F G | tlačítka v panelu (stavba, výcvik, vylepšení budovy); označená budova má přednost |
+| X C V | záložky budov: hospodářství, vojsko, obrana |
 | Tažení s vybranými hradbami | postaví hradby v čáře, Shift nechá stavbu hradeb zapnutou |
 | A / S | útočný pochod / zastavit |
 | T | strom vylepšení |
