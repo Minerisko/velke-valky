@@ -21,12 +21,13 @@
       this.timer = 1;
       const g = this.game, id = this.id;
       const workers = g.units.filter((u) => u.owner === id && u.def.worker);
-      const army = g.units.filter((u) => u.owner === id && !u.def.worker && !u.post);
+      const army = g.units.filter((u) => u.owner === id && !u.def.worker && !u.def.hauler && !u.post);
       const mine = g.buildings.filter((b) => b.owner === id);
       const town = mine.find((b) => b.type === 'town' && b.progress >= 1);
       const barracks = mine.filter((b) => b.type === 'barracks');
       this.economy(workers, town, barracks);
       this.construct(workers, mine, town, barracks);
+      this.carts(mine);
       this.study(workers, barracks, town);
       this.recruit(workers, town, barracks);
       this.fight(army);
@@ -40,7 +41,7 @@
       const pick = () => Object.keys(want).filter((k) => want[k]).sort((a, b) => have[a] / want[a] - have[b] / want[b]);
       const send = (u) => {
         for (const res of pick()) {
-          const r = g.nearestResource(town ? g.center(town) : u, res);
+          const r = this.source(res, u);
           if (r) { g.gather(u, r); have[res]++; return; }
         }
       };
@@ -49,8 +50,36 @@
       const order = pick(), low = order[0], high = order[order.length - 1];
       if (have[high] - want[high] * workers.length > 1.5) {
         const u = workers.find((w) => w.order.type === 'gather' && w.order.res === high && !w.carry);
-        const r = u && g.nearestResource(town ? g.center(town) : u, low);
+        const r = u && this.source(low, u);
         if (r) g.gather(u, r);
+      }
+    }
+
+    // Nejvýhodnější zdroj: co nejblíž k centru nebo kempu, kam se suroviny odnášejí.
+    source(res, u) {
+      const g = this.game, drops = g.buildings.filter((b) => b.owner === this.id && b.def.dropoff && b.progress >= 1);
+      let best = null, bd = Infinity;
+      for (const c of drops.length ? drops.map((b) => g.center(b)) : [u]) { const r = g.nearestResource(c, res), d = r ? g.dist(c, r) : Infinity; if (d < bd) { bd = d; best = r; } }
+      return best;
+    }
+    // Místo pro kemp u suroviny, ke které to mají vesničané daleko. Null, když není potřeba.
+    campSpot() {
+      const g = this.game;
+      for (const res of ['wood', 'gold', 'food']) {
+        const r = this.source(res), drops = g.buildings.filter((b) => b.owner === this.id && b.def.dropoff);
+        if (!r || drops.some((b) => g.dist({ x: r.x + 0.5, y: r.y + 0.5 }, b) < 7)) continue;
+        const spot = this.findSpot('camp', g.center(r), 2.5, 6);
+        if (spot) return spot;
+      }
+      return null;
+    }
+    // Každý kemp potřebuje svůj vůz, jinak by v něm suroviny zůstaly ležet. Když se hromadí, přidá další.
+    carts(mine) {
+      const g = this.game, carts = g.units.filter((u) => u.owner === this.id && u.def.hauler);
+      for (const camp of mine) {
+        if (!camp.def.store || camp.progress < 1 || camp.queue.length || carts.filter((u) => u.order.type === 'haul' && u.order.target === camp.id).length >= Math.min(3, 1 + Math.floor(VV.total(camp.store) / 150))) continue;
+        const idle = carts.find((u) => u.order.type === 'idle');
+        if (idle) g.haul(idle, camp); else g.train(camp, 'vuz');
       }
     }
 
@@ -63,14 +92,15 @@
         return;
       }
       const cap = g.popCap(id), pop = g.pop(id) + g.queued(id);
-      let type = null;
+      let type = null, spot = null;
       if (!town) type = 'town';
       else if (cap - pop <= 2 && cap < VV.POP_MAX) type = 'house';
       else if (!barracks.length && workers.length >= 7) type = 'barracks';
       else if (barracks.length === 1 && workers.length >= 14) type = 'barracks';
+      else if (barracks.length && workers.length >= 9 && mine.filter((b) => b.def.store).length < 3 && (spot = this.campSpot())) type = 'camp';
       else if (g.townLevel(id) >= 2 && mine.filter((b) => b.type === 'tower').length < 2) type = 'tower';
       if (!type || !g.canAfford(id, VV.BUILDINGS[type].cost)) return;
-      const spot = this.findSpot(type, g.center(town || mine[0] || workers[0]));
+      spot = spot || this.findSpot(type, g.center(town || mine[0] || workers[0]));
       if (!spot) return;
       const c = { x: spot.x + 1, y: spot.y + 1 };
       const crew = [...workers].sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y)).slice(0, type === 'house' ? 1 : 2);
@@ -80,12 +110,12 @@
     closest(list, e) { return this.game.nearest(list, this.game.center(e), () => true); }
 
     // Volné místo s jedním políčkem uličky kolem, aby si AI nezastavěla cestu.
-    findSpot(type, c) {
+    findSpot(type, c, ring = 6.5, max = 9) {
       const g = this.game, w = VV.BUILDINGS[type].size, N = VV.MAP_SIZE;
       let best = null, bd = Infinity;
       for (let y = 2; y < N - w - 2; y++) for (let x = 2; x < N - w - 2; x++) {
-        const d = Math.abs(Math.hypot(x + w / 2 - c.x, y + w / 2 - c.y) - 6.5);
-        if (d >= bd || d > 9 || !g.canPlace(type, x, y, this.id)) continue;
+        const d = Math.abs(Math.hypot(x + w / 2 - c.x, y + w / 2 - c.y) - ring);
+        if (d >= bd || d > max || !g.canPlace(type, x, y, this.id)) continue;
         let free = true;
         for (let j = y - 1; j <= y + w && free; j++) for (let i = x - 1; i <= x + w; i++) if (g.blocked[j * N + i]) { free = false; break; }
         if (free) { bd = d; best = { x, y }; }

@@ -6,6 +6,8 @@
   VV.POP_MAX = 60;
   VV.CARRY_MAX = 10;
   VV.FOREST_SPEED = 0.5; // rychlost chůze mezi stromy proti volné zemi
+  VV.HAUL_WAIT = 8;      // jak dlouho vůz v kempu čeká, jestli se ještě nenaloží víc
+  VV.LOOT = { camp: 0.3, cart: 0.65 }; // kolik surovin získá, kdo dobyje kemp nebo zničí naložený vůz
   VV.START = { food: 200, wood: 200, gold: 100 };
 
   VV.RES = {
@@ -69,6 +71,12 @@
       desc: 'Cvičí pěšáky, jezdce a zvláštní jednotku tvé země.',
       upgrade: { name: 'Vylepšit na 2. úroveň', time: 40, cost: { food: 200, wood: 150, gold: 100 }, },
     },
+    // store = odložené suroviny tu zůstanou ležet, utrácet jdou, až je vůz doveze do městského centra
+    camp: {
+      name: 'Kemp', size: 2, hp: 500, time: 16, pop: 0, vision: 5,
+      cost: { wood: 60 }, trains: ['vuz'], dropoff: true, store: true,
+      desc: 'Vesničané sem odnášejí suroviny, když je blíž než městské centrum. Utrácet je můžeš, až je odveze vůz s oslem. Kdo kemp dobyje, získá 30 % surovin, které v něm leží.',
+    },
     // post = dohled, když na věži někdo stojí; prázdná vidí jen kolem sebe
     lookout: {
       name: 'Pozorovací věž', size: 2, hp: 450, time: 20, pop: 0, vision: 2, post: 14,
@@ -106,6 +114,12 @@
       name: 'Vesničan', hp: 30, attack: 3, armor: 0, range: 0, reload: 1.5, speed: 1.9,
       vision: 5, time: 12, cost: { food: 50 }, siege: 1, worker: true,
       desc: 'Sbírá suroviny, staví a opravuje.',
+    },
+    // hauler = kolik surovin uveze z kempu
+    vuz: {
+      name: 'Vůz s oslem', hp: 80, attack: 0, armor: 0, range: 0, reload: 1, speed: 2.5,
+      vision: 5, time: 14, cost: { wood: 80 }, siege: 0, hauler: 60,
+      desc: 'Sám vozí suroviny z kempu do městského centra. Je rychlejší než vesničan a uveze 60 surovin. Lesem neprojede. Kdo ho zničí, získá 65 % nákladu.',
     },
     pesak: {
       name: 'Pěšák', hp: 55, attack: 7, armor: 1, range: 0, reload: 1.3, speed: 1.9,

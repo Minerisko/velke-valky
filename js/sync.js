@@ -4,8 +4,9 @@
   'use strict';
   const UNIT = Object.keys(VV.UNITS), BUILDING = Object.keys(VV.BUILDINGS), RES = Object.keys(VV.RES), SKILL = Object.keys(VV.SKILLS);
   const ACT = ['stand', 'walk', 'attack', 'work', 'build'];
-  const ORDER = ['idle', 'move', 'amove', 'attack', 'gather', 'build', 'enter', 'guard'];
+  const ORDER = ['idle', 'move', 'amove', 'attack', 'gather', 'build', 'enter', 'guard', 'haul'];
   const r2 = (v) => Math.round(v * 100) / 100;
+  const goods = (g) => (g ? RES.map((k) => r2(g[k])) : 0), unpackGoods = (l) => Object.fromEntries(RES.map((k, i) => [k, l[i]]));
   const r3 = (v) => Math.round(v * 1000) / 1000;
 
   VV.packMap = (map) => ({ seed: map.seed, res: map.res.map((r) => [RES.indexOf(r.type), r.x, r.y, r.variant]) });
@@ -19,18 +20,19 @@
     constructor(game, to) {
       this.game = game; this.to = to; // to = hráč, kterému se posílá
       this.sent = new Map(); // id -> naposledy poslaný řádek
+      this.loots = 0; // kolik záznamů o kořisti už odešlo
       for (const r of game.resources) this.sent.set(r.id, String(VV.RES[r.res].amount));
     }
 
     unit(u) {
       const o = u.order;
       return [u.id, UNIT.indexOf(u.type), u.owner, r2(u.x), r2(u.y), r2(u.hp), r2(u.face), ACT.indexOf(u.act), u.strikes || 0,
-        ORDER.indexOf(o.type), o.type === 'gather' ? RES.indexOf(o.res) : -1, u.carry ? RES.indexOf(u.carry.res) : -1, u.carry ? Math.floor(u.carry.n) : 0, u.post || 0];
+        ORDER.indexOf(o.type), o.type === 'gather' ? RES.indexOf(o.res) : -1, u.carry ? RES.indexOf(u.carry.res) : -1, u.carry ? Math.floor(u.carry.n) : 0, u.post || 0, goods(u.load)];
     }
     building(b) {
       const mine = b.owner === this.to;
       return [b.id, BUILDING.indexOf(b.type), b.owner, b.x, b.y, r2(b.hp), b.progress >= 1 ? 1 : Math.min(0.999, r3(b.progress)),
-        mine ? b.queue.map((q) => [UNIT.indexOf(q.type), r2(q.t)]) : [], mine && b.rally ? [r2(b.rally.x), r2(b.rally.y)] : 0, b.level, b.up === null ? -1 : r3(b.up)];
+        mine ? b.queue.map((q) => [UNIT.indexOf(q.type), r2(q.t)]) : [], mine && b.rally ? [r2(b.rally.x), r2(b.rally.y)] : 0, b.level, b.up === null ? -1 : r3(b.up), goods(b.store)];
     }
 
     // Vše, co se změnilo od minula.
@@ -45,8 +47,9 @@
         res: RES.map((k) => r2(p.res[k])), stats: { ...p.stats },
         skills: g.players.map((q) => [...q.skills].map((id) => SKILL.indexOf(id))), study: p.study ? [SKILL.indexOf(p.study.id), r3(p.study.t)] : 0,
         b: changed(g.buildings, (b) => this.building(b)), u: changed(g.units, (u) => this.unit(u)),
-        r: [], gone: [], shots: [],
+        r: [], gone: [], shots: [], loot: g.loots.slice(this.loots),
       };
+      this.loots = g.loots.length;
       for (const r of g.resources) { const n = Math.ceil(r.amount), s = String(n); if (this.sent.get(r.id) !== s) { this.sent.set(r.id, s); msg.r.push([r.id, n]); } }
       for (const id of this.sent.keys()) if (!g.byId.has(id)) { this.sent.delete(id); msg.gone.push(id); }
       for (const s of g.projectiles) if (!s.sent) { s.sent = true; msg.shots.push([r2(s.x), r2(s.y), s.z, r2(s.tx), r2(s.ty), s.tz, s.target, r3(s.dur), s.shot === 'bullet' ? 1 : 0]); }
@@ -115,6 +118,7 @@
       for (const r of m.u) this.applyUnit(r);
       for (const [id, n] of m.r) { const r = this.byId.get(id); if (r) r.amount = n; }
       for (const [x, y, z, tx, ty, tz, target, dur, shot] of m.shots) this.projectiles.push({ x, y, z, tx, ty, tz, target, dur, t: 0, shot: shot ? 'bullet' : 'arrow' });
+      for (const [owner, from, ...got] of m.loot) this.events.push({ type: 'loot', owner, from, got: unpackGoods(got) });
       if (m.winner !== null && this.winner === null) { this.winner = m.winner; this.events.push({ type: 'end', winner: m.winner }); }
     }
 
@@ -130,7 +134,7 @@
       e.hp = hp;
     }
 
-    applyUnit([id, type, owner, x, y, hp, face, act, strikes, order, res, carry, n, post]) {
+    applyUnit([id, type, owner, x, y, hp, face, act, strikes, order, res, carry, n, post, load]) {
       let u = this.byId.get(id);
       if (!u) { this.nextId = id; u = this.addUnit(UNIT[type], owner, x, y); }
       u.x = x; u.y = y; u.face = face;
@@ -140,9 +144,10 @@
       u.strikes = strikes;
       u.order = { type: ORDER[order], res: RES[res] };
       u.carry = carry < 0 ? null : { res: RES[carry], n };
+      if (load) u.load = unpackGoods(load);
     }
 
-    applyBuilding([id, type, owner, x, y, hp, progress, queue, rally, level, up]) {
+    applyBuilding([id, type, owner, x, y, hp, progress, queue, rally, level, up, store]) {
       let b = this.byId.get(id);
       const fresh = !b;
       // Brána postavená místo hradby: stará hradba se nezřítila, jen ji vystřídala.
@@ -152,6 +157,7 @@
       b.progress = progress;
       if (b.level !== level) { b.level = level; if (!fresh) this.events.push({ type: 'level', owner, building: b }); }
       b.up = up < 0 ? null : up;
+      if (store) b.store = unpackGoods(store);
       this.hurt(b, hp);
       b.queue = queue.map(([t, k]) => ({ type: UNIT[t], t: k }));
       b.rally = rally ? { x: rally[0], y: rally[1], target: 0 } : null;

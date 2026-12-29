@@ -4,6 +4,8 @@
   const N = VV.MAP_SIZE;
   const REACH = 0.95; // na jakou vzdálenost dosáhne ruka nebo meč
   const STEP = 0.05;
+  const EMPTY = () => Object.fromEntries(Object.keys(VV.RES).map((k) => [k, 0]));
+  VV.total = (load) => Object.values(load).reduce((n, v) => n + v, 0);
 
   class Game {
     constructor({ countries, seed = 1, map = null, viewer = 0, wealth = 1 }) {
@@ -21,6 +23,7 @@
       this.walk = countries.map(() => Uint8Array.from(this.map.water)); // průchodnost pro každého hráče: vlastní brána je volná
       this.projectiles = [];
       this.corpses = [];
+      this.loots = []; // všechna získaná kořist, aby se o ní dozvěděl i druhý hráč
       this.events = [];
       this.winner = null;
       this.players = countries.map((country, id) => ({
@@ -59,6 +62,7 @@
         kind: 'unit', type, owner, x, y, px: x, py: y, hp: def.hp, maxHp: def.hp, def,
         order: { type: 'idle' }, path: null, carry: null, cd: 0, scan: Math.random() * 0.5, face: Math.PI / 2, act: 'stand', actT: 0,
       });
+      if (def.hauler) u.load = EMPTY();
       this.units.push(u);
       return u;
     }
@@ -70,6 +74,7 @@
         progress: done ? 1 : 0, queue: [], rally: null, cd: 0, seen: false, hitT: -99,
         level: 1, up: null, // úroveň budovy a postup jejího vylepšování 0..1
       });
+      if (def.store) b.store = EMPTY();
       this.buildings.push(b);
       this.occupy(b);
       return b;
@@ -99,7 +104,7 @@
       }
       return (table[type] = def);
     }
-    unitDef(owner, type) { const d = VV.UNITS[type]; return this.improved(owner, 'units', type, d, (who) => (who === 'worker') === !!d.worker); }
+    unitDef(owner, type) { const d = VV.UNITS[type]; return this.improved(owner, 'units', type, d, (who) => (who === 'worker' ? !!d.worker : !d.worker && !d.hauler)); }
     buildingDef(owner, type) { const d = VV.BUILDINGS[type]; return this.improved(owner, 'buildings', type, d, (who) => who === 'all' || !!d.attack); }
 
     hasTown(p) { return this.buildings.some((b) => b.owner === p && b.type === 'town' && b.progress >= 1); }
@@ -159,7 +164,7 @@
     crewOf(e) { return this.units.filter((u) => u.post === e.id); }
     crew(b) { return (b.def.post && this.units.find((u) => u.post === b.id)) || null; }
     room(e) { return e.kind === 'resource' || (e.kind === 'building' && e.progress < 1) ? 0 : Math.max(0, (e.kind === 'unit' ? e.def.crew || 0 : e.def.post ? 1 : 0) - this.crewOf(e).length); }
-    canEnter(u, e) { return e.owner === u.owner && !u.def.crew && u.post !== e.id && this.room(e) > 0; }
+    canEnter(u, e) { return e.owner === u.owner && !u.def.crew && !u.def.hauler && u.post !== e.id && this.room(e) > 0; }
     // Vagón bez plné posádky nikam nejede.
     manned(u) { return !u.def.crew || !this.room(u); }
     // Kolik zranění ze střely projde: v okolí vlastního vagónu jen část. Víc vagónů se nesčítá.
@@ -256,8 +261,14 @@
       if (!u.def.worker) return;
       this.setOrder(u, { type: 'gather', target: r.id, res: r.res, x: r.x, y: r.y, state: 'go' });
     }
-    returnCargo(u) {
-      if (u.carry) this.setOrder(u, { type: 'gather', target: 0, res: u.carry.res, x: u.x, y: u.y, state: 'return', once: true });
+    // drop = budova, kterou hráč vybral; jinak se nese do nejbližší
+    returnCargo(u, drop) {
+      if (u.carry) this.setOrder(u, { type: 'gather', target: 0, res: u.carry.res, x: u.x, y: u.y, state: 'return', once: true, drop: drop ? drop.id : 0 });
+    }
+    // Vůz: do kempu jede nakládat, do městského centra vyložit. Potom jezdí mezi nimi sám.
+    haul(u, b) {
+      this.setOrder(u, b.def.store ? { type: 'haul', target: b.id, state: 'load', wait: 0 } : { type: 'haul', target: u.camp || 0, drop: b.id, state: 'unload', wait: 0 });
+      if (b.def.store) u.camp = b.id;
     }
     attack(u, target) { this.setOrder(u, { type: 'attack', target: target.id }); }
     build(u, b) {
@@ -278,11 +289,12 @@
       for (const u of units) {
         if (u === target || (u.post && u.post === target.id)) continue;
         if (guards.includes(u)) { this.setOrder(u, { type: 'enter', target: target.id }); continue; }
-        if (target.kind === 'resource') {
+        if (u.def.hauler && target.owner === u.owner && target.kind === 'building' && target.def.dropoff && target.progress >= 1) this.haul(u, target);
+        else if (target.kind === 'resource') {
           if (u.def.worker) this.gather(u, target); else this.move([u], target.x + 0.5, target.y + 0.5);
         } else if (target.owner !== u.owner && u.def.attack) this.attack(u, target);
         else if (target.kind === 'building' && u.def.worker && (target.progress < 1 || (target.hp < target.maxHp && !(u.carry && target.def.dropoff)))) this.build(u, target);
-        else if (target.kind === 'building' && u.carry && target.def.dropoff) this.returnCargo(u);
+        else if (target.kind === 'building' && u.carry && target.def.dropoff) this.returnCargo(u, target);
         else this.move([u], from.x, from.y);
       }
     }
@@ -403,7 +415,7 @@
     groundFor(u, x = u.x, y = u.y) { return this.walk[u.owner][Math.floor(y) * N + Math.floor(x)]; }
 
     goTo(u, r, reach) {
-      const walk = this.walk[u.owner], res = VV.findPath(u.def.crew ? walk.map((v) => (v === VV.FOREST ? VV.SOLID : v)) : walk, u.x, u.y, r, reach); // vagón mezi stromy neprojede
+      const walk = this.walk[u.owner], res = VV.findPath(u.def.crew || u.def.hauler ? walk.map((v) => (v === VV.FOREST ? VV.SOLID : v)) : walk, u.x, u.y, r, reach); // vagón ani vůz mezi stromy neprojede
       u.path = res.path;
       // Políčko je dost blízko, jen jednotka stojí na jeho vzdáleném okraji: popojde doprostřed.
       if (res.reached && reach && !u.path.length && this.ground(u.x, u.y) !== VV.FOREST) u.path.push({ x: Math.floor(u.x) + 0.5, y: Math.floor(u.y) + 0.5 });
@@ -494,6 +506,7 @@
         case 'attack': this.updateAttack(u, o, dt); break;
         case 'gather': this.updateGather(u, o, dt); break;
         case 'build': this.updateBuild(u, o, dt); break;
+        case 'haul': this.updateHaul(u, o, dt); break;
         case 'enter': this.updateEnter(u, o, dt); break;
         case 'guard': u.act = 'stand'; break;
       }
@@ -562,13 +575,25 @@
       }
     }
 
+    // Kořist: kdo dobyje kemp nebo zničí vůz, získá část surovin, které tam byly.
+    loot(t, owner) {
+      const goods = t.store || t.load;
+      if (!goods || owner === t.owner) return;
+      const from = t.store ? 'camp' : 'cart', got = {};
+      for (const k in goods) got[k] = Math.round(goods[k] * VV.LOOT[from]);
+      if (!VV.total(got)) return;
+      this.pay(owner, got, 1);
+      this.loots.push([owner, from, ...Object.values(got)]);
+      this.events.push({ type: 'loot', owner, from, got });
+    }
+
     kill(t, by) {
       this.byId.delete(t.id);
-      if (by) this.players[by.owner].stats.killed++;
+      if (by) { this.players[by.owner].stats.killed++; this.loot(t, by.owner); }
       for (const u of this.units) if (u.post === t.id) { u.post = 0; this.setOrder(u, { type: 'idle' }); } // hlídka pád věže a posádka zkázu vagónu přežije
       if (t.kind === 'unit') {
         this.units.splice(this.units.indexOf(t), 1);
-        this.corpses.push({ id: t.id, type: t.type, owner: t.owner, x: t.x, y: t.y, face: t.face, t: 0 });
+        this.corpses.push({ id: t.id, type: t.type, owner: t.owner, x: t.x, y: t.y, face: t.face, load: t.load, t: 0 });
       } else {
         this.buildings.splice(this.buildings.indexOf(t), 1);
         this.occupy(t, false);
@@ -581,10 +606,10 @@
     updateGather(u, o, dt) {
       const p = this.players[u.owner];
       if (o.state === 'return') {
-        const drop = this.nearest(this.buildings, u, (b) => b.owner === u.owner && b.def.dropoff && b.progress >= 1);
+        const usable = (b) => !!b && b.owner === u.owner && b.def.dropoff && b.progress >= 1, chosen = this.byId.get(o.drop), drop = usable(chosen) ? chosen : this.nearest(this.buildings, u, usable);
         if (!drop || !u.carry) { this.stop(u); return; }
         if (this.dist(u, drop) <= REACH) {
-          p.res[u.carry.res] += u.carry.n;
+          (drop.store || p.res)[u.carry.res] += u.carry.n;
           p.stats.gathered += u.carry.n;
           u.carry = null; u.path = null;
           if (o.once) { this.stop(u); return; }
@@ -628,6 +653,36 @@
         }
       }
       this.follow(u, dt);
+    }
+
+    updateHaul(u, o, dt) {
+      const ready = (b, store) => !!b && b.owner === u.owner && b.def.dropoff && !!b.def.store === store && b.progress >= 1;
+      const pick = (id, store) => { const b = this.byId.get(id); return ready(b, store) ? b : this.nearest(this.buildings, u, (x) => ready(x, store)); };
+      const loading = o.state === 'load', b = pick(loading ? o.target : o.drop, loading);
+      if (!b) {
+        // Kemp je pryč: co veze, to ještě doručí.
+        if (loading && VV.total(u.load) >= 1) { o.state = 'unload'; u.path = null; } else this.stop(u);
+        return;
+      }
+      if (loading ? o.target !== b.id : o.drop !== b.id) { if (loading) o.target = u.camp = b.id; else o.drop = b.id; u.path = null; }
+      if (this.dist(u, b) > REACH) {
+        if (!u.path && !this.goTo(u, this.rect(b), 0.75) && !u.path.length) { this.stop(u); return; }
+        this.follow(u, dt);
+        return;
+      }
+      u.path = null; u.act = 'stand';
+      if (!loading) {
+        this.pay(u.owner, u.load, 1);
+        u.load = EMPTY(); o.state = 'load'; o.wait = 0; o.drop = 0;
+        return;
+      }
+      for (const k of Object.keys(b.store).sort((x, y) => b.store[y] - b.store[x])) {
+        const n = Math.min(b.store[k], Math.max(0, u.def.hauler - VV.total(u.load)));
+        b.store[k] -= n; u.load[k] += n;
+      }
+      const n = VV.total(u.load);
+      o.wait = n < 1 ? 0 : o.wait + dt;
+      if (n >= u.def.hauler - 0.001 || o.wait >= VV.HAUL_WAIT) o.state = 'unload';
     }
 
     retarget(u, o, r) { o.target = r.id; o.x = r.x; o.y = r.y; u.path = null; }
@@ -680,7 +735,7 @@
       const p = this.players[b.owner];
       if (b.queue.length) {
         const q = b.queue[0], def = VV.UNITS[q.type];
-        q.t += (dt / def.time) * (def.worker ? 1 : VV.COUNTRIES[p.country].trainSpeed * p.mods.train);
+        q.t += (dt / def.time) * (def.worker || def.hauler ? 1 : VV.COUNTRIES[p.country].trainSpeed * p.mods.train);
         if (q.t >= 1) {
           if (this.pop(b.owner) < this.popCap(b.owner)) { b.queue.shift(); this.spawn(b, q.type); } else q.t = 1;
         }
@@ -717,7 +772,8 @@
       const best = this.freeSpot(b, b.rally || { x: b.x + b.w + 1, y: b.y + b.w + 1 }) || this.center(b);
       const u = this.addUnit(type, b.owner, best.x, best.y);
       this.players[b.owner].stats.trained++;
-      if (b.rally) {
+      if (b.def.store) this.haul(u, b);
+      else if (b.rally) {
         const t = b.rally.target && this.byId.get(b.rally.target);
         if (t && t.kind === 'resource' && u.def.worker) this.gather(u, t);
         else this.move([u], b.rally.x, b.rally.y);
@@ -737,7 +793,7 @@
 
     // Jednotky se od sebe jemně odtlačují, aby nestály na jednom místě.
     separate(dt) {
-      const us = this.units, bulk = (u) => (u.def.crew ? 0.3 : u.def.mounted ? 0.12 : 0); // kůň a vagón zaberou víc místa
+      const us = this.units, bulk = (u) => (u.def.crew ? 0.3 : u.def.hauler ? 0.2 : u.def.mounted ? 0.12 : 0); // kůň a vagón zaberou víc místa
       for (let i = 0; i < us.length; i++) for (let j = i + 1; j < us.length; j++) {
         const a = us[i], b = us[j], R = 0.5 + bulk(a) + bulk(b);
         let dx = b.x - a.x, dy = b.y - a.y;
