@@ -188,10 +188,10 @@
 
   // Kanon: kosti 0 = lafeta, 1 a 2 = kola, 3 = hlaveň (počátek v čepech), 4 nic. Míří ve směru x, obsluha drží madlo vzadu.
   const GUN = { x: 5, y: 14.6, wheel: 8.6, z: 8.4 };
-  function lily(g, x, y, z, k) { // zlatá lilie v rovině xy
-    g.plate([[0, 3], [0.9, 1.2], [0.5, -0.6], [0.5, -2.6], [-0.5, -2.6], [-0.5, -0.6], [-0.9, 1.2]].map(([a, b]) => [x + a * k, y + b * k]).reverse(), z, z + 0.3, GOLD, { shine: 0.7 });
-    for (const s of [-1, 1]) g.rod([x + 0.4 * s * k, y - 0.8 * k, z + 0.2], [x + 2 * s * k, y + 1.1 * k, z + 0.2], 0.42 * k, GOLD, { r1: 0.25 * k, shine: 0.7 });
-    g.box(x, y - 0.9 * k, z + 0.2, 2.6 * k, 0.6 * k, 0.4, GOLD, { skip: '', shine: 0.7 });
+  function crescent(g, x, y, z, k) { // zlatý půlměsíc s hvězdou v rovině xy
+    const arc = (cx, r, a, up) => Array.from({ length: 13 }, (_, i) => { const t = a + ((Math.PI * 2 - 2 * a) * (up ? i : 12 - i)) / 12; return [x + (cx + Math.cos(t) * r) * k, y + Math.sin(t) * r * k]; });
+    g.plate([...arc(0, 2.7, 0.75, true), ...arc(0.9, 2.12, 1.05, false).slice(1, -1)], z, z + 0.3, GOLD, { shine: 0.7 });
+    for (let i = 0; i < 3; i++) g.box(x + 1.5 * k, y, z + 0.2, 1.9 * k, 0.45 * k, 0.4, GOLD, { skip: '', rz: (i * Math.PI) / 3, shine: 0.7 });
   }
   function cannonModel(country) {
     const g = new Geo(23), team = VV.COUNTRIES[country], wood = '#7d5531', dark = '#50351f', iron = '#5d656b', bronze = '#b5803a', deep = '#8a5d28';
@@ -201,7 +201,7 @@
       g.in(0, 0, 4.6 * s, s > 0 ? 0 : Math.PI, () => {
         const f = (p) => p.map(([x, y]) => [x * s, y]), side = f([[13, 8.4], [12, 15], [3, 15.4], [-8, 11.4], [-19, 5.6], [-19, 2.6], [-6, 5.4]]);
         g.plate(s > 0 ? side.reverse() : side, -0.8, 0.6, team.color);
-        lily(g, 9 * s, 11.4, 0.6, 0.85); lily(g, -4.5 * s, 9, 0.6, 0.75);
+        crescent(g, 9 * s, 11.4, 0.6, 0.85); crescent(g, -4.5 * s, 9, 0.6, 0.75);
       });
       g.rod([13, 8.2, 5.4 * s], [-6, 5.2, 5.4 * s], 0.45, iron, { shine: 0.7 }); g.rod([-6, 5.2, 5.4 * s], [-19, 2.4, 5.4 * s], 0.45, iron, { shine: 0.7 });
       g.rod([-17.5, 4.4, 4.2 * s], [-20.4, 14.2, 6.6 * s], 0.65, dark);
@@ -224,7 +224,7 @@
     for (const [x, r] of [[-13.6, 4.5], [-1.8, 4.1], [10.3, 3.6], [18.4, 3.2]]) pipe(x, r, r, 1.5, deep);
     g.cyl(23.35, 0, 0, 2.2, 2.2, 0.12, 14, '#0c0a09', { rz: -Math.PI / 2 }); g.ball(-14.2, 0, 0, 1.8, 3.6, 3.6, bronze, { shine: 0.8, seg: 12 }); g.ball(-16.6, 0, 0, 1.5, 1.5, 1.5, deep, { shine: 0.9 });
     g.cyl(0, -0.6, -5.8, 1.2, 1.2, 11.6, 10, deep, { rx: Math.PI / 2, shine: 0.8 }); g.cyl(-10.5, 3.6, 0, 0.5, 0.35, 0.9, 7, '#1a1512');
-    g.in(5, 3.1, 0, 0, () => lily(g, 0, 0, 0, 0.9), -Math.PI / 2);
+    g.in(5, 3.1, 0, 0, () => crescent(g, 0, 0, 0, 0.9), -Math.PI / 2);
     return g.build();
   }
   // s.kick: 1 = právě vystřelil, pak se kanon vrací na místo

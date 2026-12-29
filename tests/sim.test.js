@@ -479,16 +479,16 @@ test('vagón neútočí a nejezdí lesem', () => {
 
 // Louka s kanonem a jeho obsluhou
 function battery() {
-  const { g, w } = camp(['fr', 'cz']); g.demolish(w);
+  const { g, w } = camp(['os', 'cz']); g.demolish(w);
   const k = g.addUnit('kanon', 0, 36.5, 36.5), men = [0, 1].map((i) => g.addUnit('pesak', 0, 35, 36 + i));
   return { g, k, men };
 }
 
-test('kanon odemkne Francii druhá úroveň kasáren, nikdo jiný ho nemá', () => {
+test('kanon odemkne Osmanům druhá úroveň kasáren, nikdo jiný ho nemá', () => {
   for (const c of Object.keys(VV.COUNTRIES)) {
-    const g = make(5, [c, c === 'fr' ? 'cz' : 'fr']), b = near(g, 'barracks'); for (const k in g.players[0].res) g.players[0].res[k] = 1000;
-    assert.match(g.train(b, 'kanon').error, c === 'fr' ? /2\. úroveň/ : /nejde/); b.level = 2;
-    if (c !== 'fr') { assert.match(g.train(b, 'kanon').error, /nejde/); continue; }
+    const g = make(5, [c, c === 'cz' ? 'fr' : 'cz']), b = near(g, 'barracks'); for (const k in g.players[0].res) g.players[0].res[k] = 1000;
+    assert.match(g.train(b, 'kanon').error, c === 'os' ? /2\. úroveň/ : /nejde/); b.level = 2;
+    if (c !== 'os') { assert.match(g.train(b, 'kanon').error, /nejde/); continue; }
     assert.ok(!g.train(b, 'kanon').error); run(g, 31); assert.equal(mine(g, 'kanon').length, 1);
   }
   assert.deepEqual(VV.UNITS.kusnik.cost, { food: 30, gold: 40 });
