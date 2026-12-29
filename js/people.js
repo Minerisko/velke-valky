@@ -578,7 +578,7 @@
       this.body = new T.SkinnedMesh(geo, VV.MAT.man); this.shade = new T.SkinnedMesh(geo, ghost(country));
       for (const b of [this.shade, this.body]) { b.bindMode = T.DetachedBindMode; b.bind(this.skeleton, IDENT); b.frustumCulled = false; }
       this.body.castShadow = this.body.receiveShadow = true; this.body.renderOrder = 10; this.shade.renderOrder = 5;
-      this.root = new T.Group(); this.root.scale.setScalar(SCALE); this.root.add(this.shade, this.body);
+      this.root = new T.Group(); this.root.scale.setScalar(type === 'trebuchet' ? SCALE * VV.trebuchet.SIZE : SCALE); this.root.add(this.shade, this.body);
     }
     pose(s) { s.type = this.type; s.woman = this.woman; (this.type === 'trebuchet' ? VV.trebuchet.pose : this.type === 'kanon' ? poseCannon : VV.UNITS[this.type].hauler ? poseCart : VV.UNITS[this.type].crew ? poseWagon : VV.UNITS[this.type].mounted ? poseRider : pose)(this.m, s); }
     dispose() { this.skeleton.dispose(); }

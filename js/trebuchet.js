@@ -2,7 +2,7 @@
 // Rozměry v bodech jako u postav: x = dopředu, y = vzhůru, z = vpravo.
 (function (VV) {
   'use strict';
-  const T = THREE, SCALE = 1 / 37, GOLD = '#efb93c', WOOD = '#8a5f34', DARK = '#5b3d24', PLANK = '#9a6d3f', IRON = '#6f777c', ROPE = '#d9c79c';
+  const T = THREE, SIZE = 1.25, SCALE = SIZE / 37, /* SIZE = o kolik je stroj větší než měřítko postav */ GOLD = '#efb93c', WOOD = '#8a5f34', DARK = '#5b3d24', PLANK = '#9a6d3f', IRON = '#6f777c', ROPE = '#d9c79c';
   const TOP = { x: 2, y: 31 }, LONG = 34, SHORT = 11, WINCH = [-16, 9], HOOK = 26; // čep ramene, délky ramene, rumpál a kde je na rameni uvázané lano
   const R = 4.8, WHEELS = [[12, 10.6], [12, -10.6], [-13, 10.6], [-13, -10.6]];
   const LOADED = 0.83, REST = -1.5; // sklon ramene: stažené dolů a po výstřelu
@@ -76,7 +76,7 @@
   function parts(country) { return [[PART.frame, frame], ...WHEELS.map((_, i) => [PART.wheel + i, wheel]), [PART.arm, arm], [PART.weight, weight], [PART.sling, sling], [PART.stone, stone], [PART.rope, rope]].map(([bone, draw]) => [bone, (g) => draw(g, country)]); }
 
   VV.trebuchet = {
-    BONES, pose,
+    BONES, SIZE, pose,
     model(country) { const g = new VV.Geo(31); g.skinned = true; for (const [bone, draw] of parts(country)) { g.at = bone; draw(g); } return g.build(); },
     // Díly ve stavu po dostavění: nenabitý, natočený stejně jako hotový stroj
     draw(g, country) {

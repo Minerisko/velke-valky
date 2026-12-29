@@ -28,7 +28,7 @@
       if (VV.UNITS[type].mounted) { f.root.rotation.y += 0.45; w = 1.12; h = 1.46; mid = 0.63; r = 1.8; }
       if (VV.UNITS[type].hauler) { f.root.rotation.y += 0.35; w = 1.25; h = 1.05; mid = 0.36; r = 1.8; }
       if (VV.UNITS[type].crew && !VV.UNITS[type].hauler) { f.root.rotation.y += 0.3; w = 1.5; h = 1.7; mid = 0.6; r = 1.8; }
-      if (type === 'trebuchet') { w = 1.5; h = 1.75; mid = 0.6; }
+      if (type === 'trebuchet') { w = 1.75; h = 2.05; mid = 0.7; }
       if (type === 'kanon') { w = 1.3; h = 1.05; mid = 0.27; } // nemá náklad ani praporec
     }
     const k = Math.max(w / W, h / H) * 0.52; cam.left = -W * k; cam.right = W * k; cam.top = H * k; cam.bottom = -H * k;

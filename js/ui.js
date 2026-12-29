@@ -144,7 +144,7 @@
       const hit = this.r.pick(p.x, p.y), owned = hit && hit.owner !== undefined; if (owned && hit.owner === this.me) return null;
       const s = owned ? this.game.center(hit) : this.r.toTile(p.x, p.y), N = VV.MAP_SIZE;
       if (s.x < 0 || s.y < 0 || s.x >= N || s.y >= N) return null;
-      return { x: s.x, y: s.y, ok: !this.game.fireError(guns, s.x, s.y), splash: guns[0].def.hurl.splash };
+      return { x: s.x, y: s.y, ok: !this.game.fireError(guns, s.x, s.y), spread: Math.max(...guns.map((u) => this.game.scatter(u, s.x, s.y))) };
     }
     shoot(p) { const s = this.aimSpot(p); if (s) this.fire(s); return !!s; }
     fire(s) {

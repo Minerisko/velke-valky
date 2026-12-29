@@ -27,6 +27,13 @@
   }
 
   const place = (x, y, z, ry = 0, sx = 1, sy = sx, sz = sx) => M.compose(V.set(x, y, z), Q.setFromAxisAngle(UP, ry), S3.set(sx, sy, sz));
+  // Rozrytá hlína po dopadu kamene: tmavý střed, světlejší vyhozený okraj, do ztracena
+  function craterGeo() {
+    const pos = [0, 0.012, 0], nor = [0, 1, 0], col = [0.045, 0.028, 0.014, 0.95], idx = [], n = 28, rnd = VV.rng(9), R = [[0.2, 0.05, 0.95], [0.34, 0.13, 0.9], [0.48, 0.17, 0.6], [0.8, 0.15, 0]];
+    for (const [r, c, a] of R) for (let i = 0; i < n; i++) { const q = (i / n) * Math.PI * 2, d = r * (0.84 + rnd() * 0.32); pos.push(Math.cos(q) * d, 0.012, Math.sin(q) * d); nor.push(0, 1, 0); col.push(c, c * 0.7, c * 0.42, a); }
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; idx.push(0, 1 + j, 1 + i); for (let k = 0; k < R.length - 1; k++) { const a = 1 + k * n, b = a + n; idx.push(a + i, a + j, b + i, a + j, b + j, b + i); } }
+    const g = new T.BufferGeometry(), f = (l, s) => new T.BufferAttribute(new Float32Array(l), s); g.setAttribute('position', f(pos, 3)); g.setAttribute('normal', f(nor, 3)); g.setAttribute('color', f(col, 4)); g.setIndex(idx); return g;
+  }
   let small = null; // společné drobné tvary
   function shapes() {
     if (small) return small;
@@ -41,6 +48,7 @@
       arrow: mk((g) => { g.rod([0, 0, -0.24], [0, 0, 0.2], 0.012, '#8b6437'); g.cyl(0, 0, 0.19, 0.026, 0.001, 0.09, 4, '#dfe6ea', { rx: Math.PI / 2, shine: 1 }); for (const r of [0, 1.57]) g.box(0, 0, -0.2, 0.075, 0.004, 0.1, '#f4efe0', { rz: r, skip: '' }); }),
       ball: mk((g) => g.ball(0, 0, 0, 0.075, 0.075, 0.075, '#2c3034', { shine: 0.8, seg: 10 })),
       stone: mk((g) => g.rock(0, 0, 0, 0.11, 0.11, 0.11, '#a39c8d', { d: 1 })),
+      crater: craterGeo(),
       bullet: mk((g) => g.box(0, 0, -0.25, 0.022, 0.022, 0.55, '#ffe9a8', { skip: '' })),
       rubble: mk((g) => { g.box(0, 0.3, 0, 1, 0.6, 0.7, W, { skip: '' }); }),
       beam: mk((g) => g.rod([-0.5, 0, 0], [0.5, 0, 0], 0.07, '#5b3d24', { seg: 6 })),
@@ -59,7 +67,7 @@
       if (!gl) { gl = VV.makeRenderer(canvas, false); gl.setClearColor('#070604'); gl.info.autoReset = true; }
       this.bars = document.getElementById('bars'); this.b = this.bars.getContext('2d');
       this.cam = { x: 0, y: 0, zoom: 1 }; this.last = 0; this.time = 0; this.markers = []; this.puffs = []; this.fires = []; this.falling = []; this.stumps = [];
-      this.sites = new WeakMap(); this.homes = new Map(); this.figures = new Map(); this.shotsSeen = new WeakSet(); this.landed = new WeakSet(); this.wrecks = new Map(); this.slow = 0;
+      this.sites = new WeakMap(); this.homes = new Map(); this.figures = new Map(); this.shotsSeen = new WeakSet(); this.flying = new Set(); this.clouds = []; this.craters = []; this.landed = new WeakSet(); this.wrecks = new Map(); this.slow = 0;
 
       const s = this.scene = new T.Scene();
       this.camera = new T.OrthographicCamera(-1, 1, 1, -1, 1, 300);
@@ -77,12 +85,13 @@
       this.stumpB = new Batch(s, nature.stump, solid, 400, cast);
       this.puffB = new Batch(s, k.puff, VV.MAT.puff, 700, { color: true, cast: false, receive: true });
       this.chipB = new Batch(s, k.puff, solid, 200, { color: true });
-      this.flameB = new Batch(s, k.flame, VV.MAT.glow, 200); this.arrowB = new Batch(s, k.arrow, solid, 150, { cast: true }); this.bulletB = new Batch(s, k.bullet, VV.MAT.glow, 100); this.ballB = new Batch(s, k.ball, solid, 60, { cast: true }); this.stoneB = new Batch(s, k.stone, solid, 40, { cast: true });
+      this.flameB = new Batch(s, k.flame, VV.MAT.glow, 200); this.arrowB = new Batch(s, k.arrow, solid, 150, { cast: true }); this.bulletB = new Batch(s, k.bullet, VV.MAT.glow, 100); this.ballB = new Batch(s, k.ball, solid, 60, { cast: true }); this.stoneB = new Batch(s, k.stone, solid, 150, { cast: true, receive: true });
+      this.smokeB = new Batch(s, k.puff, VV.MAT.smoke, 300, { color: true, order: 12 }); this.craterB = new Batch(s, k.crater, VV.MAT.dirt, 20, { receive: true });
       this.rubbleB = new Batch(s, k.rubble, solid, 900, { ...cast, color: true }); this.beamB = new Batch(s, k.beam, solid, 200, cast);
       this.dashB = new Batch(s, k.dash, k.basic({}), 300, { color: true }); this.poleB = new Batch(s, k.pole, solid, 40, { cast: true });
       this.markMat = k.basic({}); this.ringB = new Batch(s, k.ring, this.markMat, 200, { color: true });
       const over = { depthTest: false, transparent: true }; this.aimDash = new Batch(s, k.dash, k.basic(over), 40, { color: true, order: 30 }); this.aimRing = new Batch(s, k.ring, k.basic(over), 4, { color: true, order: 30 }); // zaměřovač je vidět i za stromy
-      this.batches = [this.aimDash, this.aimRing, ...this.wood, ...this.food.flat(), ...this.gold, this.stumpB, this.puffB, this.chipB, this.flameB, this.arrowB, this.bulletB, this.ballB, this.stoneB, this.rubbleB, this.beamB, this.dashB, this.poleB, this.ringB];
+      this.batches = [this.aimDash, this.aimRing, ...this.wood, ...this.food.flat(), ...this.gold, this.stumpB, this.puffB, this.chipB, this.flameB, this.arrowB, this.bulletB, this.ballB, this.stoneB, this.smokeB, this.craterB, this.rubbleB, this.beamB, this.dashB, this.poleB, this.ringB];
       this.rally = new T.Mesh(k.cloth, this.clothOf(me)); this.rally.visible = false; s.add(this.rally);
       this.woods = new Map(game.resources.filter((r) => r.res === 'wood').map((r) => [r.id, r])); this.resCount = game.resources.length;
       for (const r of game.resources) if (r.res !== 'wood') this.terrain.clear(r.x, r.y, 1);
@@ -158,7 +167,7 @@
       let best = null, bd = 1;
       for (const u of g.units) {
         if (!this.shown(u) || this.cart(u)) continue; // místo posádky se označí vagón
-        const p = this.upos(u), [ux, uy] = this.world(p.x, p.y), big = u.def.hauler ? 8 : u.def.crew ? 12 : u.def.mounted && !u.post ? 6 : 0, d = Math.hypot((wx - ux) / (10 + big + slack), (wy - uy + (u.post ? VV.DECK * VV.RISE : 0) + 15 + big) / (20 + big + slack));
+        const p = this.upos(u), [ux, uy] = this.world(p.x, p.y), big = u.def.hauler ? 8 : u.def.hurl ? 16 : u.def.crew ? 12 : u.def.mounted && !u.post ? 6 : 0, d = Math.hypot((wx - ux) / (10 + big + slack), (wy - uy + (u.post ? VV.DECK * VV.RISE : 0) + 15 + big) / (20 + big + slack));
         if (d < bd) { bd = d; best = u; }
       }
       if (best) return best;
@@ -181,7 +190,7 @@
       const [vx0, vy0] = this.toWorldPx(0, 0), [vx1, vy1] = this.toWorldPx(this.w, this.h);
       this.inView = (x, y, m) => { const a = (x - y) * HW, b = (x + y) * HH; return a > vx0 - m && a < vx1 + m && b > vy0 - m && b < vy1 + m * 1.6; };
       this.placeCamera(); this.fog(dt);
-      this.resources(dt); this.buildings(dt); this.units(dt); this.corpses(dt); this.shots(); this.effects(dt);
+      this.resources(dt); this.buildings(dt); this.units(dt); this.corpses(dt); this.shots(); this.smoke(dt); this.effects(dt);
       this.marks(sel, dt); this.target(this.aim); this.ghost(ghost);
       for (const t of this.terrain.tufts) t.visible = LEVELS[level][2];
       for (const b of this.batches) b.flush();
@@ -341,7 +350,7 @@
           f.root.position.set(p.x - Math.cos(f.face) * 0.124, 0.115, p.y - Math.sin(f.face) * 0.124);
         } else if (cart) { // posádka tlačí vagón zezadu, každý na jedné straně
           const c = Math.cos(f.face), s = Math.sin(f.face), side = g.units.some((o) => o.post === u.post && o.id < u.id) ? 0.17 : -0.17;
-          f.root.position.set(p.x - c * 0.74 - s * side, 0, p.y - s * 0.74 + c * side);
+          const back = cart.def.hurl ? 0.88 : 0.74; f.root.position.set(p.x - c * back - s * side, 0, p.y - s * back + c * side);
         } else {
           if (u.def.crew) f.roll = (f.roll || 0) + (f.seen ? Math.min(0.5, Math.hypot(p.x - f.root.position.x, p.y - f.root.position.z)) : 0); // kola se točí podle ujeté dráhy
           f.root.position.set(p.x, u.post ? VV.DECK : 0, p.y);
@@ -393,33 +402,53 @@
 
     // ---- střely, kouř a prach ----
     shots() {
+      for (const s of this.flying) if (!this.game.projectiles.includes(s)) { this.flying.delete(s); this.crater(s.tx, s.ty); }
       for (const s of this.game.projectiles) {
-        if (s.t < 0) continue; // kámen je ještě v praku
+        const now = s.t + this.game.acc / s.dur; // pravidla počítají po krocích 0,05 s, mezi nimi střela letí plynule dál
+        if (now < 0) continue; // kámen je ještě v praku
         const stone = s.shot === 'stone', arrow = s.shot === 'arrow', y0 = s.z / VV.RISE, y1 = s.tz / VV.RISE, len = Math.hypot(s.tx - s.x, s.ty - s.y), ball = s.shot === 'ball', arc = arrow ? Math.min(1, len * 0.12) : ball ? len * 0.05 : stone ? 0.8 + len * 0.28 : 0;
-        const at = (t, v) => v.set(s.x + (s.tx - s.x) * t, y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * arc, s.y + (s.ty - s.y) * t), dx = (s.tx - s.x) / (len || 1), dz = (s.ty - s.y) / (len || 1);
+        const at = (t, v) => v.set(s.x + (s.tx - s.x) * t, y0 + (y1 - y0) * t + (stone ? 4 * t * (1 - t) : Math.sin(t * Math.PI)) * arc, s.y + (s.ty - s.y) * t), dx = (s.tx - s.x) / (len || 1), dz = (s.ty - s.y) / (len || 1);
         if (!this.shotsSeen.has(s)) { // výšleh a kouř z ručnice
           this.shotsSeen.add(s);
           if (ball && this.fogAt(s.x, s.y) === 2) this.blast(s.x + dx * 0.78, 0.46, s.y + dz * 0.78, dx, dz);
           else if (!arrow && !stone && this.fogAt(s.x, s.y) === 2) { this.fires.push({ x: s.x + dx * 0.62, y: 0.56, z: s.y + dz * 0.62, t: 0 }); for (let i = 0; i < 7; i++) this.puffs.push({ x: s.x + dx * (0.6 + i * 0.06), y: 0.56, z: s.y + dz * (0.6 + i * 0.06), vx: dx * 0.5 + (Math.random() - 0.5) * 0.3, vy: 0.12 + Math.random() * 0.2, vz: dz * 0.5 + (Math.random() - 0.5) * 0.3, t: 0, life: 1.3, r: 0.045 + Math.random() * 0.04, c: 0.72 }); }
         }
         if (this.fogAt(s.x, s.y) !== 2 && this.fogAt(s.tx, s.ty) !== 2) continue;
-        const t = Math.min(1, s.t), a = at(t, new T.Vector3()), b = at(Math.min(1.02, t + 0.02), new T.Vector3()).sub(a); if (b.lengthSq() < 1e-9) b.set(dx, 0, dz);
-        M.compose(a, Q.setFromUnitVectors(V2.set(0, 0, 1), b.normalize()), S3.set(1, 1, 1)); (stone ? this.stoneB : arrow ? this.arrowB : ball ? this.ballB : this.bulletB).add(M);
-        if (stone && s.t > 0.94 && !this.landed.has(s)) { this.landed.add(s); this.crater(s.tx, s.ty); }
+        const t = Math.min(1, now), a = at(t, new T.Vector3()), b = at(Math.min(1.02, t + 0.02), new T.Vector3()).sub(a); if (b.lengthSq() < 1e-9) b.set(dx, 0, dz);
+        if (stone) { this.flying.add(s); this.stoneB.add(M.compose(a, Q.setFromAxisAngle(V2.set(-dz, 0.3, dx).normalize(), -now * s.dur * 5), S3.set(1.15, 1.15, 1.15))); continue; }
+        M.compose(a, Q.setFromUnitVectors(V2.set(0, 0, 1), b.normalize()), S3.set(1, 1, 1)); (arrow ? this.arrowB : ball ? this.ballB : this.bulletB).add(M);
         if (ball && s.t > 0.88 && !this.landed.has(s)) { this.landed.add(s); for (let i = 0; i < 12; i++) this.dust(s.tx + (Math.random() - 0.5) * 0.5, y1 * Math.random(), s.ty + (Math.random() - 0.5) * 0.5, 0.1 + Math.random() * 0.14); }
       }
     }
-    // Dopad kamene z trebuchetu: sloup prachu a odletující hlína
+    // Dopad kamene z trebuchetu: prstenec prachu po zemi, sloup nahoru, odletující hlína a kráter
     crater(x, y) {
       if (this.fogAt(x, y) !== 2) return;
-      for (let i = 0; i < 26; i++) { const a = i * 2.4, r = Math.sqrt(i / 26) * 1.1; this.dust(x + Math.cos(a) * r, 0.1 + Math.random() * 0.35, y + Math.sin(a) * r, 0.14 + Math.random() * 0.18); }
-      for (let i = 0; i < 16; i++) this.puffs.push({ x, y: 0.1, z: y, vx: (Math.random() - 0.5) * 3.4, vy: 1.8 + Math.random() * 1.8, vz: (Math.random() - 0.5) * 3.4, g: 6, t: 0, life: 0.9, r: 0.03 + Math.random() * 0.035, rgb: i % 2 ? [0.42, 0.33, 0.2] : [0.6, 0.57, 0.5] });
+      const g = this.game, i0 = Math.floor(y) * N + Math.floor(x), b = g.byId.get(g.occ[i0]), roof = b && b.kind === 'building' ? 0.7 : 0, rnd = (a, z) => a + Math.random() * (z - a);
+      for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2 + rnd(-0.12, 0.12), v = rnd(2.4, 4.2); this.clouds.push({ x, y: 0.1, z: y, vx: Math.cos(a) * v, vy: rnd(0.1, 0.4), vz: Math.sin(a) * v, drag: 3.2, t: 0, life: rnd(1, 1.9), r0: 0.12, r1: rnd(0.34, 0.52), a: 0.5, c: rnd(0.85, 1.15) }); }
+      for (let i = 0; i < 12; i++) this.clouds.push({ x: x + rnd(-0.15, 0.15), y: roof + 0.15, z: y + rnd(-0.15, 0.15), vx: rnd(-0.5, 0.5), vy: rnd(0.8, 3.4), vz: rnd(-0.5, 0.5), drag: 2.4, t: 0, life: rnd(1.3, 2.4), r0: 0.16, r1: rnd(0.4, 0.62), a: 0.6, c: rnd(0.8, 1.1) });
+      for (let i = 0; i < 22; i++) { const a = Math.random() * 6.283, v = rnd(0.6, 2.6); this.puffs.push({ x, y: roof + 0.08, z: y, vx: Math.cos(a) * v, vy: rnd(1.8, 4.2), vz: Math.sin(a) * v, g: 8, t: 0, life: rnd(0.7, 1.2), r: rnd(0.02, 0.055), rgb: i % 3 ? [0.2, 0.13, 0.07] : [0.4, 0.37, 0.31] }); }
+      if (!roof && !g.map.water[i0]) this.craters.push({ x, y, t: 0, ry: Math.random() * 6.283 });
+    }
+    smoke(dt) {
+      for (const p of this.clouds) {
+        p.t += dt; const q = p.t / p.life; if (q >= 1) continue;
+        const slow = Math.exp(-p.drag * dt); p.vx *= slow; p.vy *= slow; p.vz *= slow; p.x += p.vx * dt; p.y += (p.vy + 0.12) * dt; p.z += p.vz * dt;
+        const s = p.r0 + (p.r1 - p.r0) * (1 - (1 - q) ** 3); this.smokeB.add(place(p.x, p.y + s * 0.3, p.z, p.c * 90, s, s * 0.8, s), C.setRGB(p.a * Math.min(1, q * 14) * (1 - q) ** 1.4, p.c, 1));
+      }
+      this.clouds = this.clouds.filter((p) => p.t < p.life);
+      for (const c of this.craters) {
+        c.t += dt; if (this.game.occ[Math.floor(c.y) * N + Math.floor(c.x)]) c.t = 99; // někdo tu staví
+        const k = 1 - ease((c.t - 16) / 4); if (k <= 0 || !this.fogAt(c.x, c.y)) continue;
+        this.craterB.add(place(c.x, 0, c.y, c.ry, k)); this.stoneB.add(place(c.x, 0.03 * k, c.y, c.ry, k));
+        for (let i = 0; i < 5; i++) { const a = c.ry + i * 1.4, r = 0.3 + ((i * 0.37) % 1) * 0.28; this.stoneB.add(place(c.x + Math.cos(a) * r, 0.01, c.y + Math.sin(a) * r, a * 3, k * (0.22 + ((i * 0.61) % 1) * 0.25))); }
+      }
+      this.craters = this.craters.filter((c) => c.t < 20);
     }
     // Kurzor na zemi, kterým se míří trebuchetem
     target(a) {
       if (!a) return;
       const color = a.ok ? '#ffb02e' : '#ff4a3a', turn = this.time * 0.6, dash = (r, n, w) => { for (let i = 0; i < n; i++) { const q = (i / n) * Math.PI * 2 + turn; this.aimDash.add(place(a.x + Math.cos(q) * r, 0.05, a.y + Math.sin(q) * r, -q - Math.PI / 2, w, 1, 1.5), C.set(color)); } };
-      if (a.ok) dash(a.splash, 18, 1.7);
+      if (a.ok) { const r = Math.max(0.6, a.spread), n = Math.max(12, Math.round(r * 13)); dash(r, n, 1.6); } // kam všude může kámen dopadnout
       this.aimRing.add(place(a.x, 0.05, a.y, 0, 0.42), C.set(color)); this.aimRing.add(place(a.x, 0.05, a.y, 0, 0.09), C.set(color));
       for (let i = 0; i < 4; i++) { const q = (i * Math.PI) / 2 + Math.PI / 4; this.aimDash.add(place(a.x + Math.cos(q) * 0.5, 0.06, a.y + Math.sin(q) * 0.5, -q, 3, 1, 1.4), C.set(color)); }
     }
@@ -449,7 +478,7 @@
       const line = (x0, z0, x1, z1, color, gap, lift = 0.03) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / gap)), a = -Math.atan2(z1 - z0, x1 - x0); for (let i = 0; i < n; i++) { const k = (i + 0.5) / n; this.dashB.add(place(x0 + (x1 - x0) * k, lift, z0 + (z1 - z0) * k, a, gap < 0.2 ? (len / n) * 6.4 : 1, 1, 1), C.set(color)); } };
       for (const e of sel) {
         if (!this.shown(e)) continue;
-        if (e.kind === 'unit') { const p = this.upos(e), color = e.owner === this.me ? '#ffffff' : foe; this.ringB.add(place(p.x, (e.post ? VV.DECK : 0) + 0.03, p.y, 0, e.def.hauler ? 0.56 : e.def.crew ? 0.68 : e.def.mounted && !e.post ? 0.44 : 0.29), C.set(color));
+        if (e.kind === 'unit') { const p = this.upos(e), color = e.owner === this.me ? '#ffffff' : foe; this.ringB.add(place(p.x, (e.post ? VV.DECK : 0) + 0.03, p.y, 0, e.def.hauler ? 0.56 : e.def.hurl ? 0.85 : e.def.crew ? 0.68 : e.def.mounted && !e.post ? 0.44 : 0.29), C.set(color));
           const camp = e.owner === this.me && e.camp && this.game.byId.get(e.camp); if (camp) line(p.x, p.y, camp.x + camp.w / 2, camp.y + camp.w / 2, '#ffe28a', 0.34); // přidělený kemp
           if (e.def.hurl && e.owner === this.me) for (let i = 0, r = e.def.hurl.range, n = 96; i < n; i++) { const a = (i / n) * Math.PI * 2; this.dashB.add(place(p.x + Math.cos(a) * r, 0.04, p.y + Math.sin(a) * r, -a - Math.PI / 2, 2, 1, 1.4), C.set('#ffb02e')); } // dostřel
           if (e.def.cover) for (let i = 0, n = 48, r = e.def.cover.range; i < n; i++) { const a = (i / n) * Math.PI * 2; this.dashB.add(place(p.x + Math.cos(a) * r, 0.04, p.y + Math.sin(a) * r, -a - Math.PI / 2, 1.5, 1, 1.4), C.set(e.owner === this.me ? '#ffd45e' : foe)); } // okruh, ve kterém vagón kryje
@@ -503,8 +532,8 @@
       for (const e of [...game.units, ...game.buildings]) {
         if (!(selected.has(e) || (e.hitT !== undefined && game.time - e.hitT < 3)) || !this.shown(e)) continue;
         if (e.kind === 'unit') { const p = this.upos(e), [x, y] = this.toScreen(p.x, p.y);
-          if (e.def.hurl && e.owner === this.me) { const w = 20 * Math.max(0.8, z), top = y - 74 * z + 7; g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(x - w / 2 - 1, top - 1, w + 2, 5.5); g.fillStyle = '#ffb02e'; g.fillRect(x - w / 2, top, w * e.charge, 3.5); } // nabití
-          bar(x, y - (this.cart(e) ? 45 : e.post ? 45 + VV.DECK * VV.RISE : e.def.hurl ? 74 : e.def.mounted || e.def.crew ? 58 : 45) * z, 20 * Math.max(0.8, z), e.hp / e.maxHp, e.owner); } else { const [x, y] = this.toScreen(e.x + e.w / 2, e.y + e.w / 2), h = VV.buildingModel(e.type, game.players[e.owner].country, this.look(e)).h; bar(x, Math.max(48, y - (1 + (h * (e.def.post ? 1 : 0.72) - 1) * e.progress) * VV.RISE * z), (24 + e.w * 14) * z, e.hp / e.maxHp, e.owner); }
+          if (e.def.hurl && e.owner === this.me) { const w = 20 * Math.max(0.8, z), top = y - 92 * z + 7; g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(x - w / 2 - 1, top - 1, w + 2, 5.5); g.fillStyle = '#ffb02e'; g.fillRect(x - w / 2, top, w * e.charge, 3.5); } // nabití
+          bar(x, y - (this.cart(e) ? 45 : e.post ? 45 + VV.DECK * VV.RISE : e.def.hurl ? 92 : e.def.mounted || e.def.crew ? 58 : 45) * z, 20 * Math.max(0.8, z), e.hp / e.maxHp, e.owner); } else { const [x, y] = this.toScreen(e.x + e.w / 2, e.y + e.w / 2), h = VV.buildingModel(e.type, game.players[e.owner].country, this.look(e)).h; bar(x, Math.max(48, y - (1 + (h * (e.def.post ? 1 : 0.72) - 1) * e.progress) * VV.RISE * z), (24 + e.w * 14) * z, e.hp / e.maxHp, e.owner); }
       }
     }
 
