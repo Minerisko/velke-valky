@@ -9,7 +9,7 @@ Stáhni repozitář a otevři `index.html` v prohlížeči.
 ## Co hra umí
 
 - **3D grafika**: budovy, lidé, stromy i krajina jsou 3D modely se stíny, pohled zůstává shora.
-- Náhodná mapa 101 × 101 políček s lesy a jezery, mlha války a minimapa.
+- Náhodná mapa 141 × 141 políček s lesy a jezery, mlha války a minimapa.
 - Lesem se dá projít mezi stromy, ale jen poloviční rychlostí. Stavět se v něm nedá.
 - **Čtyři země**, každá má vlastní vzhled budov, bonus a zvláštní jednotku:
 

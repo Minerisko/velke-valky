@@ -2,7 +2,7 @@
 (function (VV) {
   'use strict';
 
-  VV.MAP_SIZE = 101; // strana mapy v políčkách
+  VV.MAP_SIZE = 141; // strana mapy v políčkách
   VV.POP_MAX = 60;
   VV.CARRY_MAX = 10;
   VV.FOREST_SPEED = 0.5; // rychlost chůze mezi stromy proti volné zemi

@@ -74,7 +74,7 @@ test('jednotky namačkané v lese se při odchodu nezablokují', () => {
     const c = inner[(q * 37) % inner.length], us = [];
     for (let i = 0; i < 8; i++) us.push(g.addUnit('pesak', 0, 18 + (i % 3) * 0.5, 54 + i * 0.2));
     g.move(us, c.x + 0.5, c.y + 0.5);
-    run(g, 60);
+    run(g, 120); // přes velkou mapu se jde i přes minutu
     assert.ok(us.every((u) => u.order.type === 'idle'), `skupina ${q}`);
     for (const u of us) g.demolish(u);
   }
