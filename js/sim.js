@@ -167,7 +167,7 @@
     crewOf(e) { return this.units.filter((u) => u.post === e.id); }
     crew(b) { return (b.def.post && this.units.find((u) => u.post === b.id)) || null; }
     room(e) { return e.kind === 'resource' || (e.kind === 'building' && e.progress < 1) ? 0 : Math.max(0, (e.kind === 'unit' ? e.def.crew || 0 : e.def.post ? 1 : 0) - this.crewOf(e).length); }
-    canEnter(u, e) { return e.owner === u.owner && !u.def.crew && !u.def.hauler && (!e.def.soldiers || (!u.def.worker && !!u.def.attack)) && u.post !== e.id && this.room(e) > 0; }
+    canEnter(u, e) { return e.owner === u.owner && !u.def.crew && (!e.def.driver || !!u.def.worker) && (!e.def.soldiers || (!u.def.worker && !!u.def.attack)) && u.post !== e.id && this.room(e) > 0; }
     // Vagón bez plné posádky nikam nejede a kanon ani nestřílí.
     manned(u) { return !u.def.crew || !this.room(u); }
     // Kolik zranění ze střely projde: v okolí vlastního vagónu jen část. Víc vagónů se nesčítá.
@@ -195,6 +195,9 @@
       const c = this.center(b);
       this.setOrder(u, { type: 'guard' });
       u.post = b.id; u.x = u.px = c.x; u.y = u.py = c.y;
+      // Vozka se rozjede ke kempu, který už vůz přidělený má.
+      const camp = b.def.hauler && this.byId.get(b.camp);
+      if (camp) this.haul(b, camp);
     }
 
     // ---- dotazy ----
@@ -418,7 +421,7 @@
     groundFor(u, x = u.x, y = u.y) { return this.walk[u.owner][Math.floor(y) * N + Math.floor(x)]; }
 
     goTo(u, r, reach) {
-      const walk = this.walk[u.owner], res = VV.findPath(u.def.crew || u.def.hauler ? walk.map((v) => (v === VV.FOREST ? VV.SOLID : v)) : walk, u.x, u.y, r, reach); // vagón ani vůz mezi stromy neprojede
+      const walk = this.walk[u.owner], res = VV.findPath(u.def.crew && !u.def.forest ? walk.map((v) => (v === VV.FOREST ? VV.SOLID : v)) : walk, u.x, u.y, r, reach, u.def.forest); // vagón ani kanon mezi stromy neprojede
       u.path = res.path;
       // Políčko je dost blízko, jen jednotka stojí na jeho vzdáleném okraji: popojde doprostřed.
       if (res.reached && reach && !u.path.length && this.ground(u.x, u.y) !== VV.FOREST) u.path.push({ x: Math.floor(u.x) + 0.5, y: Math.floor(u.y) + 0.5 });
@@ -438,7 +441,7 @@
     // Posune jednotku po cestě. Vrací true, když došla.
     follow(u, dt) {
       if (!u.path || !u.path.length) { u.path = null; return true; }
-      let left = u.def.speed * dt * (this.ground(u.x, u.y) === VV.FOREST ? VV.FOREST_SPEED : 1);
+      let left = u.def.speed * dt * (this.ground(u.x, u.y) === VV.FOREST ? u.def.forest || VV.FOREST_SPEED : 1);
       while (left > 0 && u.path.length) {
         const t = u.path[0], dx = t.x - u.x, dy = t.y - u.y, d = Math.hypot(dx, dy);
         if (d > 0.01) u.face = Math.atan2(dy, dx);
@@ -798,7 +801,7 @@
 
     // Jednotky se od sebe jemně odtlačují, aby nestály na jednom místě.
     separate(dt) {
-      const us = this.units, bulk = (u) => (u.def.crew ? 0.3 : u.def.hauler ? 0.2 : u.def.mounted ? 0.12 : 0); // kůň a vagón zaberou víc místa
+      const us = this.units, bulk = (u) => (u.def.hauler ? 0.2 : u.def.crew ? 0.3 : u.def.mounted ? 0.12 : 0); // kůň a vagón zaberou víc místa
       for (let i = 0; i < us.length; i++) for (let j = i + 1; j < us.length; j++) {
         const a = us[i], b = us[j], R = 0.5 + bulk(a) + bulk(b);
         let dx = b.x - a.x, dy = b.y - a.y;

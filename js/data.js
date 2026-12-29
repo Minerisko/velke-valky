@@ -122,11 +122,11 @@
       vision: 5, time: 12, cost: { food: 50 }, siege: 1, worker: true,
       desc: 'Sbírá suroviny, staví a opravuje.',
     },
-    // hauler = kolik surovin uveze z kempu
+    // hauler = kolik surovin uveze z kempu, driver = vozkou může být jen vesničan, forest = rychlost v lese proti volné zemi
     vuz: {
-      name: 'Vůz s oslem', hp: 80, attack: 0, armor: 0, range: 0, reload: 1, speed: 2.5,
-      vision: 5, time: 14, cost: { wood: 80 }, siege: 0, hauler: 60,
-      desc: 'Vozí suroviny z kempu do městského centra. Kemp mu přiděl pravým tlačítkem. Je rychlejší než vesničan a uveze 60 surovin. Lesem neprojede. Kdo ho zničí, získá 65 % nákladu.',
+      name: 'Vůz s oslem', hp: 80, attack: 0, armor: 0, range: 0, reload: 1, speed: 2.2, forest: 0.35,
+      vision: 5, time: 14, cost: { wood: 80 }, siege: 0, hauler: 78, crew: 1, driver: true,
+      desc: 'Vozí suroviny z kempu do městského centra. Potřebuje vesničana jako vozku: označ ho a klikni pravým tlačítkem na vůz. Pak vozu stejně přiděl kemp. Je rychlejší než vesničan, uveze 78 surovin a lesem jede pomalu. Kdo ho zničí, získá 65 % nákladu.',
     },
     pesak: {
       name: 'Pěšák', hp: 55, attack: 7, armor: 1, range: 0, reload: 1.3, speed: 1.9,

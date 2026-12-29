@@ -52,8 +52,8 @@
   function limb(g, bone, len, r0, r1, color, o = {}) { g.at = bone; g.cyl(0, 0, 0, r0, r1, len, 8, color, o); g.ball(0, 0, 0, r0 * 1.02, r0 * 1.02, r0 * 1.02, color, { seg: 8, ...o }); }
 
   function model(type, country, look) {
-    if (VV.UNITS[type].crew) return type === 'kanon' ? cannonModel(country) : wagonModel(country);
     if (VV.UNITS[type].hauler) return cartModel(country);
+    if (VV.UNITS[type].crew) return type === 'kanon' ? cannonModel(country) : wagonModel(country);
     const team = VV.COUNTRIES[country], worker = type === 'vesnican', o = worker ? LOOKS[country][look] : SOLDIER[type], g = new Geo(look * 7 + 3), skin = SKIN[country];
     g.skinned = true;
     const coat = type === 'cepnik' ? '#8a7350' : blend(team.color, '#6b6257', 0.16), dark = blend(coat, '#000000', 0.35), belt = country === 'os' ? '#e0ae3c' : '#46301d';
@@ -250,6 +250,7 @@
       g.rod([-3, 8, 5.6 * s], [DONKEY + 5, 11, 4.9 * s], 0.55, dark, { r1: 0.42, seg: 6 }); // oje
     }
     for (const x of [-20.6, -2.2]) for (const y of [10, 12.5]) g.box(x, y, 0, 0.8, 2.2, 12.6, plank, { skip: '', j: 0.12 });
+    g.box(-4.6, 14.9, 0, 3.6, 0.9, 13.4, plank, { skip: '', j: 0.1 }); // lavice pro vozku
     for (const b of [1, 2]) {
       g.at = b; g.ring(0, 0, 0, CART_WHEEL - 0.6, 0.7, dark, { seg: 18 }); g.ring(0, 0, 0, CART_WHEEL - 0.1, 0.32, iron, { seg: 18, shine: 0.7 });
       for (let k = 0; k < 4; k++) g.box(0, 0, 0, 0.75, CART_WHEEL * 2 - 1.4, 0.65, '#8a5f34', { skip: '', rz: (k * Math.PI) / 4 });
@@ -441,7 +442,7 @@
     const side = (k) => [k > 0 ? B.thighR : B.thighL, k > 0 ? B.shinR : B.shinL];
     for (const k of [1, -1]) {
       const c = Math.sin(ph) * k, h = [hip[0], hip[1] - 0.4, 1.9 * k];
-      const foot = walk ? [c * 5.2, 1.9 + Math.max(0, Math.cos(ph) * k) * 2.8, 1.9 * k] : hit ? [k * -3 + (heavy ? 0.6 : 0), 1.9, 2.7 * k] : [k * 0.5, 1.9, 2.1 * k], knee = joint(h, foot, 5.7, [1, 0.1, 0.12 * k]), [a, b] = side(k);
+      const foot = s.cargo === 'drive' ? [hip[0] + 7.6, hip[1] - 4.6, 2.2 * k] : walk ? [c * 5.2, 1.9 + Math.max(0, Math.cos(ph) * k) * 2.8, 1.9 * k] : hit ? [k * -3 + (heavy ? 0.6 : 0), 1.9, 2.7 * k] : [k * 0.5, 1.9, 2.1 * k], knee = joint(h, foot, 5.7, s.cargo === 'drive' ? [0.4, 1, 0.1 * k] : [1, 0.1, 0.12 * k]), [a, b] = side(k);
       aim(m[a], h, knee, 5.6, [1, 0.3, 0]); aim(m[b], knee, foot, 5.6, [1, walk ? 0.35 * Math.max(0, -c) : 0, 0.12 * k]);
     }
 
@@ -458,7 +459,7 @@
       rh = mix3(aR, jan ? [5.4, 17.5 + cr * 2.4, 1.2] : [4.6, 13.4 + cr * 1.6, 1.6], load); lh = mix3(aL, jan ? [5.6, 11, -1.4] : [7.4, 9.4, -1], load);
       dir = jan ? mix3([1, 0.02 + kick * 0.18, -0.09], [0.12, 1, 0], load) : mix3([1, kick * 0.12, -0.08], [0.55, -0.85, 0], load); face = jan ? mix3([0, 1, 0], [-1, 0.1, 0], load) : mix3([0, 1, 0], [0.8, 0.5, 0], load);
       if (jan) s.grip = mix3(aR, [5.6, 9, -0.6], load);
-    } else if (s.cargo === 'push') { rh = [neck[0] + 6.6, 14.2, 3.4]; lh = [neck[0] + 6.6, 14.2, -3.4]; } else if (s.cargo === 'wood') { rh = [neck[0] + 4.6, neck[1] + 1.4, 4.6]; lh = [1.4 + Math.sin(ph) * 3.6, 12, -5.4]; } else if (s.cargo === 'gold') { rh = [neck[0] + 3.4, neck[1] - 1.4, 2.4]; lh = [neck[0] + 3.6, neck[1] - 2.4, -2.2]; } else if (s.cargo === 'food') { rh = [lean + 6, 13.6 - drop, 3.4]; lh = [lean + 6, 13.6 - drop, -3.4]; } else {
+    } else if (s.cargo === 'drive') { rh = [7.4, 16.6 + breath, 1.9]; lh = [7.4, 16.6 + breath, -1.9]; } else if (s.cargo === 'push') { rh = [neck[0] + 6.6, 14.2, 3.4]; lh = [neck[0] + 6.6, 14.2, -3.4]; } else if (s.cargo === 'wood') { rh = [neck[0] + 4.6, neck[1] + 1.4, 4.6]; lh = [1.4 + Math.sin(ph) * 3.6, 12, -5.4]; } else if (s.cargo === 'gold') { rh = [neck[0] + 3.4, neck[1] - 1.4, 2.4]; lh = [neck[0] + 3.6, neck[1] - 2.4, -2.2]; } else if (s.cargo === 'food') { rh = [lean + 6, 13.6 - drop, 3.4]; lh = [lean + 6, 13.6 - drop, -3.4]; } else {
       const q = walk ? Math.sin(ph) * 4.4 : 0; rh = [1.4 - q, 11.8 + Math.abs(q) * 0.3 + breath, 5.3]; lh = [1.4 + q, 11.8 + Math.abs(q) * 0.3 + breath, -5.3];
       if (type === 'pesak') { rh = [4.4 - q * 0.4, 12.6, 5.4]; dir = [0.45, 0.9, 0.12]; face = [0.9, -0.45, 0]; lh = [4.6 + q * 0.2, 14, -5.4]; }
       if (type === 'cepnik') { rh = [4.6, 14.6 - q * 0.12, 3.6]; dir = [-0.34, 0.94, 0.16]; lh = [5.8, 11, 0.8]; }
@@ -535,14 +536,14 @@
   class Figure {
     constructor(type, country, look = 0) {
       this.type = type; this.woman = type === 'vesnican' && !!LOOKS[country][look].woman;
-      const geo = VV.unitGeo(type, country, look), bones = Array.from({ length: VV.UNITS[type].crew ? 1 + WHEELS.length : VV.UNITS[type].hauler ? CART_BONES : VV.UNITS[type].mounted ? HORSE_BONES : BONES }, () => new T.Bone());
+      const geo = VV.unitGeo(type, country, look), bones = Array.from({ length: VV.UNITS[type].hauler ? CART_BONES : VV.UNITS[type].crew ? 1 + WHEELS.length : VV.UNITS[type].mounted ? HORSE_BONES : BONES }, () => new T.Bone());
       this.skeleton = new T.Skeleton(bones, bones.map(() => IDENT)); this.m = bones.map((b) => b.matrixWorld);
       this.body = new T.SkinnedMesh(geo, VV.MAT.man); this.shade = new T.SkinnedMesh(geo, ghost(country));
       for (const b of [this.shade, this.body]) { b.bindMode = T.DetachedBindMode; b.bind(this.skeleton, IDENT); b.frustumCulled = false; }
       this.body.castShadow = this.body.receiveShadow = true; this.body.renderOrder = 10; this.shade.renderOrder = 5;
       this.root = new T.Group(); this.root.scale.setScalar(SCALE); this.root.add(this.shade, this.body);
     }
-    pose(s) { s.type = this.type; s.woman = this.woman; (this.type === 'kanon' ? poseCannon : VV.UNITS[this.type].crew ? poseWagon : VV.UNITS[this.type].hauler ? poseCart : VV.UNITS[this.type].mounted ? poseRider : pose)(this.m, s); }
+    pose(s) { s.type = this.type; s.woman = this.woman; (this.type === 'kanon' ? poseCannon : VV.UNITS[this.type].hauler ? poseCart : VV.UNITS[this.type].crew ? poseWagon : VV.UNITS[this.type].mounted ? poseRider : pose)(this.m, s); }
     dispose() { this.skeleton.dispose(); }
   }
   VV.Figure = Figure;

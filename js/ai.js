@@ -20,14 +20,14 @@
       if (this.timer > 0) return;
       this.timer = 1;
       const g = this.game, id = this.id;
-      const workers = g.units.filter((u) => u.owner === id && u.def.worker);
+      const workers = g.units.filter((u) => u.owner === id && u.def.worker && !u.post);
       const army = g.units.filter((u) => u.owner === id && !u.def.worker && !u.def.hauler && !u.post);
       const mine = g.buildings.filter((b) => b.owner === id);
       const town = mine.find((b) => b.type === 'town' && b.progress >= 1);
       const barracks = mine.filter((b) => b.type === 'barracks');
       this.economy(workers, town, barracks);
       this.construct(workers, mine, town, barracks);
-      this.carts(mine);
+      this.carts(mine, workers);
       this.study(workers, barracks, town);
       this.recruit(workers, town, barracks);
       this.fight(army);
@@ -74,12 +74,14 @@
       return null;
     }
     // Každý kemp potřebuje svůj vůz, jinak by v něm suroviny zůstaly ležet. Když se hromadí, přidá další.
-    carts(mine) {
+    carts(mine, workers) {
       const g = this.game, carts = g.units.filter((u) => u.owner === this.id && u.def.hauler), town = mine.find((b) => b.type === 'town' && b.progress >= 1);
+      // Vozka: nejbližší vesničan, který zrovna nestaví.
+      for (const c of carts) if (!g.manned(c) && !workers.some((u) => u.order.type === 'enter' && u.order.target === c.id)) { const u = g.nearest(workers, c, (w) => w.order.type === 'gather' || w.order.type === 'idle'); if (u) g.command([u], c); }
       if (!town || town.queue.some((q) => VV.UNITS[q.type].hauler)) return;
       for (const camp of mine) {
-        if (!camp.def.store || camp.progress < 1 || carts.filter((u) => u.order.type === 'haul' && u.order.target === camp.id).length >= Math.min(3, 1 + Math.floor(VV.total(camp.store) / 150))) continue;
-        const idle = carts.find((u) => u.order.type === 'idle');
+        if (!camp.def.store || camp.progress < 1 || carts.filter((u) => u.camp === camp.id).length >= Math.min(3, 1 + Math.floor(VV.total(camp.store) / 150))) continue;
+        const idle = carts.find((u) => !g.byId.has(u.camp));
         if (idle) g.haul(idle, camp); else { g.train(town, 'vuz'); return; }
       }
     }
