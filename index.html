@@ -112,8 +112,9 @@
 </div>
 
 <script>
-// Web si soubory pamatuje i po vydání nové verze. Než se hra spustí, prohlížeč se proto
-// u každého zeptá, jestli je pořád aktuální (nezměněné se znovu nestahují).
+// Web i prohlížeč si soubory pamatují až 10 minut po vydání nové verze, a to každý zvlášť. Směs staré a nové
+// verze hru rozbije (třeba prázdná kasárna). Proto se na webu všechny soubory hry stáhnou čerstvé a hra se spustí,
+// až když patří ke stejnému vydání: časy Last-Modified souborů jednoho vydání se na GitHub Pages liší jen o pár sekund.
 (async () => {
   const scripts = [
     'js/data.js',
@@ -140,9 +141,19 @@
   ];
   const css = document.querySelector('link[rel=stylesheet]');
   if (location.protocol.startsWith('http')) {
-    const check = (url) => fetch(url, { cache: 'no-cache', signal: AbortSignal.timeout(8000) }).then((r) => r.blob()).catch(() => {});
-    await Promise.all([location.pathname, 'css/style.css', ...scripts].map(check));
+    const own = ['css/style.css', ...scripts.filter((url) => !url.includes('/vendor/'))], pages = location.hostname.endsWith('.github.io'), got = {}, SLACK = 20000;
+    const load = async (url) => { try { const r = await fetch(url, { cache: 'reload', signal: AbortSignal.timeout(15000) }); if (r.ok) got[url] = { made: Date.parse(r.headers.get('last-modified')) || 0, blob: await r.blob() }; } catch { /* zůstane obyčejná adresa */ } };
+    await Promise.all(own.map(load));
+    const newest = () => Math.max(0, ...own.map((url) => (got[url] ? got[url].made : 0)));
+    const old = () => own.filter((url) => !got[url] || got[url].made < newest() - SLACK);
+    if (pages) for (let i = 0; i < 6 && old().length; i++) { await new Promise((r) => setTimeout(r, 1500)); await Promise.all(old().map(load)); }
+    // Stará je i sama stránka: jednou ji načíst znovu
+    const page = Date.parse(document.lastModified);
+    try { if (pages && page < newest() - SLACK && sessionStorage.getItem('vydani') !== String(newest())) { sessionStorage.setItem('vydani', newest()); location.reload(); return; } } catch { /* bez úložiště to jde taky */ }
+    const local = (url) => (got[url] ? URL.createObjectURL(got[url].blob) : url);
+    scripts.forEach((url, i) => { scripts[i] = local(url); });
     const fresh = css.cloneNode();
+    fresh.href = local('css/style.css');
     fresh.onload = () => css.remove();
     css.after(fresh);
   }
