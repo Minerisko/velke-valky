@@ -509,5 +509,5 @@ test('kanon boří hradby dvakrát účinněji než jiné budovy a prorazí si c
   assert.deepEqual([shot('house'), shot('wall'), shot('gate')], [100, 200, 200]);
   const g = walled(), k = g.addUnit('kanon', 0, 35.5, 50.5); for (let i = 0; i < 2; i++) { const u = g.addUnit('pesak', 0, 35, 50); g.setOrder(u, { type: 'guard' }); u.post = k.id; }
   g.move([k], 35.5, 24.5, true); run(g, 90);
-  assert.ok(k.y < 36, String(k.y)); assert.ok(g.buildings.filter((b) => b.type === 'wall').length < 72);
+  assert.ok(k.y < 36, String(k.y)); assert.ok(g.buildings.filter((b) => b.type === 'wall').length < VV.MAP_SIZE);
 });
