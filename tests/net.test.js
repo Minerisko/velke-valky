@@ -263,3 +263,12 @@ test('kemp, vůz, jeho náklad i kořist vidí oba hráči stejně', () => {
   const loot = guest.events.filter((e) => e.type === 'loot');
   assert.equal(loot.length, 1); assert.equal(loot[0].owner, 0); assert.equal(loot[0].got.gold, 30);
 });
+
+test('rytířskou jízdu z kasáren 2. úrovně vidí oba hráči stejně', () => {
+  const { host, guest, run } = pair(5, ['cz', 'fr']), spot = new VV.AI(host, 1).findSpot('barracks', host.center(host.buildings[1])), b = host.addBuilding('barracks', 1, spot.x, spot.y, true);
+  for (const k in host.players[1].res) host.players[1].res[k] = 1000;
+  b.level = 2; run(1);
+  assert.ok(!guest.order(1, { type: 'train', id: b.id, unit: 'rytir' }).error); run(24);
+  const u = guest.units.find((x) => x.type === 'rytir'); assert.ok(u && u.owner === 1);
+  guest.order(1, { type: 'move', units: [u.id], x: 36, y: 36 }); run(4); same(host, guest);
+});
