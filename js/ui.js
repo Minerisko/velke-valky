@@ -245,7 +245,6 @@
 
     // Jednotky, které v budově odemkne až její 2. úroveň
     unlocks(b) { return VV.trainsIn(this.country, b.type).map((t) => VV.UNITS[t]).filter((d) => d.level > 1); }
-    lastTown(b) { return b.type === 'town' && b.progress >= 1 && !this.game.buildings.some((o) => o !== b && o.owner === b.owner && o.type === 'town' && o.progress >= 1); }
 
     hud() {
       const g = this.game, p = g.players[this.me];
@@ -276,7 +275,7 @@
         if (g.crew(b)) acts.push({ label: 'Slézt z věže', key: 'Q', glyph: '↓', desc: 'Hlídka sleze dolů a věž přestane vidět do dálky.', run: () => { this.order({ type: 'leave', id: b.id }); this.dirty = true; } });
       }
       const own = this.sel.length === 1 && b.owner === this.me;
-      if (own && !this.placing) acts.push({ label: b.kind === 'unit' ? 'Propustit' : 'Zbourat', code: 'Delete', keyLabel: 'Del', glyph: '☠', desc: b.kind === 'unit' ? 'Odstraní jednotku.' : this.lastTown(b) ? 'Zboří tvoje poslední městské centrum a tím prohraješ.' : b.def.store ? 'Zboří kemp. Suroviny, které v něm leží, propadnou.' : 'Zboří budovu. Suroviny se nevrátí.', run: () => { if (this.arm === b.id && performance.now() - this.armT < 2500) this.order({ type: 'demolish', id: b.id }); else { this.arm = b.id; this.armT = performance.now(); this.toast(this.lastTown(b) ? 'Bez městského centra prohraješ. Pro potvrzení stiskni ještě jednou.' : 'Pro potvrzení stiskni ještě jednou.', this.lastTown(b)); } } });
+      if (own && !b.def.fixed && !this.placing) acts.push({ label: b.kind === 'unit' ? 'Propustit' : 'Zbourat', code: 'Delete', keyLabel: 'Del', glyph: '☠', desc: b.kind === 'unit' ? 'Odstraní jednotku.' : b.def.store ? 'Zboří kemp. Suroviny, které v něm leží, propadnou.' : 'Zboří budovu. Suroviny se nevrátí.', run: () => { if (this.arm === b.id && performance.now() - this.armT < 2500) this.order({ type: 'demolish', id: b.id }); else { this.arm = b.id; this.armT = performance.now(); this.toast('Pro potvrzení stiskni ještě jednou.'); } } });
       this.actions = acts;
       // Budovy jsou v nabídce pořád. Klávesu, kterou právě používá označená budova, jim nabídka nechá volnou.
       this.tabs = VV.BUILD_TABS.map((t, i) => ({ label: t.name, key: t.key, icon: t.icon, desc: t.desc, on: this.tab === i, run: () => this.openTab(i) }));

@@ -307,6 +307,7 @@
 
     // Proč stavba nebo výcvik nejde; null, když jde.
     placeError(type, x, y, owner) {
+      if (VV.BUILDINGS[type].fixed) return `${VV.BUILDINGS[type].name} se postavit nedá.`;
       if (this.townLevel(owner) < (VV.BUILDINGS[type].town || 0)) return `Nejdřív vylepši městské centrum na ${VV.BUILDINGS[type].town}. úroveň.`;
       if (!this.canAfford(owner, VV.BUILDINGS[type].cost)) return 'Nemáš dost surovin.';
       if (!this.canPlace(type, x, y, owner)) return 'Tady se stavět nedá.';
