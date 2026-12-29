@@ -11,6 +11,7 @@
     switch (o.type) {
       case 'move': if (units.length && spot(o)) this.move(units, o.x, o.y, !!o.attack); break;
       case 'target': { const t = this.byId.get(o.target); if (units.length && t) this.command(units, t); break; }
+      case 'fire': if (units.length && spot(o)) return this.fire(units, o.x, o.y); break;
       case 'stop': units.forEach((u) => this.stop(u)); break;
       case 'place':
         if (!Object.hasOwn(VV.BUILDINGS, o.building) || !Number.isInteger(o.x) || !Number.isInteger(o.y)) break;

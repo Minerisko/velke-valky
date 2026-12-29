@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 globalThis.THREE = new Function(fs.readFileSync(path.join(__dirname, '../js/vendor/three.min.js'), 'utf8') + '\nreturn THREE;')();
-for (const f of ['data', 'map', 'gfx', 'buildings', 'towns', 'nature', 'people', 'skills']) require('../js/' + f + '.js');
+for (const f of ['data', 'map', 'gfx', 'buildings', 'towns', 'nature', 'trebuchet', 'people', 'skills']) require('../js/' + f + '.js');
 const VV = globalThis.VV;
 
 function check(geo, name, max) {
@@ -18,7 +18,7 @@ test('modely všech budov jsou platné, stojí na zemi a drží se svého půdor
     const m = VV.buildingModel(type, country, level), b = m.geo.boundingBox, w = VV.BUILDINGS[type].size;
     check(m.geo, type + country, 50000);
     assert.ok(b.min.y > -0.1 && b.min.y < 0.05 && b.min.x > -0.2 && b.min.z > -0.2 && b.max.x < w + 0.2 && b.max.z < w + 0.2, type + country);
-    assert.equal(m.flags.length, type === 'wall' ? 0 : level > 1 ? 3 : 1);
+    assert.equal(m.flags.length, type === 'wall' || type === 'trebuchet' ? 0 : level > 1 ? 3 : 1);
   }
 });
 

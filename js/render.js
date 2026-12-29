@@ -40,6 +40,7 @@
       flame: mk((g) => g.lathe(0, 0, 0, [[0.02, -0.1], [0.5, 0.05], [0.62, 0.35], [0.45, 0.8], [0.2, 1.3], [0, 1.75]], 9, W, { paint: (s, i) => ['#fff3b0', '#ffe07a', '#ffb93a', '#ff8a24', '#e8551a'][Math.min(4, i)] })),
       arrow: mk((g) => { g.rod([0, 0, -0.24], [0, 0, 0.2], 0.012, '#8b6437'); g.cyl(0, 0, 0.19, 0.026, 0.001, 0.09, 4, '#dfe6ea', { rx: Math.PI / 2, shine: 1 }); for (const r of [0, 1.57]) g.box(0, 0, -0.2, 0.075, 0.004, 0.1, '#f4efe0', { rz: r, skip: '' }); }),
       ball: mk((g) => g.ball(0, 0, 0, 0.075, 0.075, 0.075, '#2c3034', { shine: 0.8, seg: 10 })),
+      stone: mk((g) => g.rock(0, 0, 0, 0.11, 0.11, 0.11, '#a39c8d', { d: 1 })),
       bullet: mk((g) => g.box(0, 0, -0.25, 0.022, 0.022, 0.55, '#ffe9a8', { skip: '' })),
       rubble: mk((g) => { g.box(0, 0.3, 0, 1, 0.6, 0.7, W, { skip: '' }); }),
       beam: mk((g) => g.rod([-0.5, 0, 0], [0.5, 0, 0], 0.07, '#5b3d24', { seg: 6 })),
@@ -76,11 +77,12 @@
       this.stumpB = new Batch(s, nature.stump, solid, 400, cast);
       this.puffB = new Batch(s, k.puff, VV.MAT.puff, 700, { color: true, cast: false, receive: true });
       this.chipB = new Batch(s, k.puff, solid, 200, { color: true });
-      this.flameB = new Batch(s, k.flame, VV.MAT.glow, 200); this.arrowB = new Batch(s, k.arrow, solid, 150, { cast: true }); this.bulletB = new Batch(s, k.bullet, VV.MAT.glow, 100); this.ballB = new Batch(s, k.ball, solid, 60, { cast: true });
+      this.flameB = new Batch(s, k.flame, VV.MAT.glow, 200); this.arrowB = new Batch(s, k.arrow, solid, 150, { cast: true }); this.bulletB = new Batch(s, k.bullet, VV.MAT.glow, 100); this.ballB = new Batch(s, k.ball, solid, 60, { cast: true }); this.stoneB = new Batch(s, k.stone, solid, 40, { cast: true });
       this.rubbleB = new Batch(s, k.rubble, solid, 900, { ...cast, color: true }); this.beamB = new Batch(s, k.beam, solid, 200, cast);
       this.dashB = new Batch(s, k.dash, k.basic({}), 300, { color: true }); this.poleB = new Batch(s, k.pole, solid, 40, { cast: true });
       this.markMat = k.basic({}); this.ringB = new Batch(s, k.ring, this.markMat, 200, { color: true });
-      this.batches = [...this.wood, ...this.food.flat(), ...this.gold, this.stumpB, this.puffB, this.chipB, this.flameB, this.arrowB, this.bulletB, this.ballB, this.rubbleB, this.beamB, this.dashB, this.poleB, this.ringB];
+      const over = { depthTest: false, transparent: true }; this.aimDash = new Batch(s, k.dash, k.basic(over), 40, { color: true, order: 30 }); this.aimRing = new Batch(s, k.ring, k.basic(over), 4, { color: true, order: 30 }); // zaměřovač je vidět i za stromy
+      this.batches = [this.aimDash, this.aimRing, ...this.wood, ...this.food.flat(), ...this.gold, this.stumpB, this.puffB, this.chipB, this.flameB, this.arrowB, this.bulletB, this.ballB, this.stoneB, this.rubbleB, this.beamB, this.dashB, this.poleB, this.ringB];
       this.rally = new T.Mesh(k.cloth, this.clothOf(me)); this.rally.visible = false; s.add(this.rally);
       this.woods = new Map(game.resources.filter((r) => r.res === 'wood').map((r) => [r.id, r])); this.resCount = game.resources.length;
       for (const r of game.resources) if (r.res !== 'wood') this.terrain.clear(r.x, r.y, 1);
@@ -180,7 +182,7 @@
       this.inView = (x, y, m) => { const a = (x - y) * HW, b = (x + y) * HH; return a > vx0 - m && a < vx1 + m && b > vy0 - m && b < vy1 + m * 1.6; };
       this.placeCamera(); this.fog(dt);
       this.resources(dt); this.buildings(dt); this.units(dt); this.corpses(dt); this.shots(); this.effects(dt);
-      this.marks(sel, dt); this.ghost(ghost);
+      this.marks(sel, dt); this.target(this.aim); this.ghost(ghost);
       for (const t of this.terrain.tufts) t.visible = LEVELS[level][2];
       for (const b of this.batches) b.flush();
       gl.render(this.scene, this.camera);
@@ -345,16 +347,16 @@
           f.root.position.set(p.x, u.post ? VV.DECK : 0, p.y);
         }
         f.seen = true; f.root.rotation.y = -f.face;
-        const worker = u.def.worker, tool = worker && u.act === 'work' ? u.order.res || '' : '', cargo = worker && u.carry && u.carry.n > 3 && (u.act === 'walk' || u.act === 'stand') ? u.carry.res : '', drive = !!cart && !!cart.def.hauler, push = !!cart && !drive && (u.act === 'walk' || cart.act === 'attack');
+        const worker = u.def.worker, tool = worker && u.act === 'work' ? u.order.res || '' : '', cargo = worker && u.carry && u.carry.n > 3 && (u.act === 'walk' || u.act === 'stand') ? u.carry.res : '', drive = !!cart && !!cart.def.hauler, push = !!cart && !drive && (u.act === 'walk' || cart.act === 'attack' || (cart.def.hurl && cart.charge < 1));
         let t = (u.actT * 0.28 + u.id * 0.37) % 1;
         if (u.act === 'walk') t = (u.actT * (cart ? 1 : u.def.mounted ? 2.1 : 1.6) + u.id * 0.13) % 1;
         else if (u.act === 'attack') { t = Math.min(0.999, u.actT / Math.min(1.2, u.def.reload)); if (!u.def.range) t = (t + 0.62) % 1; } else if (u.act !== 'stand') t = (u.actT * 0.9 + u.id * 0.17) % 1; // úder dopadne ve chvíli zásahu
         const hit = (u.act === 'work' && tool !== 'food') || u.act === 'build';
         if (hit && f.t < 0.68 && t >= 0.68) this.chips(p, f.face, tool);
         // Zpětný ráz kanonu: prudce couvne a pomalu se vrátí
-        if (f.strikes !== undefined && f.strikes !== u.strikes) f.shotAt = this.time; f.strikes = u.strikes || 0;
+        if (f.strikes !== undefined && f.strikes !== (u.strikes || 0)) f.shotAt = this.time; f.strikes = u.strikes || 0;
         const since = this.time - f.shotAt, kick = since < 1.4 ? (since < 0.08 ? since / 0.08 : 1 - ease((since - 0.08) / 1.3)) : 0;
-        f.t = t; f.pose({ act: drive ? 'stand' : u.act, t, time: u.actT, tool, cargo: drive ? 'drive' : push ? 'push' : cart ? '' : cargo, reload: u.def.reload, roll: f.roll, load: u.load, kick });
+        f.t = t; f.pose({ act: drive ? 'stand' : u.act, t, time: u.actT, tool, cargo: drive ? 'drive' : push ? 'push' : cart ? '' : cargo, reload: u.def.reload, roll: f.roll, load: u.load, kick, since, charge: u.charge }); f.charge = u.charge;
       }
       for (const k of g.corpses) if (!k.building) seen.add(k.id);
       for (const [id, f] of this.figures) if (!seen.has(id)) { this.scene.remove(f.root); f.dispose(); this.figures.delete(id); }
@@ -373,7 +375,7 @@
         let f = this.figures.get(k.id); if (!vis) { if (f) f.root.visible = false; continue; }
         if (!f) f = this.figure(k, k.type === 'vesnican' ? k.id % 4 : 0);
         const cart = VV.UNITS[k.type].crew, a = Math.min(1, k.t * 2.6) ** 2, side = k.id % 2 ? 1 : -1; f.root.visible = true; // vagón se převrátí
-        f.pose({ act: 'stand', t: 0, time: 9, tool: '', cargo: '', reload: 1, load: k.load }); const horse = VV.UNITS[k.type].mounted || VV.UNITS[k.type].hauler || cart; // kůň padne na bok
+        f.pose({ act: 'stand', t: 0, time: 9, tool: '', cargo: '', reload: 1, load: k.load, charge: f.charge || 0 }); const horse = VV.UNITS[k.type].mounted || VV.UNITS[k.type].hauler || cart; // kůň padne na bok
         f.root.rotation.set(side * a * (horse ? 1.42 : 0.35), -f.face, horse ? 0 : a * 1.5, 'YXZ'); f.root.position.set(k.x, (cart ? 0.3 : 0.1) * a - Math.max(0, k.t - 6) * 0.16, k.y);
       }
       for (const [key, h] of this.wrecks) if (!live.has(key)) { this.dropHome(h); this.wrecks.delete(key); }
@@ -392,18 +394,34 @@
     // ---- střely, kouř a prach ----
     shots() {
       for (const s of this.game.projectiles) {
-        const arrow = s.shot === 'arrow', y0 = s.z / VV.RISE, y1 = s.tz / VV.RISE, len = Math.hypot(s.tx - s.x, s.ty - s.y), ball = s.shot === 'ball', arc = arrow ? Math.min(1, len * 0.12) : ball ? len * 0.05 : 0;
+        if (s.t < 0) continue; // kámen je ještě v praku
+        const stone = s.shot === 'stone', arrow = s.shot === 'arrow', y0 = s.z / VV.RISE, y1 = s.tz / VV.RISE, len = Math.hypot(s.tx - s.x, s.ty - s.y), ball = s.shot === 'ball', arc = arrow ? Math.min(1, len * 0.12) : ball ? len * 0.05 : stone ? 0.8 + len * 0.28 : 0;
         const at = (t, v) => v.set(s.x + (s.tx - s.x) * t, y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * arc, s.y + (s.ty - s.y) * t), dx = (s.tx - s.x) / (len || 1), dz = (s.ty - s.y) / (len || 1);
         if (!this.shotsSeen.has(s)) { // výšleh a kouř z ručnice
           this.shotsSeen.add(s);
           if (ball && this.fogAt(s.x, s.y) === 2) this.blast(s.x + dx * 0.78, 0.46, s.y + dz * 0.78, dx, dz);
-          else if (!arrow && this.fogAt(s.x, s.y) === 2) { this.fires.push({ x: s.x + dx * 0.62, y: 0.56, z: s.y + dz * 0.62, t: 0 }); for (let i = 0; i < 7; i++) this.puffs.push({ x: s.x + dx * (0.6 + i * 0.06), y: 0.56, z: s.y + dz * (0.6 + i * 0.06), vx: dx * 0.5 + (Math.random() - 0.5) * 0.3, vy: 0.12 + Math.random() * 0.2, vz: dz * 0.5 + (Math.random() - 0.5) * 0.3, t: 0, life: 1.3, r: 0.045 + Math.random() * 0.04, c: 0.72 }); }
+          else if (!arrow && !stone && this.fogAt(s.x, s.y) === 2) { this.fires.push({ x: s.x + dx * 0.62, y: 0.56, z: s.y + dz * 0.62, t: 0 }); for (let i = 0; i < 7; i++) this.puffs.push({ x: s.x + dx * (0.6 + i * 0.06), y: 0.56, z: s.y + dz * (0.6 + i * 0.06), vx: dx * 0.5 + (Math.random() - 0.5) * 0.3, vy: 0.12 + Math.random() * 0.2, vz: dz * 0.5 + (Math.random() - 0.5) * 0.3, t: 0, life: 1.3, r: 0.045 + Math.random() * 0.04, c: 0.72 }); }
         }
         if (this.fogAt(s.x, s.y) !== 2 && this.fogAt(s.tx, s.ty) !== 2) continue;
         const t = Math.min(1, s.t), a = at(t, new T.Vector3()), b = at(Math.min(1.02, t + 0.02), new T.Vector3()).sub(a); if (b.lengthSq() < 1e-9) b.set(dx, 0, dz);
-        M.compose(a, Q.setFromUnitVectors(V2.set(0, 0, 1), b.normalize()), S3.set(1, 1, 1)); (arrow ? this.arrowB : ball ? this.ballB : this.bulletB).add(M);
+        M.compose(a, Q.setFromUnitVectors(V2.set(0, 0, 1), b.normalize()), S3.set(1, 1, 1)); (stone ? this.stoneB : arrow ? this.arrowB : ball ? this.ballB : this.bulletB).add(M);
+        if (stone && s.t > 0.94 && !this.landed.has(s)) { this.landed.add(s); this.crater(s.tx, s.ty); }
         if (ball && s.t > 0.88 && !this.landed.has(s)) { this.landed.add(s); for (let i = 0; i < 12; i++) this.dust(s.tx + (Math.random() - 0.5) * 0.5, y1 * Math.random(), s.ty + (Math.random() - 0.5) * 0.5, 0.1 + Math.random() * 0.14); }
       }
+    }
+    // Dopad kamene z trebuchetu: sloup prachu a odletující hlína
+    crater(x, y) {
+      if (this.fogAt(x, y) !== 2) return;
+      for (let i = 0; i < 26; i++) { const a = i * 2.4, r = Math.sqrt(i / 26) * 1.1; this.dust(x + Math.cos(a) * r, 0.1 + Math.random() * 0.35, y + Math.sin(a) * r, 0.14 + Math.random() * 0.18); }
+      for (let i = 0; i < 16; i++) this.puffs.push({ x, y: 0.1, z: y, vx: (Math.random() - 0.5) * 3.4, vy: 1.8 + Math.random() * 1.8, vz: (Math.random() - 0.5) * 3.4, g: 6, t: 0, life: 0.9, r: 0.03 + Math.random() * 0.035, rgb: i % 2 ? [0.42, 0.33, 0.2] : [0.6, 0.57, 0.5] });
+    }
+    // Kurzor na zemi, kterým se míří trebuchetem
+    target(a) {
+      if (!a) return;
+      const color = a.ok ? '#ffb02e' : '#ff4a3a', turn = this.time * 0.6, dash = (r, n, w) => { for (let i = 0; i < n; i++) { const q = (i / n) * Math.PI * 2 + turn; this.aimDash.add(place(a.x + Math.cos(q) * r, 0.05, a.y + Math.sin(q) * r, -q - Math.PI / 2, w, 1, 1.5), C.set(color)); } };
+      if (a.ok) dash(a.splash, 18, 1.7);
+      this.aimRing.add(place(a.x, 0.05, a.y, 0, 0.42), C.set(color)); this.aimRing.add(place(a.x, 0.05, a.y, 0, 0.09), C.set(color));
+      for (let i = 0; i < 4; i++) { const q = (i * Math.PI) / 2 + Math.PI / 4; this.aimDash.add(place(a.x + Math.cos(q) * 0.5, 0.06, a.y + Math.sin(q) * 0.5, -q, 3, 1, 1.4), C.set(color)); }
     }
     // Výstřel z kanonu: velký plamen a oblak kouře
     blast(x, y, z, dx, dz) {
@@ -433,6 +451,7 @@
         if (!this.shown(e)) continue;
         if (e.kind === 'unit') { const p = this.upos(e), color = e.owner === this.me ? '#ffffff' : foe; this.ringB.add(place(p.x, (e.post ? VV.DECK : 0) + 0.03, p.y, 0, e.def.hauler ? 0.56 : e.def.crew ? 0.68 : e.def.mounted && !e.post ? 0.44 : 0.29), C.set(color));
           const camp = e.owner === this.me && e.camp && this.game.byId.get(e.camp); if (camp) line(p.x, p.y, camp.x + camp.w / 2, camp.y + camp.w / 2, '#ffe28a', 0.34); // přidělený kemp
+          if (e.def.hurl && e.owner === this.me) for (let i = 0, r = e.def.hurl.range, n = 96; i < n; i++) { const a = (i / n) * Math.PI * 2; this.dashB.add(place(p.x + Math.cos(a) * r, 0.04, p.y + Math.sin(a) * r, -a - Math.PI / 2, 2, 1, 1.4), C.set('#ffb02e')); } // dostřel
           if (e.def.cover) for (let i = 0, n = 48, r = e.def.cover.range; i < n; i++) { const a = (i / n) * Math.PI * 2; this.dashB.add(place(p.x + Math.cos(a) * r, 0.04, p.y + Math.sin(a) * r, -a - Math.PI / 2, 1.5, 1, 1.4), C.set(e.owner === this.me ? '#ffd45e' : foe)); } // okruh, ve kterém vagón kryje
           continue;
         }
@@ -483,7 +502,9 @@
       const bar = (x, y, w, f, owner) => { g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(x - w / 2 - 1, y - 1, w + 2, 5.5); g.fillStyle = owner === this.me ? (f > 0.5 ? '#58c83c' : f > 0.25 ? '#e6b52c' : '#e0452c') : '#e0452c'; g.fillRect(x - w / 2, y, w * Math.max(0, f), 3.5); };
       for (const e of [...game.units, ...game.buildings]) {
         if (!(selected.has(e) || (e.hitT !== undefined && game.time - e.hitT < 3)) || !this.shown(e)) continue;
-        if (e.kind === 'unit') { const p = this.upos(e), [x, y] = this.toScreen(p.x, p.y); bar(x, y - (this.cart(e) ? 45 : e.post ? 45 + VV.DECK * VV.RISE : e.def.mounted || e.def.crew ? 58 : 45) * z, 20 * Math.max(0.8, z), e.hp / e.maxHp, e.owner); } else { const [x, y] = this.toScreen(e.x + e.w / 2, e.y + e.w / 2), h = VV.buildingModel(e.type, game.players[e.owner].country, this.look(e)).h; bar(x, Math.max(48, y - (1 + (h * (e.def.post ? 1 : 0.72) - 1) * e.progress) * VV.RISE * z), (24 + e.w * 14) * z, e.hp / e.maxHp, e.owner); }
+        if (e.kind === 'unit') { const p = this.upos(e), [x, y] = this.toScreen(p.x, p.y);
+          if (e.def.hurl && e.owner === this.me) { const w = 20 * Math.max(0.8, z), top = y - 74 * z + 7; g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(x - w / 2 - 1, top - 1, w + 2, 5.5); g.fillStyle = '#ffb02e'; g.fillRect(x - w / 2, top, w * e.charge, 3.5); } // nabití
+          bar(x, y - (this.cart(e) ? 45 : e.post ? 45 + VV.DECK * VV.RISE : e.def.hurl ? 74 : e.def.mounted || e.def.crew ? 58 : 45) * z, 20 * Math.max(0.8, z), e.hp / e.maxHp, e.owner); } else { const [x, y] = this.toScreen(e.x + e.w / 2, e.y + e.w / 2), h = VV.buildingModel(e.type, game.players[e.owner].country, this.look(e)).h; bar(x, Math.max(48, y - (1 + (h * (e.def.post ? 1 : 0.72) - 1) * e.progress) * VV.RISE * z), (24 + e.w * 14) * z, e.hp / e.maxHp, e.owner); }
       }
     }
 

@@ -10,7 +10,7 @@
   class UI {
     constructor(game, renderer, me, hooks) {
       this.game = game; this.r = renderer; this.me = me; this.hooks = hooks;
-      this.sel = []; this.tab = 0; this.placing = null; this.attackMode = false; this.keys = {};
+      this.sel = []; this.tab = 0; this.placing = null; this.attackMode = false; this.hold = false; this.keys = {};
       this.mouse = { x: 0, y: 0, in: false }; this.pointers = new Map(); this.idleAt = 0; this.alertAt = -99;
       this.ac = new AbortController();
       this.bind();
@@ -103,7 +103,7 @@
       if (this.placing) { if (!(d.mode === 'touch' && d.moved)) this.place(p, d.shift); return; }
       if (this.attackMode) { if (!d.moved) { this.command(p, true); if (!d.shift) this.cancelMode(); } return; }
       if (d.mode === 'touch') {
-        if (d.moved) return;
+        if (d.moved || this.shoot(p)) return;
         const hit = this.r.pick(p.x, p.y, 8);
         const own = hit && hit.owner === this.me;
         const job = own && this.myUnits().some((u) => this.game.canEnter(u, hit) || (u.def.hauler && hit.def.dropoff && hit.progress >= 1)) || own && hit.kind === 'building' && this.myUnits().some((u) => u.def.worker) && (hit.progress < 1 || hit.hp < hit.maxHp || (hit.def.dropoff && this.myUnits().some((u) => u.carry)));
@@ -111,6 +111,7 @@
         return;
       }
       if (d.moved) { this.boxSelect(d, p); return; }
+      if (!d.shift && this.shoot(p)) return;
       const hit = this.r.pick(p.x, p.y), now = performance.now();
       if (hit && hit.kind === 'unit' && hit.owner === this.me && this.lastClick && this.lastClick.type === hit.type && now - this.lastClick.t < 350) {
         this.select(this.game.units.filter((u) => u.owner === this.me && u.type === hit.type && !u.post && this.onScreen(u)));
@@ -130,9 +131,27 @@
     }
 
     myUnits() { return this.sel.filter((e) => e.kind === 'unit' && e.owner === this.me); }
-    select(list) { this.sel = list; this.cancelMode(); this.dirty = true; }
+    select(list) { this.sel = list; this.hold = false; this.cancelMode(); this.dirty = true; }
     cancelMode() { this.placing = null; this.attackMode = false; this.dirty = true; $('tip').hidden = true; }
     marker(t, color) { this.r.markers.push({ x: t.x, y: t.y, color, t: 0 }); }
+
+    // ---- míření trebuchetem ----
+    // Označené trebuchety, které můžou hned vystřelit. Ve smíšeném vojsku se nemíří, tam klik jen označuje.
+    ready() { const us = this.myUnits(); return us.every((u) => u.def.hurl) ? us.filter((u) => u.charge >= 1 && this.game.manned(u)) : []; }
+    // Kam míří kurzor: na zem, nebo na střed nepřítele pod ním. Null nad vlastní jednotkou či budovou, tu klik označí.
+    aimSpot(p) {
+      const guns = this.placing || this.attackMode || this.hold ? [] : this.ready(); if (!guns.length) return null;
+      const hit = this.r.pick(p.x, p.y), owned = hit && hit.owner !== undefined; if (owned && hit.owner === this.me) return null;
+      const s = owned ? this.game.center(hit) : this.r.toTile(p.x, p.y), N = VV.MAP_SIZE;
+      if (s.x < 0 || s.y < 0 || s.x >= N || s.y >= N) return null;
+      return { x: s.x, y: s.y, ok: !this.game.fireError(guns, s.x, s.y), splash: guns[0].def.hurl.splash };
+    }
+    shoot(p) { const s = this.aimSpot(p); if (s) this.fire(s); return !!s; }
+    fire(s) {
+      const res = this.order({ type: 'fire', units: this.myUnits().map((u) => u.id), x: s.x, y: s.y });
+      if (res.error) this.toast(res.error, true); else this.marker(s, '#ff5a48');
+      this.dirty = true;
+    }
 
     command(p, attack = false) {
       const t = this.r.toTile(p.x, p.y), N = VV.MAP_SIZE;
@@ -143,7 +162,8 @@
         if (ok && hit.owner === this.me && hit.kind === 'building' && this.game.crew(hit) && hit.hp >= hit.maxHp) this.toast('Na věži už někdo hlídá.');
         if (hit && hit.owner === this.me && hit.def.soldiers && this.game.room(hit) && !us.includes(hit) && us.every((u) => u.def.worker)) { this.toast(`${hit.def.name} obslouží jen vojáci.`, true); return; }
         const idle = us.find((u) => !this.game.manned(u)), give = !!idle && idle.def.hauler && ok && hit.owner === this.me && hit.def.store && hit.progress >= 1; // kemp jde přidělit i vozu bez vozky
-        if (idle && us.length === 1 && idle.def.driver) { this.toast(`${give ? 'Kemp je přidělený. ' : ''}Vůz ještě potřebuje vozku. Označ vesničana a klikni na vůz pravým tlačítkem.`, !give); if (!give) return; } else if (idle && us.length === 1) { this.toast(`${idle.def.name} potřebuje posádku. Označ ${idle.def.crew} vojáky${idle.def.soldiers ? '' : ' nebo vesničany'} a klikni na něj pravým tlačítkem.`, true); return; }
+        if (idle && us.length === 1 && idle.def.driver) { this.toast(`${give ? 'Kemp je přidělený. ' : ''}Vůz ještě potřebuje vozku. Označ vesničana a klikni na vůz pravým tlačítkem.`, !give); if (!give) return; } else if (idle && us.length === 1) { this.toast(`${idle.def.name} potřebuje posádku. Označ ${idle.def.crew === 1 ? 'vojáka nebo vesničana' : `${idle.def.crew} vojáky${idle.def.soldiers ? '' : ' nebo vesničany'}`} a klikni na něj pravým tlačítkem.`, true); return; }
+        if (hit && hit.owner !== undefined && hit.owner !== this.me && us.every((u) => u.def.hurl)) { this.fire(this.game.center(hit)); return; }
         if (ok) { this.order({ type: 'target', units: us.map((u) => u.id), target: hit.id }); const c = this.game.center(hit); this.marker(hit.kind === 'resource' ? { x: hit.x + 0.5, y: hit.y + 0.5 } : c, hit.owner !== undefined && hit.owner !== this.me ? '#ff5a48' : '#ffe28a'); } else { this.order({ type: 'move', units: us.map((u) => u.id), x: t.x, y: t.y, attack }); this.marker(t, attack ? '#ff5a48' : '#7dff6a'); }
       } else if (b && b.kind === 'building' && b.owner === this.me && b.def.trains.length && !b.def.store) {
         this.order({ type: 'rally', id: b.id, x: t.x, y: t.y, target: hit && (hit.kind === 'resource' || (hit.owner === this.me && hit.def.store)) ? hit.id : 0 }); this.marker(t, '#ffffff');
@@ -184,7 +204,7 @@
     }
 
     key(e) {
-      if (e.code === 'Escape') { if (!this.hooks.paused() && this.skills.open) this.skills.toggle(false); else if (!this.hooks.paused() && (this.placing || this.attackMode)) this.cancelMode(); else this.hooks.togglePause(); return; }
+      if (e.code === 'Escape') { if (!this.hooks.paused() && this.skills.open) this.skills.toggle(false); else if (!this.hooks.paused() && (this.placing || this.attackMode)) this.cancelMode(); else if (!this.hooks.paused() && !this.hold && this.ready().length) { this.hold = true; this.dirty = true; } else this.hooks.togglePause(); return; }
       if (this.hooks.paused() || e.ctrlKey || e.metaKey || e.altKey) return;
       if (/^Arrow/.test(e.code)) { this.keys[e.code] = true; e.preventDefault(); }
     }
@@ -212,7 +232,7 @@
       const alive = this.sel.filter((e) => this.game.byId.has(e.id) && (e.kind !== 'unit' || r.shown(e)));
       if (alive.length !== this.sel.length) { this.sel = alive; if (this.attackMode && !this.myUnits().length) this.cancelMode(); this.dirty = true; }
       for (const e of this.game.events.splice(0)) {
-        if (e.type === 'hit' && e.owner === this.me && this.game.time - this.alertAt > 15) { this.alertAt = this.game.time; const seen = this.onScreen(e); if (!seen) this.toast('Útočí na tebe nepřítel!', true); } else if (e.type === 'built' && e.owner === this.me && e.building.type === 'wall') { if (!this.game.buildings.some((b) => b.owner === this.me && b.type === 'wall' && b.progress < 1)) this.toast('Hradby jsou hotové.'); } else if (e.type === 'built' && e.owner === this.me) this.toast(`${e.building.def.name}: stavba je hotová.${e.building.def.post ? ' Pošli na ni vojáka nebo vesničana.' : e.building.def.store ? ' Kup v městském centru vůz s oslem a přiděl mu kemp pravým tlačítkem.' : ''}`);
+        if (e.type === 'hit' && e.owner === this.me && this.game.time - this.alertAt > 15) { this.alertAt = this.game.time; const seen = this.onScreen(e); if (!seen) this.toast('Útočí na tebe nepřítel!', true); } else if (e.type === 'built' && e.owner === this.me && e.building.type === 'wall') { if (!this.game.buildings.some((b) => b.owner === this.me && b.type === 'wall' && b.progress < 1)) this.toast('Hradby jsou hotové.'); } else if (e.type === 'built' && e.owner === this.me) this.toast(`${e.building.def.name}: stavba je hotová.${e.building.def.becomes ? ' Pošli k němu pravým tlačítkem vesničana nebo vojáka.' : e.building.def.post ? ' Pošli na ni vojáka nebo vesničana.' : e.building.def.store ? ' Kup v městském centru vůz s oslem a přiděl mu kemp pravým tlačítkem.' : ''}`);
         else if (e.type === 'level' && e.owner === this.me) this.toast(`${e.building.def.name} má ${e.building.level}. úroveň. ${[e.building.def.upgrade.done, ...this.unlocks(e.building).map((d) => `Můžeš cvičit: ${d.name}.`)].filter(Boolean).join(' ')}`);
         else if (e.type === 'loot') {
           const got = Object.keys(e.got).filter((k) => e.got[k]).map((k) => `${e.got[k]} ${GOODS[k]}`).join(', '), mine = e.owner === this.me;
@@ -220,7 +240,8 @@
         } else if (e.type === 'skill' && e.owner === this.me) this.toast(`${VV.SKILLS[e.skill].name}: vylepšení je hotové.`);
         else if (e.type === 'end') this.hooks.end(e.winner);
       }
-      r.c.style.cursor = this.placing ? 'cell' : this.attackMode ? 'crosshair' : 'default';
+      r.aim = this.mouse.in && !this.drag ? this.aimSpot(this.mouse) : null;
+      r.c.style.cursor = this.placing ? 'cell' : this.attackMode || r.aim ? 'crosshair' : 'default';
       this.hudT = (this.hudT || 0) - dt;
       if (this.dirty || this.hudT <= 0) { this.dirty = false; this.hudT = 0.12; this.hud(); }
     }
@@ -247,7 +268,8 @@
       else if (us.length) {
         if (us.some((u) => !u.def.worker && u.def.attack)) acts.push({ label: 'Útočný pochod', glyph: '⚔', desc: 'Vojáci půjdou na místo a cestou zaútočí na vše nepřátelské.', run: () => { this.attackMode = true; this.dirty = true; } });
         acts.push({ label: 'Zastavit', glyph: '■', desc: 'Jednotky nechají práce a zůstanou stát.', run: () => this.order({ type: 'stop', units: us.map((u) => u.id) }) });
-        if (us.length === 1 && g.crewOf(us[0]).length) acts.push({ label: us[0].def.driver ? 'Uvolnit vozku' : 'Uvolnit posádku', glyph: '↓', desc: us[0].def.driver ? 'Vozka sleze a vůz zůstane stát, dokud nenasedne jiný vesničan.' : us[0].def.cover ? 'Posádka od vagónu odejde. Vagón zůstane stát a dál kryje okolí.' : 'Obsluha od kanonu odejde. Kanon zůstane stát a přestane střílet.', run: () => { this.order({ type: 'leave', id: us[0].id }); this.dirty = true; } });
+        if (this.ready().length) acts.push({ label: this.hold ? 'Zamířit' : 'Nemířit', glyph: '◎', desc: this.hold ? 'Na zemi se objeví kurzor. Kliknutím trebuchet vystřelí.' : 'Schová kurzor, trebuchet zůstane nabitý.', run: () => { this.hold = !this.hold; this.dirty = true; } });
+        if (us.length === 1 && g.crewOf(us[0]).length) acts.push({ label: us[0].def.driver ? 'Uvolnit vozku' : 'Uvolnit posádku', glyph: '↓', desc: us[0].def.driver ? 'Vozka sleze a vůz zůstane stát, dokud nenasedne jiný vesničan.' : us[0].def.cover ? 'Posádka od vagónu odejde. Vagón zůstane stát a dál kryje okolí.' : us[0].def.hurl ? 'Obsluha od trebuchetu odejde. Zůstane stát a přestane se nabíjet.' : 'Obsluha od kanonu odejde. Kanon zůstane stát a přestane střílet.', run: () => { this.order({ type: 'leave', id: us[0].id }); this.dirty = true; } });
       } else if (b && b.kind === 'building' && b.owner === this.me && b.progress >= 1) {
         const trains = VV.trainsIn(p.country, b.type);
         trains.forEach((type) => {
@@ -265,9 +287,9 @@
       this.cmds = acts.filter((a) => !a.group); this.ups = acts.filter((a) => a.group === 'up'); this.raze = acts.filter((a) => a.group === 'raze');
       // Budovy jsou v nabídce pořád.
       this.tabs = VV.BUILD_TABS.map((t, i) => ({ label: t.name, icon: t.icon, desc: t.desc, on: this.tab === i, run: () => this.openTab(i) }));
-      this.builds = VV.BUILD_TABS[this.tab].list.map((t) => {
+      this.builds = VV.BUILD_TABS[this.tab].list.filter((t) => !VV.BUILDINGS[t].country || VV.BUILDINGS[t].country === p.country).map((t) => {
         const d = VV.BUILDINGS[t], locked = g.townLevel(this.me) < (d.town || 0), need = `Nejdřív vylepši městské centrum na ${d.town}. úroveň.`;
-        return { label: d.name, cost: d.cost, locked, on: this.placing === t, desc: locked ? `${d.desc} ${need}` : d.desc, pic: ['b', t], run: () => { if (locked) this.toast(need, true); else if (!g.canAfford(this.me, d.cost)) this.toast('Nemáš dost surovin.', true); else { this.attackMode = false; this.placing = t; this.dirty = true; if (t === 'wall') this.toast('Táhni po mapě, kudy mají hradby vést.'); if (t === 'gate') this.toast('Klikni na hradbu nebo na volné místo.'); } } };
+        return { label: d.name, cost: d.cost, locked, on: this.placing === t, desc: locked ? `${d.desc} ${need}` : d.desc, pic: d.becomes ? ['u', d.becomes] : ['b', t], run: () => { if (locked) this.toast(need, true); else if (!g.canAfford(this.me, d.cost)) this.toast('Nemáš dost surovin.', true); else { this.attackMode = false; this.placing = t; this.dirty = true; if (t === 'wall') this.toast('Táhni po mapě, kudy mají hradby vést.'); if (t === 'gate') this.toast('Klikni na hradbu nebo na volné místo.'); } } };
       });
       const fresh = ['commands', 'ups', 'raze'].filter((id, i) => this.buttons(id, [this.cmds, this.ups, this.raze][i], p));
       if (fresh.length) { $('tip').hidden = true; $('acts').scrollLeft = 0; }
@@ -300,9 +322,10 @@
         h = `<div class="one"><canvas class="face" width="168" height="168" data-pic="${e.kind === 'unit' ? 'u' : e.level > 1 ? 'b2' : 'b'}|${e.type}|${c}"></canvas><div><h3>${d.name}${e.level > 1 ? `, ${e.level}. úroveň` : ''}</h3><small style="color:${VV.COUNTRIES[c].light}">${VV.COUNTRIES[c].name}</small>`
           + `<div class="hp"><i style="width:${Math.round((e.hp / e.maxHp) * 100)}%"></i><b>${Math.ceil(e.hp)} / ${e.maxHp}</b></div>`;
         if (e.kind === 'unit') {
-          h += `<p>${d.hauler ? `Uveze ${d.hauler} · ` : ''}${d.attack ? `Útok ${d.attack} · ` : ''}Zbroj ${d.armor}${d.range ? ` · Dostřel ${String(d.range).replace('.', ',')}` : ''}</p>`;
+          if (d.hurl && mine) h += !g.manned(e) ? '<p>Chybí obsluha. Pošli k němu vesničana nebo vojáka.</p>' : e.charge < 1 ? `<p>Nabíjí se: ${Math.floor(e.charge * 100)} %</p>` : '<p>Je nabitý. Klikni na zem, kam má vystřelit.</p>';
+          h += `<p>${d.hauler ? `Uveze ${d.hauler} · ` : ''}${d.attack ? `Útok ${d.attack} · ` : ''}${d.hurl ? `Útok ${d.hurl.damage} · Do budov ${d.hurl.siege} · ` : ''}Zbroj ${d.armor}${d.hurl ? ` · Dostřel ${d.hurl.range}` : ''}${d.range ? ` · Dostřel ${String(d.range).replace('.', ',')}` : ''}</p>`;
           if (d.driver && mine) h += g.manned(e) ? '<p>Řídí ho vesničan.</p>' : '<p>Chybí vozka. Označ vesničana a klikni na vůz pravým tlačítkem.</p>';
-          else if (d.crew && mine) { const n = g.crewOf(e).length; h += `<p>Posádka ${n} z ${d.crew}. ${n < d.crew ? d.soldiers ? 'Pošli k němu vojáky, jinak nepojede ani nevystřelí.' : 'Pošli k němu vojáky nebo vesničany, jinak nepojede.' : d.cover ? 'Kryje okolí před střelbou.' : 'Je připravený střílet.'}</p>`; } else if (mine && g.cover(e) < 1) h += '<p>Před střelbou ho kryje vagón.</p>';
+          else if (d.crew && !d.hurl && mine) { const n = g.crewOf(e).length; h += `<p>Posádka ${n} z ${d.crew}. ${n < d.crew ? d.soldiers ? 'Pošli k němu vojáky, jinak nepojede ani nevystřelí.' : 'Pošli k němu vojáky nebo vesničany, jinak nepojede.' : d.cover ? 'Kryje okolí před střelbou.' : 'Je připravený střílet.'}</p>`; } else if (mine && g.cover(e) < 1) h += '<p>Před střelbou ho kryje vagón.</p>';
           if (d.hauler) h += `<p>Veze ${goodsHtml(e.load)}</p>${mine && e.order.type === 'idle' && !g.byId.has(e.camp) ? `<p>${g.buildings.some((b) => b.owner === this.me && b.def.store) ? 'Nemá kemp. Označ vůz a klikni na kemp pravým tlačítkem.' : 'Čeká na kemp. Postav ho v záložce Hospodářství a přiděl mu ho pravým tlačítkem.'}</p>` : ''}`;
           if (mine && e.carry && e.carry.n >= 1) h += `<p>Nese <i class="${RES_ICON[e.carry.res]}"></i> ${Math.floor(e.carry.n)}</p>`;
         } else if (e.progress < 1) h += mine && !e.progress ? '<p>Staveniště čeká. Označ vesničany a pošli je sem.</p>' : `<p>Staví se: ${Math.floor(e.progress * 100)} %</p>`;

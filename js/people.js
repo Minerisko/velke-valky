@@ -54,6 +54,7 @@
 
   function model(type, country, look) {
     if (VV.UNITS[type].hauler) return cartModel(country);
+    if (type === 'trebuchet') return VV.trebuchet.model(country);
     if (VV.UNITS[type].crew) return type === 'kanon' ? cannonModel(country) : wagonModel(country);
     const team = VV.COUNTRIES[country], worker = type === 'vesnican', o = worker ? LOOKS[country][look] : SOLDIER[type], g = new Geo(look * 7 + 3), skin = SKIN[country];
     g.skinned = true;
@@ -572,14 +573,14 @@
   class Figure {
     constructor(type, country, look = 0) {
       this.type = type; this.woman = type === 'vesnican' && !!LOOKS[country][look].woman;
-      const geo = VV.unitGeo(type, country, look), bones = Array.from({ length: VV.UNITS[type].hauler ? CART_BONES : VV.UNITS[type].crew ? 1 + WHEELS.length : VV.UNITS[type].mounted ? HORSE_BONES : BONES }, () => new T.Bone());
+      const geo = VV.unitGeo(type, country, look), bones = Array.from({ length: type === 'trebuchet' ? VV.trebuchet.BONES : VV.UNITS[type].hauler ? CART_BONES : VV.UNITS[type].crew ? 1 + WHEELS.length : VV.UNITS[type].mounted ? HORSE_BONES : BONES }, () => new T.Bone());
       this.skeleton = new T.Skeleton(bones, bones.map(() => IDENT)); this.m = bones.map((b) => b.matrixWorld);
       this.body = new T.SkinnedMesh(geo, VV.MAT.man); this.shade = new T.SkinnedMesh(geo, ghost(country));
       for (const b of [this.shade, this.body]) { b.bindMode = T.DetachedBindMode; b.bind(this.skeleton, IDENT); b.frustumCulled = false; }
       this.body.castShadow = this.body.receiveShadow = true; this.body.renderOrder = 10; this.shade.renderOrder = 5;
       this.root = new T.Group(); this.root.scale.setScalar(SCALE); this.root.add(this.shade, this.body);
     }
-    pose(s) { s.type = this.type; s.woman = this.woman; (this.type === 'kanon' ? poseCannon : VV.UNITS[this.type].hauler ? poseCart : VV.UNITS[this.type].crew ? poseWagon : VV.UNITS[this.type].mounted ? poseRider : pose)(this.m, s); }
+    pose(s) { s.type = this.type; s.woman = this.woman; (this.type === 'trebuchet' ? VV.trebuchet.pose : this.type === 'kanon' ? poseCannon : VV.UNITS[this.type].hauler ? poseCart : VV.UNITS[this.type].crew ? poseWagon : VV.UNITS[this.type].mounted ? poseRider : pose)(this.m, s); }
     dispose() { this.skeleton.dispose(); }
   }
   VV.Figure = Figure;

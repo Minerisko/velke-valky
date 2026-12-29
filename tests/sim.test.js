@@ -656,6 +656,47 @@ test('koupený vůz stojí, dokud mu hráč nepřidělí kemp, a pak vozí jen z
   assert.equal(mine(g, 'vuz')[1].camp, camp.id);
 });
 
+// Louka s trebuchetem; crew = kolik lidí u něj hned stojí
+function yard(crew = 1) {
+  const { g } = camp(), t = g.addUnit('trebuchet', 0, 36.5, 36.5);
+  if (crew) { const u = g.addUnit('vesnican', 0, 36.5, 36.5); g.setOrder(u, { type: 'guard' }); u.post = t.id; }
+  return { g, t };
+}
+
+test('trebuchet postaví jen Češi, bez jakékoliv podmínky, a stane se z něj stroj', () => {
+  for (const c of Object.keys(VV.COUNTRIES)) {
+    const g = make(5, [c, c === 'cz' ? 'fr' : 'cz']), s = new VV.AI(g, 0).findSpot('trebuchet', g.center(g.buildings[0])); for (const k in g.players[0].res) g.players[0].res[k] = 1000;
+    const r = g.order(0, { type: 'place', building: 'trebuchet', ...s, units: mine(g).map((u) => u.id) });
+    if (c !== 'cz') { assert.match(r.error, /neumí/); continue; }
+    assert.ok(!r.error); assert.equal(g.players[0].res.wood, 800); run(g, 40);
+    assert.equal(mine(g, 'trebuchet').length, 1); assert.ok(!g.buildings.includes(r.building) && !g.byId.has(r.building.id));
+    assert.equal(g.blocked[s.y * VV.MAP_SIZE + s.x], 0); assert.equal(mine(g, 'trebuchet')[0].hp, 160);
+  }
+});
+
+test('trebuchet se nabíjí 20 sekund a jen s obsluhou, stačí vesničan nebo voják', () => {
+  for (const type of ['vesnican', 'pesak']) {
+    const { g, t } = yard(0), u = g.addUnit(type, 0, 38, 36.5), x = t.x;
+    g.move([t], 45, 36.5); run(g, 25); assert.deepEqual([t.charge, t.x], [0, x]);
+    g.command([u], t); while (!g.crewOf(t).length) g.tick(0.05);
+    run(g, 19.5); assert.ok(t.charge < 1); assert.match(g.order(0, { type: 'fire', units: [t.id], x: 40, y: 36 }).error, /nabíjí/);
+    run(g, 0.7); assert.equal(t.charge, 1);
+    const from = t.x; g.move([t], 45, 36.5); run(g, 5); assert.ok(Math.abs(t.x - from - 2) < 0.2, String(t.x - from));
+  }
+});
+
+test('trebuchet střílí jen na povel, zasáhne okolí místa a vlastním neublíží', () => {
+  const { g, t } = yard(), foe = [46.5, 47.3, 50].map((x) => g.addUnit('vesnican', 1, x, 36.5)), own = g.addUnit('vesnican', 0, 46.5, 37.2), h = g.addBuilding('house', 1, 46, 34, true);
+  for (const u of [...foe, own]) { u.hp = u.maxHp = 500; g.setOrder(u, { type: 'guard' }); }
+  run(g, 30); assert.equal(g.projectiles.length, 0); assert.equal(t.charge, 1);
+  assert.match(g.order(0, { type: 'fire', units: [t.id], x: 52, y: 36.5 }).error, /nedostřelí/); assert.equal(t.charge, 1);
+  assert.ok(g.order(1, { type: 'fire', units: [t.id], x: 46.5, y: 36.5 }).error === undefined && t.charge === 1, 'cizí trebuchet nevystřelí');
+  assert.ok(!g.order(0, { type: 'fire', units: [t.id], x: 46.5, y: 36.5 }).error); assert.equal(t.charge, 0);
+  assert.ok(g.order(0, { type: 'fire', units: [t.id], x: 46.5, y: 36.5 }).error);
+  run(g, 1); assert.equal(foe[0].hp, 500); run(g, 3);
+  assert.deepEqual([...foe, own].map((u) => u.hp), [440, 440, 500, 500]); assert.equal(h.hp, 150); assert.equal(g.projectiles.length, 0);
+});
+
 test('rytířskou jízdu odemkne Francii druhá úroveň kasáren, nikdo jiný ji nemá', () => {
   for (const c of Object.keys(VV.COUNTRIES)) {
     const g = make(5, [c, c === 'cz' ? 'fr' : 'cz']), b = near(g, 'barracks'); for (const k in g.players[0].res) g.players[0].res[k] = 1000;
