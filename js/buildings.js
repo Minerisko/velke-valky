@@ -361,6 +361,35 @@
   }
 
   // ---- budovy ----
+  // Vybavení kempu: přístřešek, bedny, ohniště a plůtek
+  function campGear(g, st, k) {
+    const R = [1.4, 0.2, 1.84, 0.98];
+    for (const x of [R[0], R[2]]) for (const z of [R[1], R[3]]) g.cyl(x, 0, z, 0.026, 0.022, x === R[0] ? 0.78 : 0.62, 6, st.beam);
+    for (let i = 0; i < 5; i++) g.box((R[0] + R[2]) / 2, 0.71, R[1] - 0.04 + (i + 0.5) * 0.17, 0.6, 0.028, 0.16, '#a77a45', { rz: -0.35, j: 0.12, skip: '' });
+    for (let i = 0; i < 9; i++) g.box(0.2 + i * 0.2, 0.15, 0.07, 0.03, 0.3 + (i % 2) * 0.04, 0.03, st.wood, { j: 0.1 });
+    for (const y of [0.12, 0.24]) g.box(1, y, 0.07, 1.7, 0.03, 0.02, st.wood);
+    for (let i = 0; i < 3; i++) g.box(1.0, 0.02, 1.32 + i * 0.18, 1.74, 0.035, 0.165, '#9a7143', { j: 0.12 }); // rošt pod suroviny
+    g.during(0.8, 9, () => {
+      crate(g, 1.62, 0.4, 0.24, 0.1); barrel(g, 1.6, 0.74, 0.95); sack(g, 1.44, 0.98, 0.8);
+      for (let i = 0; i < 7; i++) { const a = i * 0.9; g.rock(1.32 + Math.cos(a) * 0.09, 0.03, 1.12 + Math.sin(a) * 0.09, 0.035, 0.03, 0.035, '#8b8578', { j: 0.1 }); }
+      if (k === 'jp') lantern(g, 1.84, 1.2, st);
+    });
+  }
+  // Hromada jedné suroviny v kempu, střed v počátku
+  const heaps = {};
+  VV.campPile = function (res) {
+    if (heaps[res]) return heaps[res];
+    const g = new Geo(11);
+    if (res === 'wood') logs(g, 0, 0, Math.PI / 2, 4, 0.52);
+    else for (const [x, z] of [[-0.12, -0.13], [0.12, -0.1], [0, 0.12]]) {
+      if (res === 'gold') { g.box(x, 0.06, z, 0.21, 0.12, 0.17, '#76502a'); for (let i = 0; i < 6; i++) g.rock(x + (g.rnd() - 0.5) * 0.13, 0.14 + g.rnd() * 0.05, z + (g.rnd() - 0.5) * 0.1, 0.045, 0.04, 0.045, i % 2 ? '#f2b92c' : '#ffd95e', { shine: 1 }); } else {
+        g.lathe(x, 0, z, [[0.075, 0], [0.105, 0.07], [0.115, 0.13], [0.09, 0.125]], 12, '#b98a4c', { paint: (s, i) => ((s + i) % 2 ? '#a87539' : '#cf9f5e') });
+        for (let i = 0; i < 10; i++) { const a = i * 2.4, d = Math.sqrt(i / 10) * 0.085; g.ball(x + Math.cos(a) * d, 0.17 - d * 0.35, z + Math.sin(a) * d, 0.028, 0.028, 0.028, i % 4 ? '#c21f45' : '#e65377', { seg: 6, shine: 0.8 }); }
+      }
+    }
+    return (heaps[res] = g.build());
+  };
+
   const DRAW = {
     house(g, st, team, k) {
       if (k === 'cz') {
@@ -458,6 +487,35 @@
       });
       g.during(0.88, 9, () => { barrel(g, 0.3, 1.8, 0.9); logs(g, 1.4, 1.84, 0.05, 2, 0.45); });
       return [pole(g, 0.36, D, 0.36, 1.2)];
+    },
+
+    // Kemp: stan podle země, za ním přístřešek se zásobami, vpředu místo na odložené suroviny.
+    camp(g, st, team, k) {
+      const cloth = k === 'jp' ? '#efe7d6' : '#e9dcbc', stripe = blend(team.color, '#5a5045', 0.15), dark = blend(cloth, '#000000', 0.25);
+      let top;
+      if (k === 'fr' || k === 'os') { // kulatý stan
+        const x = 0.72, z = 0.68, r = 0.5, H = k === 'fr' ? 0.62 : 0.5; top = k === 'fr' ? 1.42 : 1.2;
+        const roof = k === 'fr' ? [[r + 0.09, H - 0.02], [r * 0.62, H + 0.26], [r * 0.28, H + 0.52], [0.02, top]] : [[r + 0.08, H - 0.02], [r * 0.95, H + 0.2], [r * 0.7, H + 0.42], [r * 0.32, H + 0.58], [0.02, top]];
+        g.lathe(x, 0, z, [[r + 0.05, 0], [r, H * 0.5], [r, H]], 24, cloth, { bands: 2, wedge: 3, paint: (s) => (s % 6 < 3 ? cloth : stripe) });
+        g.lathe(x, 0, z, roof, 24, cloth, { wedge: 3, paint: (s) => (s % 6 < 3 ? stripe : cloth) });
+        g.ring(x, H, z, r + 0.07, 0.022, k === 'os' ? GOLD : team.dark, { rx: Math.PI / 2, seg: 24 });
+        const q = Math.PI / 4; g.in(x + Math.sin(q) * (r + 0.02), 0, z + Math.cos(q) * (r + 0.02), q, () => g.piece(0, 0.2, 0, () => { g.plate([[-0.13, 0], [0.13, 0], [0, 0.44]], -0.02, 0.03, DARK); for (const s of [-1, 1]) g.plate([[s * 0.13, 0], [s * 0.2, 0], [0, 0.48], [0, 0.42]], 0, 0.05, dark); }));
+        for (let i = 0; i < 6; i++) { const a = i * 1.047 + 0.2, c = Math.cos(a), n = Math.sin(a); g.rod([x + c * (r + 0.07), H, z + n * (r + 0.07)], [x + c * (r + 0.16), 0, z + n * (r + 0.16)], 0.007, '#e6dcc0', { seg: 3 }); }
+        g.during(0.7, 9, () => pole(g, x, top - 0.05, z, 0.42)); top += 0.33;
+        const flag = { x, y: top, z };
+        campGear(g, st, k); return [flag];
+      }
+      // Stan se sedlovou plachtou, vchod míří doprava
+      const x0 = 0.24, x1 = 1.24, z = 0.7, half = 0.52, n = 6, dx = (x1 - x0) / n; top = 0.98;
+      for (const x of [x0 + 0.03, x1 - 0.03]) g.cyl(x, 0, z, 0.028, 0.022, top + 0.06, 6, st.beam);
+      g.rod([x0 - 0.06, top, z], [x1 + 0.08, top, z], 0.024, st.beam);
+      const len = Math.hypot(half, top), an = Math.atan2(top, half);
+      for (let i = 0; i < n; i++) for (const s of [-1, 1]) g.box(x0 + (i + 0.5) * dx, top / 2, z + (s * half) / 2, dx, 0.022, len + 0.03, i % 3 === 1 ? stripe : cloth, { rx: s * an, skip: '' });
+      g.in(x0 + 0.03, 0, z, Math.PI / 2, () => g.plate([[-half + 0.03, 0], [half - 0.03, 0], [0, top - 0.04]], -0.01, 0.01, dark));
+      g.in(x1 - 0.06, 0, z, Math.PI / 2, () => { g.plate([[-half + 0.03, 0], [half - 0.03, 0], [0, top - 0.04]], -0.02, 0, DARK); for (const s of [-1, 1]) g.plate([[s * (half - 0.03), 0], [s * 0.2, 0], [0, top - 0.04]], 0.005, 0.025, cloth); });
+      for (const x of [x0, x1]) for (const s of [-1, 1]) g.rod([x, 0.3, z + s * half * 0.7], [x + (x === x0 ? -0.1 : 0.1), 0, z + s * (half + 0.12)], 0.007, '#e6dcc0', { seg: 3 });
+      campGear(g, st, k);
+      return [pole(g, x0 + 0.03, top + 0.02, z, 0.45)];
     },
 
     // Kamenná věž se střílnami, každá země má jiný vršek.
@@ -589,6 +647,7 @@
     townos: { r: [[0.45, 0.45, 2.6, 2.6, 1.3], [0.8, 0.8, 2.25, 2.25, 2.1]], piles: [[3.4, 3.5], [3.6, 2.4], [2.3, 3.6]] },
     townjp: { r: [[0.5, 0.5, 2.5, 2.5, 3.2], [2.86, 0.42, 3.62, 1.18, 1.2], [0.42, 2.86, 1.18, 3.62, 1.2]], piles: [[3.2, 2.7], [3.4, 2], [2.4, 3.3]] },
     wall: { r: [[0.3, 0.3, 0.7, 0.7, 0.6]], piles: [] }, gate: { r: [[0.05, 0.17, 0.95, 0.83, 1.5]], piles: [] },
+    camp: { r: [[0.24, 0.2, 1.24, 1.2, 0.8]], piles: [[1.65, 1.6], [0.7, 1.7]] },
     lookout: { r: [[0.4, 0.4, 1.6, 1.6, 1.9]], piles: [[1.7, 1.8], [0.5, 1.86]] }, tower: { r: [[0.34, 0.34, 1.66, 1.66, 2.3]], piles: [[1.75, 1.86], [0.5, 1.88]] } };
   VV.shell = (type, country) => SHELL[type + country] || SHELL[type];
   function scaffold(type, country, seed) {
@@ -622,7 +681,7 @@
   VV.buildingModel = function (type, country, variant) {
     const key = type + country + (variant === undefined ? '' : variant);
     if (models[key]) return models[key];
-    const g = new Geo(42 + VV.BUILDINGS[type].size), H = { house: 1.9, barracks: 3.4, town: 5, lookout: 2.6, tower: 3.8, wall: 1.3, gate: 2.6 }[type], done = 9;
+    const g = new Geo(42 + VV.BUILDINGS[type].size), H = { house: 1.9, barracks: 3.4, town: 5, camp: 1.6, lookout: 2.6, tower: 3.8, wall: 1.3, gate: 2.6 }[type], done = 9;
     g.time0 = (y) => [0.08 + 0.8 * Math.min(1, Math.max(0, y) / H) ** (type === 'house' ? 1 : 0.8), done];
     g.time = g.time0;
     // Okolí domů dostane na konci místo stavebního materiálu své vybavení, spodek zdí je ušpiněný.

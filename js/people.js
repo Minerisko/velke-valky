@@ -53,6 +53,7 @@
 
   function model(type, country, look) {
     if (VV.UNITS[type].crew) return type === 'kanon' ? cannonModel(country) : wagonModel(country);
+    if (VV.UNITS[type].hauler) return cartModel(country);
     const team = VV.COUNTRIES[country], worker = type === 'vesnican', o = worker ? LOOKS[country][look] : SOLDIER[type], g = new Geo(look * 7 + 3), skin = SKIN[country];
     g.skinned = true;
     const coat = type === 'cepnik' ? '#8a7350' : blend(team.color, '#6b6257', 0.16), dark = blend(coat, '#000000', 0.35), belt = country === 'os' ? '#e0ae3c' : '#46301d';
@@ -232,6 +233,67 @@
     m[0].makeTranslation(x, bob, 0);
     [1, -1].forEach((q, i) => { m[i + 1].makeRotationZ(a); m[i + 1].setPosition(GUN.x + x, GUN.wheel, GUN.z * q); });
     m[3].makeRotationZ(0.09 + k * 0.07); m[3].setPosition(GUN.x + x - k * 1.5, GUN.y + bob, 0); m[4].copy(ZERO);
+  }
+
+  // Vůz s oslem. Kosti: 0 = vůz, 1 a 2 = kola, 3 = trup osla, 4 = krk s hlavou, 5 = ocas, 6 až 13 = nohy po dvou článcích, 14 až 16 = náklad jídla, dřeva a zlata
+  const CART_BONES = 17, CART_WHEEL = 5.8, AXLE = -11.5, DONKEY = 10, CARGO = ['food', 'wood', 'gold'];
+  function cartModel(country) {
+    const g = new Geo(23), team = VV.COUNTRIES[country], plank = '#a3743f', dark = '#5b3d24', iron = '#6f777c', coat = '#8b8078', pale = '#d9d0c2', mane = '#3d3531';
+    g.skinned = true; g.at = 0;
+    for (const z of [-3.2, 3.2]) g.rod([-20, 7.4, z], [-1, 7.6, z], 0.8, dark, { seg: 6 });
+    g.cyl(AXLE, CART_WHEEL, -8.6, 0.7, 0.7, 17.2, 8, dark, { rx: Math.PI / 2 });
+    for (let i = 0; i < 5; i++) g.box(-18.8 + i * 3.7, 8.4, 0, 3.55, 0.9, 13, plank, { skip: '', j: 0.12 });
+    for (const s of [-1, 1]) {
+      for (const y of [10, 12.5]) g.box(-11.4, y, 6.4 * s, 18.6, 2.2, 0.8, plank, { skip: '', j: 0.12 });
+      g.box(-11.4, 14.1, 6.4 * s, 18.8, 0.8, 1.1, team.color, { skip: '' });
+      for (const x of [-20, -11.4, -2.8]) g.box(x, 11.2, 7 * s, 1, 6.6, 0.7, dark, { skip: '' });
+      g.rod([-3, 8, 5.6 * s], [DONKEY + 5, 11, 4.9 * s], 0.55, dark, { r1: 0.42, seg: 6 }); // oje
+    }
+    for (const x of [-20.6, -2.2]) for (const y of [10, 12.5]) g.box(x, y, 0, 0.8, 2.2, 12.6, plank, { skip: '', j: 0.12 });
+    for (const b of [1, 2]) {
+      g.at = b; g.ring(0, 0, 0, CART_WHEEL - 0.6, 0.7, dark, { seg: 18 }); g.ring(0, 0, 0, CART_WHEEL - 0.1, 0.32, iron, { seg: 18, shine: 0.7 });
+      for (let k = 0; k < 4; k++) g.box(0, 0, 0, 0.75, CART_WHEEL * 2 - 1.4, 0.65, '#8a5f34', { skip: '', rz: (k * Math.PI) / 4 });
+      g.cyl(0, 0, -1.1, 1.2, 1.2, 2.2, 9, dark, { rx: Math.PI / 2 });
+    }
+    // Osel: šedý, světlé břicho a tlama, dlouhé uši
+    g.at = 3;
+    g.in(0, 0, 0, 0, () => g.with(new T.Matrix4().makeScale(1, 1, 0.88), () => g.lathe(0, 0, 0, [[0.1, -9.6], [2.4, -9.2], [3.7, -7.2], [4.1, -4.4], [4.1, 0], [4.2, 4], [3.6, 7], [2, 8.6], [0.1, 9]], 14, coat)), 0, -Math.PI / 2);
+    g.ball(0, -1.2, 0, 6.6, 3.2, 3, pale, { seg: 10 });
+    g.box(-0.6, 4.15, 0, 14, 0.4, 0.9, mane, { skip: '' }); g.ball(-0.4, 3.2, 0, 3.2, 1.6, 3.6, team.color, { seg: 10 });
+    g.ring(5.4, 0.6, 0, 4.2, 0.9, '#5a3c25', { ry: Math.PI / 2, rz: 0.2, seg: 16 });
+    g.at = 4; // krk: osa y vede od kohoutku k týlu
+    g.cyl(0, -2, 0, 3, 1.9, 9.4, 10, coat, { oval: 0.68 }); for (let i = 0; i < 6; i++) g.box(-2.5 + i * 0.16, 0.6 + i * 1.3, 0, 1.4, 1.7, 0.9, mane, { skip: '' });
+    g.in(0.4, 7.6, 0, 0, () => {
+      g.ball(0, 0, 0, 2.4, 2.4, 1.9, coat, { seg: 10 }); g.rod([0.4, 0, 0], [5.6, -3, 0], 1.95, coat, { r1: 1.35, seg: 10 }); g.ball(6, -3.2, 0, 1.6, 1.45, 1.4, pale, { seg: 9 });
+      for (const s of [-1, 1]) { g.rod([-0.6, 1.6, 0.9 * s], [-1.5, 7.2, 2.2 * s], 0.85, coat, { r1: 0.3, seg: 6 }); g.ball(1.6, 0.6, 1.55 * s, 0.5, 0.55, 0.35, '#140d09', { seg: 6, shine: 1 }); g.ball(7.2, -2.9, 0.6 * s, 0.25, 0.3, 0.25, '#2a1c16', { seg: 5 }); }
+      g.with(new T.Matrix4().makeRotationZ(1.05), () => g.ring(0, -4, 0, 1.75, 0.3, '#5a3c25', { rx: Math.PI / 2 }));
+    });
+    g.at = 5; g.cyl(0, 0, 0, 0.6, 0.45, 6, 6, coat); g.ball(0, 7, 0, 0.9, 1.9, 0.9, mane, { seg: 7 });
+    for (let i = 0; i < 4; i++) { const a = 6 + i * 2; limb(g, a, 5, i < 2 ? 1.6 : 2.1, 1.05, coat); g.at = a + 1; g.ball(0, 0, 0, 1.1, 1.2, 1.05, coat, { seg: 7 }); g.cyl(0, 0, 0, 0.95, 0.75, 4.4, 7, pale); g.cyl(0, 4.1, 0, 0.9, 1.15, 1.3, 8, '#2b211b'); }
+    // Náklad: každá surovina má svou třetinu korby
+    g.at = 14; for (const z of [-2.8, 2.8]) { g.lathe(0, 0, z, [[1.9, 0], [2.5, 2], [2.7, 3.8], [2.2, 3.6]], 12, '#b98a4c', { paint: (s, i) => ((s + i) % 2 ? '#a87539' : '#cf9f5e') }); for (let i = 0; i < 9; i++) { const a = i * 2.4, d = Math.sqrt(i / 9) * 2; g.ball(Math.cos(a) * d, 4.6 - d * 0.4, z + Math.sin(a) * d, 0.75, 0.75, 0.75, i % 4 ? '#c21f45' : '#e65377', { seg: 5, shine: 0.8 }); } }
+    g.at = 15; for (let i = 0; i < 3; i++) for (let k = 0; k < 3 - i; k++) { const x = (k - (2 - i) / 2) * 2.1; g.cyl(x, 1 + i * 1.8, -5.6, 1.02, 1.02, 11.2, 8, '#7a5230', { rx: Math.PI / 2, j: 0.12 }); for (const s of [-1, 1]) g.cyl(x, 1 + i * 1.8, s > 0 ? 5.6 : -5.75, 0.85, 0.85, 0.15, 8, '#dcb27a', { rx: Math.PI / 2 }); }
+    g.at = 16; for (const z of [-2.8, 2.8]) { g.ball(0, 2, z, 2.5, 2.4, 2.5, '#b39763', { seg: 9 }); for (let i = 0; i < 5; i++) g.rock(Math.cos(i * 1.26) * 1.1, 4.2, z + Math.sin(i * 1.26) * 1.1, 0.85, 0.75, 0.85, i % 2 ? '#f2b92c' : '#ffd95e', { shine: 1 }); }
+    return g.build();
+  }
+  // s.load = náklad podle surovin; bez něj (obrázek v panelu) je vůz plný
+  function poseCart(m, s) {
+    const walk = s.act === 'walk', ph = s.t * Math.PI * 2, bob = walk ? Math.sin((s.roll || 0) * 8) * 0.2 : 0, a = -(s.roll || 0) / (CART_WHEEL * SCALE), cy = 12.3 + (walk ? Math.abs(Math.sin(ph)) * 0.5 : Math.sin(ph) * 0.1);
+    m[0].makeTranslation(0, bob, 0);
+    [1, -1].forEach((k, i) => { m[i + 1].makeRotationZ(a); m[i + 1].setPosition(AXLE, CART_WHEEL, 8.3 * k); });
+    m[3].makeTranslation(DONKEY, cy, 0);
+    const base = [DONKEY + 6.4, cy + 1.6, 0], nod = Math.sin(ph) * (walk ? 0.12 : 0.05), dock = [DONKEY - 9, cy + 1.8, 0];
+    aim(m[4], base, [base[0] + 0.62 + nod, base[1] + 0.8, 0], 0, [1, -0.7, 0]);
+    aim(m[5], dock, [dock[0] - 0.35, dock[1] - 1, Math.sin(ph) * 0.25], 0, [-1, 0, 0]);
+    for (let i = 0; i < 4; i++) {
+      const front = i < 2, k = i % 2 ? -1 : 1, h = [DONKEY + (front ? 5.4 : -6.6), cy - 1.6, 2.1 * k], p = ph + (front === k > 0 ? 0 : Math.PI); // klus: nohy jdou křížem
+      const foot = walk ? [h[0] - Math.cos(p) * 4.6, Math.max(0, Math.sin(p)) * 2.8, h[2]] : [h[0] + (i === 3 ? 0.8 : 0), 0, h[2]];
+      const bend = joint(h, foot, 5.5, [front ? 1 : -1, 0, 0]); aim(m[6 + i * 2], h, bend, 5, [1, 0.2, 0]); aim(m[7 + i * 2], bend, foot, 5.4, [1, 0.2, 0]);
+    }
+    CARGO.forEach((k, i) => {
+      const n = s.load ? s.load[k] || 0 : 60, b = m[14 + i];
+      if (n < 1) b.copy(ZERO); else { b.makeScale(1, 0.6 + 0.4 * Math.min(1, n / 20), 1); b.setPosition(-17.2 + i * 5.8, 8.9 + bob, 0); }
+    });
   }
 
   function sword(g, country) {
@@ -473,14 +535,14 @@
   class Figure {
     constructor(type, country, look = 0) {
       this.type = type; this.woman = type === 'vesnican' && !!LOOKS[country][look].woman;
-      const geo = VV.unitGeo(type, country, look), bones = Array.from({ length: VV.UNITS[type].crew ? 1 + WHEELS.length : VV.UNITS[type].mounted ? HORSE_BONES : BONES }, () => new T.Bone());
+      const geo = VV.unitGeo(type, country, look), bones = Array.from({ length: VV.UNITS[type].crew ? 1 + WHEELS.length : VV.UNITS[type].hauler ? CART_BONES : VV.UNITS[type].mounted ? HORSE_BONES : BONES }, () => new T.Bone());
       this.skeleton = new T.Skeleton(bones, bones.map(() => IDENT)); this.m = bones.map((b) => b.matrixWorld);
       this.body = new T.SkinnedMesh(geo, VV.MAT.man); this.shade = new T.SkinnedMesh(geo, ghost(country));
       for (const b of [this.shade, this.body]) { b.bindMode = T.DetachedBindMode; b.bind(this.skeleton, IDENT); b.frustumCulled = false; }
       this.body.castShadow = this.body.receiveShadow = true; this.body.renderOrder = 10; this.shade.renderOrder = 5;
       this.root = new T.Group(); this.root.scale.setScalar(SCALE); this.root.add(this.shade, this.body);
     }
-    pose(s) { s.type = this.type; s.woman = this.woman; (this.type === 'kanon' ? poseCannon : VV.UNITS[this.type].crew ? poseWagon : VV.UNITS[this.type].mounted ? poseRider : pose)(this.m, s); }
+    pose(s) { s.type = this.type; s.woman = this.woman; (this.type === 'kanon' ? poseCannon : VV.UNITS[this.type].crew ? poseWagon : VV.UNITS[this.type].hauler ? poseCart : VV.UNITS[this.type].mounted ? poseRider : pose)(this.m, s); }
     dispose() { this.skeleton.dispose(); }
   }
   VV.Figure = Figure;

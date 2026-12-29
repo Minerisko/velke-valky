@@ -239,3 +239,22 @@ test('kanon, jeho obsluhu a střely vidí oba hráči stejně', () => {
   run(8, () => { same(host, guest); for (const s of guest.projectiles) shots.add(s.shot); });
   assert.ok(shots.has('ball')); assert.ok(g.strikes >= 1 && men.every((u) => guest.byId.get(u.id).post === k.id));
 });
+
+test('kemp, vůz, jeho náklad i kořist vidí oba hráči stejně', () => {
+  const { host, guest, run } = pair(), town = host.buildings[1], spot = new VV.AI(host, 1).findSpot('camp', host.center(town));
+  const camp = host.addBuilding('camp', 1, spot.x, spot.y, true); camp.store.gold = 100; host.players[1].res.wood = 500;
+  run(0.2); assert.equal(guest.order(1, { type: 'train', id: camp.id, unit: 'vuz' }).error, undefined);
+  const goods = () => { for (const e of [...host.units, ...host.buildings]) { const a = e.load || e.store, q = guest.byId.get(e.id), b = q.load || q.store; assert.equal(!!a, !!b); for (const k in a) assert.ok(Math.abs(a[k] - b[k]) < 0.02); } };
+  let full = false;
+  for (let i = 0; i < 40; i++) { run(1); same(host, guest); goods(); full = full || guest.units.some((u) => u.load && u.load.gold === 60); }
+  assert.ok(full);
+  const cart = guest.units.find((u) => u.load);
+  guest.order(1, { type: 'stop', units: [cart.id] }); run(0.2);
+  assert.equal(guest.byId.get(cart.id).order.type, 'idle');
+  guest.order(1, { type: 'target', units: [cart.id], target: camp.id }); run(0.2);
+  assert.equal(guest.byId.get(cart.id).order.type, 'haul');
+  camp.store.gold = 100; guest.events.length = 0;
+  host.damage(camp, 9999, { owner: 0, hp: 0 }); run(0.5); same(host, guest);
+  const loot = guest.events.filter((e) => e.type === 'loot');
+  assert.equal(loot.length, 1); assert.equal(loot[0].owner, 0); assert.equal(loot[0].got.gold, 30);
+});

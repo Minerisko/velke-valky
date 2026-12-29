@@ -523,6 +523,92 @@ test('kanon boří hradby dvakrát účinněji než jiné budovy a prorazí si c
   assert.ok(k.y < 36, String(k.y)); assert.ok(g.buildings.filter((b) => b.type === 'wall').length < VV.MAP_SIZE);
 });
 
+// Louka s jedním zlatým ložiskem daleko od centra a kemp vedle něj.
+function outpost() {
+  const N = VV.MAP_SIZE, s = VV.STARTS[0], x = s.x + 20, y = s.y;
+  const g = new VV.Game({ countries: ['cz', 'fr'], map: { seed: 1, size: N, water: new Uint8Array(N * N), res: [{ type: 'gold', x: x + 4, y, variant: 0 }] } });
+  return { g, camp: g.addBuilding('camp', 0, x, y, true), town: g.buildings[0], res: g.players[0].res };
+}
+
+test('suroviny odnesené do kempu jdou utrácet, až je vůz doveze do centra', () => {
+  const { g, camp, res } = outpost(), u = g.addUnit('vesnican', 0, camp.x + 3, camp.y - 1), before = res.gold;
+  g.gather(u, g.resources[0]);
+  run(g, 60);
+  assert.ok(camp.store.gold >= 20 && res.gold === before, `v kempu ${camp.store.gold}, doma ${res.gold}`);
+  res.wood = 500; g.addBuilding('house', 0, camp.x - 6, camp.y + 8, true);
+  assert.equal(g.train(camp, 'vuz').error, undefined);
+  run(g, 60);
+  const cart = mine(g, 'vuz')[0];
+  assert.equal(cart.order.type, 'haul');
+  assert.ok(res.gold >= before + 20, `doma ${res.gold}`);
+  assert.ok(Math.abs(res.gold - before + camp.store.gold + cart.load.gold + (u.carry ? u.carry.n : 0) - (VV.RES.gold.amount - g.resources[0].amount)) < 0.01, 'nic se neztratilo');
+});
+
+test('vůz je rychlejší než vesničan, uveze víc a neutočí', () => {
+  const { vuz, vesnican } = VV.UNITS;
+  assert.ok(vuz.speed > vesnican.speed && vuz.hauler > VV.CARRY_MAX && !vuz.attack);
+  const { g, camp } = outpost(); camp.store.wood = 200;
+  const cart = g.addUnit('vuz', 0, camp.x + 1, camp.y + 2.5), foe = g.addUnit('vesnican', 1, camp.x + 3, camp.y + 3);
+  g.command([cart], camp); run(g, 1);
+  assert.equal(cart.load.wood, 60); assert.equal(camp.store.wood, 140);
+  g.command([cart], foe);
+  assert.equal(cart.order.type, 'move');
+});
+
+test('vůz s nedoloženým nákladem chvíli počká a odjede, zbylé kempy najde sám', () => {
+  const { g, camp, res } = outpost(), cart = g.addUnit('vuz', 0, camp.x + 1, camp.y + 2.5), food = res.food;
+  g.command([cart], camp); run(g, 20);
+  assert.ok(g.dist(cart, camp) < 1, 'u prázdného kempu čeká');
+  camp.store.food = 15; run(g, VV.HAUL_WAIT - 1);
+  assert.ok(g.dist(cart, camp) < 1);
+  run(g, 14); assert.equal(res.food, food + 15);
+  const other = g.addBuilding('camp', 0, camp.x, camp.y + 8, true); other.store.food = 60;
+  g.demolish(camp); run(g, 40);
+  assert.equal(res.food, food + 75);
+  g.demolish(other); run(g, 5);
+  assert.equal(cart.order.type, 'idle');
+});
+
+test('vesničan odnese náklad tam, kam ho hráč pošle, jinak do nejbližší budovy', () => {
+  const { g, camp, town, res } = outpost(), wood = res.wood;
+  const u = g.addUnit('vesnican', 0, camp.x + 1, camp.y + 3); u.carry = { res: 'wood', n: 10 };
+  g.command([u], town); run(g, 20);
+  assert.equal(res.wood, wood + 10); assert.equal(camp.store.wood, 0);
+  u.carry = { res: 'wood', n: 10 }; g.command([u], camp); run(g, 20);
+  assert.equal(camp.store.wood, 10);
+});
+
+test('kdo dobyje kemp, získá 30 % surovin, kdo zničí vůz, 65 % nákladu', () => {
+  const { g, camp } = outpost(), foe = g.players[1].res, before = { ...foe };
+  camp.store = { food: 100, wood: 50, gold: 10 };
+  const cart = g.addUnit('vuz', 0, 40, 40), s = g.addUnit('pesak', 1, 41, 40); cart.load.wood = 40; cart.load.gold = 20;
+  g.damage(cart, 999, s);
+  assert.deepEqual([foe.wood - before.wood, foe.gold - before.gold], [26, 13]);
+  g.damage(camp, 9999, s);
+  assert.deepEqual([foe.food - before.food, foe.wood - before.wood, foe.gold - before.gold], [30, 41, 16]);
+  assert.equal(g.loots.length, 2);
+  // Vlastní zbourání nic nevynese.
+  const own = g.addBuilding('camp', 0, 30, 30, true), mineBefore = { ...g.players[0].res }; own.store.gold = 100;
+  g.demolish(own);
+  assert.deepEqual(g.players[0].res, mineBefore); assert.equal(g.loots.length, 2);
+});
+
+test('vůz neprojede lesem a nevleze na věž', () => {
+  const g = belt(8), cart = g.addUnit('vuz', 0, 35.5, 26.5); let wood = 0;
+  g.move([cart], 35.5, 42.5);
+  for (let i = 0; i < 400; i++) { g.tick(0.05); wood += g.ground(cart.x, cart.y) === VV.FOREST; }
+  assert.equal(wood, 0);
+  const t = g.addBuilding('lookout', 0, 30, 24, true); g.command([cart], t);
+  assert.notEqual(cart.order.type, 'enter');
+});
+
+test('počítač si u vzdálené suroviny postaví kemp a vozí z něj', () => {
+  const g = make(26, ['cz', 'cz']); g.players[1].ai = new VV.AI(g, 1, { firstAttack: 1e9 });
+  let camp = false, hauled = false;
+  for (let i = 0; i < 900 * 20 && !hauled; i++) { g.tick(0.05); camp = camp || g.buildings.some((b) => b.store); hauled = g.units.some((u) => u.load && VV.total(u.load) > 0 && u.order.state === 'unload'); }
+  assert.ok(camp && hauled);
+});
+
 test('každá budova je v nabídce právě v jedné záložce', () => {
   const listed = VV.BUILD_TABS.flatMap((t) => t.list);
   assert.deepEqual([...listed].sort(), Object.keys(VV.BUILDINGS).sort());

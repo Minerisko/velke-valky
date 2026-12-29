@@ -156,7 +156,7 @@
       let best = null, bd = 1;
       for (const u of g.units) {
         if (!this.shown(u) || this.cart(u)) continue; // místo posádky se označí vagón
-        const p = this.upos(u), [ux, uy] = this.world(p.x, p.y), big = u.def.crew ? 12 : u.def.mounted && !u.post ? 6 : 0, d = Math.hypot((wx - ux) / (10 + big + slack), (wy - uy + (u.post ? VV.DECK * VV.RISE : 0) + 15 + big) / (20 + big + slack));
+        const p = this.upos(u), [ux, uy] = this.world(p.x, p.y), big = u.def.crew ? 12 : u.def.hauler ? 8 : u.def.mounted && !u.post ? 6 : 0, d = Math.hypot((wx - ux) / (10 + big + slack), (wy - uy + (u.post ? VV.DECK * VV.RISE : 0) + 15 + big) / (20 + big + slack));
         if (d < bd) { bd = d; best = u; }
       }
       if (best) return best;
@@ -251,6 +251,11 @@
       const near = this.game.units.some((u) => u.owner === b.owner && Math.abs(u.x - b.x - 0.5) < 1.5 && Math.abs(u.y - b.y - 0.5) < 1.5);
       h.open += ((near ? 1 : 0) - h.open) * Math.min(1, dt * 7); h.bars.scale.y = 1 - h.open * 0.9; h.bars.rotation.y = (-h.variant * Math.PI) / 4;
     }
+    // Hromady odložených surovin v kempu rostou podle toho, kolik jich tam leží.
+    goods(h, b) {
+      if (!h.piles) h.piles = Object.keys(b.store).map((k, i) => { const m = new T.Mesh(VV.campPile(k), VV.MAT.solid); m.castShadow = m.receiveShadow = true; m.position.set(0.42 + i * 0.58, 0, 1.5); h.root.add(m); return m; });
+      Object.values(b.store).forEach((n, i) => { const m = h.piles[i]; m.visible = n >= 1; m.scale.setScalar(0.45 + 0.6 * Math.min(1, Math.sqrt(n / 200))); });
+    }
     finish(h) { // stavba skončila: lešení a jeřáb zmizí
       h.body.material = VV.MAT.solid; h.body.customDepthMaterial = undefined; h.root.remove(h.scaf);
       if (h.crane) { h.root.remove(h.crane.root); h.crane.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); h.crane = null; }
@@ -286,6 +291,7 @@
         const raise = site ? 1 - ease((g.time - site.done) / 1.4) : 0; // vztyčení vlajky
         h.flags.forEach((f, i) => { f.visible = true; f.position.y = h.model.flags[i].y - raise * 0.35; });
         if (b.def.gate) this.gate(h, b, dt);
+        if (b.store) this.goods(h, b);
         const hurt = 1 - b.hp / b.maxHp;
         if (hurt > 0.35 && b.type !== 'wall') for (let i = 0, n = Math.ceil((hurt - 0.3) * 7); i < n; i++) {
           const a = 0.1 + ((i * 0.618 + b.id * 0.31) % 1) * 0.8, s = i % 2, walls = VV.shell(b.type, g.players[b.owner].country).r, r = walls[(i + (walls.length > 1 ? 1 : 0)) % walls.length]; // plameny šlehají ze zdí a střech
@@ -328,12 +334,12 @@
         if (!f) f = this.figure(u, u.def.worker ? u.id % 4 : 0, type);
         f.root.visible = true;
         const cart = this.cart(u);
-        let d = (u.post && !cart ? Math.PI / 4 + Math.sin(this.time * 0.5 + u.id) * 1.3 : u.face) - f.face; d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2; f.face += d * Math.min(1, dt * (cart || u.def.crew ? 4 : 14));
+        let d = (u.post && !cart ? Math.PI / 4 + Math.sin(this.time * 0.5 + u.id) * 1.3 : u.face) - f.face; d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2; f.face += d * Math.min(1, dt * (cart || u.def.crew ? 4 : u.def.hauler ? 6 : 14));
         if (cart) { // posádka tlačí vagón zezadu, každý na jedné straně
           const c = Math.cos(f.face), s = Math.sin(f.face), side = g.units.some((o) => o.post === u.post && o.id < u.id) ? 0.17 : -0.17;
           f.root.position.set(p.x - c * 0.74 - s * side, 0, p.y - s * 0.74 + c * side);
         } else {
-          if (u.def.crew) f.roll = (f.roll || 0) + (f.seen ? Math.min(0.5, Math.hypot(p.x - f.root.position.x, p.y - f.root.position.z)) : 0); // kola se točí podle ujeté dráhy
+          if (u.def.crew || u.def.hauler) f.roll = (f.roll || 0) + (f.seen ? Math.min(0.5, Math.hypot(p.x - f.root.position.x, p.y - f.root.position.z)) : 0); // kola se točí podle ujeté dráhy
           f.root.position.set(p.x, u.post ? VV.DECK : 0, p.y);
         }
         f.seen = true; f.root.rotation.y = -f.face;
@@ -346,7 +352,7 @@
         // Zpětný ráz kanonu: prudce couvne a pomalu se vrátí
         if (f.strikes !== undefined && f.strikes !== u.strikes) f.shotAt = this.time; f.strikes = u.strikes || 0;
         const since = this.time - f.shotAt, kick = since < 1.4 ? (since < 0.08 ? since / 0.08 : 1 - ease((since - 0.08) / 1.3)) : 0;
-        f.t = t; f.pose({ act: u.act, t, time: u.actT, tool, cargo: push ? 'push' : cart ? '' : cargo, reload: u.def.reload, roll: f.roll, kick });
+        f.t = t; f.pose({ act: u.act, t, time: u.actT, tool, cargo: push ? 'push' : cart ? '' : cargo, reload: u.def.reload, roll: f.roll, load: u.load, kick });
       }
       for (const k of g.corpses) if (!k.building) seen.add(k.id);
       for (const [id, f] of this.figures) if (!seen.has(id)) { this.scene.remove(f.root); f.dispose(); this.figures.delete(id); }
@@ -365,7 +371,7 @@
         let f = this.figures.get(k.id); if (!vis) { if (f) f.root.visible = false; continue; }
         if (!f) f = this.figure(k, k.type === 'vesnican' ? k.id % 4 : 0);
         const cart = VV.UNITS[k.type].crew, a = Math.min(1, k.t * 2.6) ** 2, side = k.id % 2 ? 1 : -1; f.root.visible = true; // vagón se převrátí
-        f.pose({ act: 'stand', t: 0, time: 9, tool: '', cargo: '', reload: 1 }); const horse = VV.UNITS[k.type].mounted || cart; // kůň padne na bok
+        f.pose({ act: 'stand', t: 0, time: 9, tool: '', cargo: '', reload: 1, load: k.load }); const horse = VV.UNITS[k.type].mounted || VV.UNITS[k.type].hauler || cart; // kůň padne na bok
         f.root.rotation.set(side * a * (horse ? 1.42 : 0.35), -f.face, horse ? 0 : a * 1.5, 'YXZ'); f.root.position.set(k.x, (cart ? 0.3 : 0.1) * a - Math.max(0, k.t - 6) * 0.16, k.y);
       }
       for (const [key, h] of this.wrecks) if (!live.has(key)) { this.dropHome(h); this.wrecks.delete(key); }
@@ -423,7 +429,7 @@
       const line = (x0, z0, x1, z1, color, gap, lift = 0.03) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / gap)), a = -Math.atan2(z1 - z0, x1 - x0); for (let i = 0; i < n; i++) { const k = (i + 0.5) / n; this.dashB.add(place(x0 + (x1 - x0) * k, lift, z0 + (z1 - z0) * k, a, gap < 0.2 ? (len / n) * 6.4 : 1, 1, 1), C.set(color)); } };
       for (const e of sel) {
         if (!this.shown(e)) continue;
-        if (e.kind === 'unit') { const p = this.upos(e), color = e.owner === this.me ? '#ffffff' : foe; this.ringB.add(place(p.x, (e.post ? VV.DECK : 0) + 0.03, p.y, 0, e.def.crew ? 0.68 : e.def.mounted && !e.post ? 0.44 : 0.29), C.set(color));
+        if (e.kind === 'unit') { const p = this.upos(e), color = e.owner === this.me ? '#ffffff' : foe; this.ringB.add(place(p.x, (e.post ? VV.DECK : 0) + 0.03, p.y, 0, e.def.crew ? 0.68 : e.def.hauler ? 0.56 : e.def.mounted && !e.post ? 0.44 : 0.29), C.set(color));
           if (e.def.cover) for (let i = 0, n = 48, r = e.def.cover.range; i < n; i++) { const a = (i / n) * Math.PI * 2; this.dashB.add(place(p.x + Math.cos(a) * r, 0.04, p.y + Math.sin(a) * r, -a - Math.PI / 2, 1.5, 1, 1.4), C.set(e.owner === this.me ? '#ffd45e' : foe)); } // okruh, ve kterém vagón kryje
           continue;
         }
