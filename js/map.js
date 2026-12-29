@@ -100,14 +100,14 @@
   // Průchodnost políčka: 0 volno, SOLID neprůchozí (voda, budova, zlato, keř), FOREST strom, kolem kterého se dá pomalu projít.
   // BREACH je nepřátelská budova, když se hledá, kudy se probourat: projít se dá, ale draho.
   const SOLID = VV.SOLID = 1, FOREST = VV.FOREST = 2, BREACH = VV.BREACH = 3;
-  const SLOW = 1 / VV.FOREST_SPEED, COST = [1, 1, SLOW, 13];
   // Kmeny stojí uprostřed políček, proto se lesem chodí po jejich rozích.
   const spotIn = (blocked, i) => { const o = blocked[i] === FOREST ? 0.08 : 0.5; return { x: (i % N) + o, y: ((i / N) | 0) + o }; };
   VV.hitsTrunk = (x, y) => Math.hypot(x - Math.floor(x) - 0.5, y - Math.floor(y) - 0.5) < 0.3;
 
   // Najde cestu z (sx,sy) k obdélníku r tak, aby byl konec nejvýš `reach` od něj.
-  // Když se tam dojít nedá, vrátí cestu na nejbližší dosažitelné místo.
-  VV.findPath = function (blocked, sx, sy, r, reach) {
+  // Když se tam dojít nedá, vrátí cestu na nejbližší dosažitelné místo. forest = rychlost mezi stromy proti volné zemi.
+  VV.findPath = function (blocked, sx, sy, r, reach, forest = VV.FOREST_SPEED) {
+    const SLOW = 1 / forest, COST = [1, 1, SLOW, 13];
     stamp++;
     const start = Math.floor(sy) * N + Math.floor(sx);
     const heap = [], fs = [];
@@ -167,13 +167,13 @@
     let cur = { x: sx, y: sy, g: 0 }, k = 0;
     while (k < tiles.length) {
       let n = k;
-      while (n + 1 < tiles.length && n - k < 24 && clearLine(blocked, cur, tiles[n + 1], tiles[n + 1].g - cur.g)) n++;
+      while (n + 1 < tiles.length && n - k < 24 && clearLine(blocked, cur, tiles[n + 1], tiles[n + 1].g - cur.g, SLOW)) n++;
       path.push({ x: tiles[n].x, y: tiles[n].y }); cur = tiles[n]; k = n + 1;
     }
     return { path, reached };
   };
 
-  function clearLine(blocked, a, b, budget) {
+  function clearLine(blocked, a, b, budget, SLOW) {
     const d = Math.hypot(b.x - a.x, b.y - a.y), steps = Math.ceil(d * 5);
     if (!d) return true;
     const ox = (-(b.y - a.y) / d) * 0.28, oy = ((b.x - a.x) / d) * 0.28;

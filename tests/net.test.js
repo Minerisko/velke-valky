@@ -245,10 +245,11 @@ test('kemp, vůz, jeho náklad i kořist vidí oba hráči stejně', () => {
   const camp = host.addBuilding('camp', 1, spot.x, spot.y, true); camp.store.gold = 100; host.players[1].res.wood = 500;
   run(0.2); assert.equal(guest.order(1, { type: 'train', id: town.id, unit: 'vuz' }).error, undefined);
   run(16); const bought = guest.units.find((u) => u.load); assert.equal(bought.order.type, 'idle');
+  const driver = guest.units.find((u) => u.owner === 1 && u.def.worker); guest.order(1, { type: 'target', units: [driver.id], target: bought.id }); run(12); assert.equal(guest.byId.get(driver.id).post, bought.id);
   guest.order(1, { type: 'target', units: [bought.id], target: camp.id }); run(0.2); assert.equal(guest.byId.get(bought.id).camp, camp.id);
   const goods = () => { for (const e of [...host.units, ...host.buildings]) { const a = e.load || e.store, q = guest.byId.get(e.id), b = q.load || q.store; assert.equal(!!a, !!b); for (const k in a) assert.ok(Math.abs(a[k] - b[k]) < 0.02); } };
   let full = false;
-  for (let i = 0; i < 40; i++) { run(1); same(host, guest); goods(); full = full || guest.units.some((u) => u.load && u.load.gold === 60); }
+  for (let i = 0; i < 40; i++) { run(1, () => { full = full || guest.units.some((u) => u.load && u.load.gold === 78); }); same(host, guest); goods(); }
   assert.ok(full);
   const cart = guest.units.find((u) => u.load);
   guest.order(1, { type: 'stop', units: [cart.id] }); run(0.2);
