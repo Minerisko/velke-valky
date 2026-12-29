@@ -465,3 +465,9 @@ test('vagón neútočí ani s ostrými zbraněmi a nejezdí lesem', () => {
   for (let i = 0; i < 1200; i++) { f.tick(0.05); assert.notEqual(f.ground(v.x, v.y), VV.FOREST); }
   assert.ok(Math.hypot(v.x - 50.5, v.y - 40.5) < 1, `${v.x} ${v.y}`);
 });
+
+test('každá budova je v nabídce právě v jedné záložce', () => {
+  const listed = VV.BUILD_TABS.flatMap((t) => t.list);
+  assert.deepEqual([...listed].sort(), Object.keys(VV.BUILDINGS).sort());
+  assert.ok(VV.BUILD_TABS.every((t) => t.list.length <= 7), 'na budovy v záložce je jen 7 kláves');
+});
