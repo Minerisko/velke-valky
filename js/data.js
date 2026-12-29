@@ -67,8 +67,7 @@
       name: 'Kasárna', size: 3, hp: 1100, time: 30, pop: 0, vision: 6,
       cost: { wood: 150 }, trains: ['pesak', 'unique', 'rider', 'wagon'],
       desc: 'Cvičí pěšáky, jezdce a zvláštní jednotku tvé země.',
-      // train = kolikrát rychleji cvičí kasárna na 2. úrovni
-      upgrade: { name: 'Vylepšit na 2. úroveň', time: 40, cost: { food: 200, wood: 150, gold: 100 }, train: 1.2, desc: 'Vojáci se tu cvičí o 20 % rychleji.', done: 'Vojáci se tu cvičí rychleji.' },
+      upgrade: { name: 'Vylepšit na 2. úroveň', time: 40, cost: { food: 200, wood: 150, gold: 100 }, },
     },
     // post = dohled, když na věži někdo stojí; prázdná vidí jen kolem sebe
     lookout: {

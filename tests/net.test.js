@@ -215,7 +215,7 @@ test('kasárna 2. úrovně, vagón, jeho posádku i krytí vidí oba hráči ste
   run(1);
   assert.match(guest.order(1, train).error, /2\. úroveň/);
   assert.ok(!guest.order(1, { type: 'upgrade', id: b.id }).error); run(41); same(host, guest);
-  assert.ok(!guest.order(1, train).error); run(23); same(host, guest);
+  assert.ok(!guest.order(1, train).error); run(26); same(host, guest);
   const w = guest.units.find((u) => u.type === 'vagon'), [u, v] = guest.units.filter((x) => x.owner === 1 && x.def.worker);
   const x0 = w.x, y0 = w.y, far = { type: 'move', units: [w.id], x: 36, y: 36 };
   guest.order(1, far); run(2); assert.deepEqual([w.x, w.y], [x0, y0]);
