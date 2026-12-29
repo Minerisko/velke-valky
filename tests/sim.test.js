@@ -691,7 +691,8 @@ test('trebuchet střílí jen na povel, zasáhne okolí místa a vlastním neubl
   run(g, 30); assert.equal(g.projectiles.length, 0); assert.equal(t.charge, 1);
   assert.match(g.order(0, { type: 'fire', units: [t.id], x: 52, y: 36.5 }).error, /nedostřelí/); assert.equal(t.charge, 1);
   assert.ok(g.order(1, { type: 'fire', units: [t.id], x: 46.5, y: 36.5 }).error === undefined && t.charge === 1, 'cizí trebuchet nevystřelí');
-  assert.ok(!g.order(0, { type: 'fire', units: [t.id], x: 46.5, y: 36.5 }).error); assert.equal(t.charge, 0);
+  const { random } = Math; Math.random = () => 0; // bez rozptylu
+  assert.ok(!g.order(0, { type: 'fire', units: [t.id], x: 46.5, y: 36.5 }).error); Math.random = random; assert.equal(t.charge, 0);
   assert.ok(g.order(0, { type: 'fire', units: [t.id], x: 46.5, y: 36.5 }).error);
   run(g, 1); assert.equal(foe[0].hp, 500); run(g, 3);
   assert.deepEqual([...foe, own].map((u) => u.hp), [440, 440, 500, 500]); assert.equal(h.hp, 150); assert.equal(g.projectiles.length, 0);
@@ -715,4 +716,14 @@ test('rytíř porazí zblízka každého pěšáka i lehkého jezdce, je mezi ni
     g.attack(a, m); g.attack(m, a); run(g, 30);
     assert.ok(a.hp > 0 && m.hp <= 0, type);
   }
+});
+
+test('trebuchet má tím větší rozptyl, čím dál střílí', () => {
+  const { g, t } = yard(), widest = (d) => {
+    let far = 0;
+    for (let i = 0; i < 300; i++) { t.charge = 1; g.projectiles.length = 0; assert.ok(!g.fire([t], t.x + d, t.y).error); const s = g.projectiles[0]; far = Math.max(far, Math.hypot(s.tx - t.x - d, s.ty - t.y)); }
+    return far;
+  };
+  const near = widest(3), mid = widest(7), far = widest(14);
+  assert.ok(near < 0.54 && mid > 0.9 && mid <= 1.25 && far > 1.9 && far <= 2.5, [near, mid, far].join());
 });

@@ -111,6 +111,8 @@
     cloth: lambert({ cloth: true }, { side: T.DoubleSide }),
     glow: patch(new T.MeshBasicMaterial({ vertexColors: true }), { basic: true, key: 'glow' }),
     puff: lambert({ key: 'puff', light: 'diffuseColor.a *= smoothstep(0.1, 1.0, normal.z);' }, { transparent: true, opacity: 0.7, depthWrite: false }),
+    // prach po dopadu kamene: červená složka barvy kusu je jeho průhlednost, zelená světlost
+    smoke: lambert({ key: 'smoke', color: 'float puffA = vColor.r; diffuseColor.rgb = vec3(0.5, 0.41, 0.28) * vColor.g;', light: 'diffuseColor.a *= puffA * smoothstep(0.0, 0.95, normal.z) * (0.35 + 0.95 * texture2D(uNoise, vOP.xy * 0.3 + vWP.xz * 0.05).r);' }, { transparent: true, depthWrite: false }),
     dirt: lambert({ grain: 0.4 }, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
   };
   // Materiál jedné stavby: postup se nastavuje přes `progress`.

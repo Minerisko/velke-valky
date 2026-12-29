@@ -96,7 +96,7 @@
     trebuchet: {
       name: 'Trebuchet', size: 2, hp: 160, time: 30, pop: 0, vision: 4, country: 'cz', becomes: 'trebuchet',
       cost: { wood: 200, gold: 100 }, trains: [],
-      desc: 'Hází kameny na 14 políček a boří budovy. Potřebuje 1 vesničana nebo vojáka. Nabíjí se 20 sekund, potom ho označ a klikni na zem, kam má vystřelit. Jezdí hodně pomalu.',
+      desc: 'Hází kameny na 14 políček a boří budovy. Potřebuje 1 vesničana nebo vojáka. Nabíjí se 20 sekund, potom ho označ a klikni na zem, kam má vystřelit. Čím dál míříš, tím méně je přesný. Jezdí hodně pomalu.',
     },
     // barrier = opevnění: vojáci ho sami od sebe neničí, jen když jim stojí v cestě
     wall: {
@@ -176,11 +176,11 @@
       vision: 10, time: 30, cost: { wood: 120, gold: 120 }, siege: 2.5, breach: 5, aim: 0.6, shot: 'ball', level: 2, crew: 2, soldiers: true,
       desc: 'Střílí daleko a hodně ničí hradby. Pojede a bude střílet, až k němu pošleš 2 vojáky. Je pomalý a neprojede lesem.',
     },
-    // Staví se z nabídky budov. hurl = hod na místo, které vybere hráč: v okruhu splash zraní všechny nepřátele; sám od sebe neútočí
+    // Staví se z nabídky budov. hurl = hod na místo, které vybere hráč: v okruhu splash zraní všechny nepřátele, spread = jak daleko od cíle může kámen dopadnout při největším dostřelu (blíž úměrně méně); sám od sebe neútočí
     trebuchet: {
       name: 'Trebuchet', hp: 160, attack: 0, armor: 0, range: 0, reload: 20, speed: 0.4,
-      vision: 8, time: 30, cost: { wood: 200, gold: 100 }, siege: 0, crew: 1, hurl: { range: 14, damage: 60, siege: 350, splash: 1.5, speed: 7 },
-      desc: 'Hází kameny na místo, které vybereš. Potřebuje 1 vesničana nebo vojáka, nabíjí se 20 sekund, jezdí hodně pomalu a neprojede lesem.',
+      vision: 8, time: 30, cost: { wood: 200, gold: 100 }, siege: 0, crew: 1, hurl: { range: 14, damage: 60, siege: 350, splash: 1.5, spread: 2.5, speed: 7 },
+      desc: 'Hází kameny na místo, které vybereš. Čím dál míříš, tím méně je přesný. Potřebuje 1 vesničana nebo vojáka, nabíjí se 20 sekund, jezdí hodně pomalu a neprojede lesem.',
     },
     akindzi: { ...RIDER, name: 'Akindži', speed: 3.4, desc: 'Lehký jezdec se šavlí. Slabší v boji, zato nejrychlejší ze všech.' },
     samuraj: {

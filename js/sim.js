@@ -209,6 +209,8 @@
       if (Math.hypot(x - u.x, y - u.y) > u.def.hurl.range) return `Tam ${u.def.name.toLowerCase()} nedostřelí.`;
       return null;
     }
+    // Rozptyl: do jaké vzdálenosti od cíle může kámen dopadnout. Roste se vzdáleností.
+    scatter(u, x, y) { return (u.def.hurl.spread * Math.hypot(x - u.x, y - u.y)) / u.def.hurl.range; }
     // Vystřelí všechny označené, které můžou. Chyba, jen když nemůže žádný.
     fireError(units, x, y) { const errors = units.map((u) => this.hurlError(u, x, y)); return errors.includes(null) ? null : errors[0]; }
     fire(units, x, y) {
@@ -219,7 +221,8 @@
         this.setOrder(u, { type: 'idle' });
         if (d > 0.01) u.face = Math.atan2(y - u.y, x - u.x);
         u.charge = 0; u.strikes = (u.strikes || 0) + 1;
-        this.projectiles.push({ x: u.x, y: u.y, z: 75, tx: x, ty: y, target: 0, tz: 0, t: -VV.HURL / dur, dur, hurl, by: u.id, owner: u.owner, shot: 'stone' });
+        const a = Math.random() * Math.PI * 2, off = Math.sqrt(Math.random()) * this.scatter(u, x, y), inside = (v) => Math.max(0.01, Math.min(N - 0.01, v));
+        this.projectiles.push({ x: u.x, y: u.y, z: 92, tx: inside(x + Math.cos(a) * off), ty: inside(y + Math.sin(a) * off), target: 0, tz: 0, t: -VV.HURL / dur, dur, hurl, by: u.id, owner: u.owner, shot: 'stone' });
       }
       return {};
     }
@@ -843,7 +846,7 @@
 
     // Jednotky se od sebe jemně odtlačují, aby nestály na jednom místě.
     separate(dt) {
-      const us = this.units, bulk = (u) => (u.def.hauler ? 0.2 : u.def.crew ? 0.3 : u.def.mounted ? 0.12 : 0); // kůň a vagón zaberou víc místa
+      const us = this.units, bulk = (u) => (u.def.hauler ? 0.2 : u.def.hurl ? 0.4 : u.def.crew ? 0.3 : u.def.mounted ? 0.12 : 0); // kůň a vagón zaberou víc místa
       for (let i = 0; i < us.length; i++) for (let j = i + 1; j < us.length; j++) {
         const a = us[i], b = us[j], R = 0.5 + bulk(a) + bulk(b);
         let dx = b.x - a.x, dy = b.y - a.y;
