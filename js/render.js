@@ -124,7 +124,7 @@
     toTile(sx, sy) { const [a, b] = this.toWorldPx(sx, sy); return { x: (a / HW + b / HH) / 2, y: (b / HH - a / HW) / 2 }; }
     centerOn(x, y) { [this.cam.x, this.cam.y] = this.world(x, y); this.clamp(); }
     clamp() {
-      const c = this.cam; c.zoom = Math.max(0.45, Math.min(2.8, c.zoom));
+      const c = this.cam; c.zoom = Math.max(0.9, Math.min(2.8, c.zoom));
       c.y = Math.max(0, Math.min(GROUND_H, c.y));
       const lim = GROUND_W / 2 - Math.abs(c.y - GROUND_H / 2) * 2;
       c.x = Math.max(-lim, Math.min(lim, c.x));
@@ -181,7 +181,7 @@
       this.placeCamera(); this.fog(dt);
       this.resources(dt); this.buildings(dt); this.units(dt); this.corpses(dt); this.shots(); this.effects(dt);
       this.marks(sel, dt); this.ghost(ghost);
-      for (const t of this.terrain.tufts) t.visible = LEVELS[level][2] && this.cam.zoom > 0.55;
+      for (const t of this.terrain.tufts) t.visible = LEVELS[level][2];
       for (const b of this.batches) b.flush();
       gl.render(this.scene, this.camera);
       this.healthBars(sel);
