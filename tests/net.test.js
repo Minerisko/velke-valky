@@ -115,18 +115,20 @@ test('rozkazy připojeného hráče se provedou u zakladatele', () => {
 });
 
 test('vylepšení připojeného hráče počítá zakladatel a oba vidí totéž', () => {
-  const { host, guest, run } = pair();
+  const { host, guest, run } = pair(5, ['fr', 'cz']);
   for (const k in host.players[1].res) host.players[1].res[k] = 1000;
   run(1);
-  assert.match(guest.order(1, { type: 'study', skill: 'zdi' }).error, /stavitelé/);
-  assert.ok(!guest.order(1, { type: 'study', skill: 'stavitele' }).error);
+  assert.match(guest.order(1, { type: 'study', skill: 'zila' }).error, /krumpáče/);
+  assert.ok(!guest.order(1, { type: 'study', skill: 'krumpace' }).error);
   run(10); assert.ok(Math.abs(guest.players[1].study.t - 0.4) < 0.02); assert.equal(guest.players[0].study, null);
   guest.order(1, { type: 'unstudy' }); run(1);
   assert.equal(guest.players[1].res.wood, 1000); assert.equal(guest.players[1].study, null);
   guest.events.length = 0;
-  for (const skill of ['stavitele', 'zdi']) { assert.ok(!guest.order(1, { type: 'study', skill }).error); run(41); same(host, guest); }
-  assert.equal(guest.buildings.find((b) => b.owner === 1).maxHp, 2500); assert.equal(guest.buildings.find((b) => b.owner === 0).maxHp, 2000);
-  assert.deepEqual(guest.events.filter((e) => e.type === 'skill').map((e) => e.skill), ['stavitele', 'zdi']);
+  for (const skill of ['krumpace', 'zila']) { assert.ok(!guest.order(1, { type: 'study', skill }).error); run(41); same(host, guest); }
+  assert.deepEqual(guest.players[1].mods, host.players[1].mods); assert.equal(guest.players[1].mods.luck.gold, 0.25); assert.equal(guest.players[0].skills.size, 0);
+  for (const u of host.units.filter((x) => x.owner === 1)) host.gather(u, host.nearestResource(u, 'gold'));
+  run(60); same(host, guest); assert.ok(guest.players[1].res.gold > 1000);
+  assert.deepEqual(guest.events.filter((e) => e.type === 'skill').map((e) => e.skill), ['krumpace', 'zila']);
   assert.ok(!guest.events.some((e) => e.type === 'hit'));
 });
 
@@ -169,7 +171,7 @@ test('soupeř nemůže ovládat cizí jednotky ani shodit hru nesmyslem', () => 
     { type: 'cancel', id: host.buildings[1].id, index: -1 }, { type: 'target', units: [own.id], target: 99999 },
     { type: 'train', id: host.buildings[1].id, unit: 'toString' },
     { type: 'wall', x: 1.5, y: 2, x2: 3, y2: 4 }, { type: 'wall', x: 0, y: 0, x2: 1e9, y2: 0 }, { type: 'wall' }, { type: 'wall', x: 0, y: 0, x2: 71, y2: 0, units: [foe.id] },
-    { type: 'study', skill: 'constructor' }, { type: 'study' }, { type: 'study', skill: 'brneni' }, { type: 'unstudy' },
+    { type: 'study', skill: 'constructor' }, { type: 'study' }, { type: 'study', skill: 'krumpace' }, { type: 'unstudy' },
     { type: 'upgrade', id: town.id }, { type: 'upgrade', id: own.id }, { type: 'unupgrade', id: host.buildings[1].id }, { type: 'leave', id: town.id }, { type: 'leave' },
     { type: 'place', building: 'tower', x: 60, y: 20, units: [] },
   ];

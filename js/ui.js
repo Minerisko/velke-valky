@@ -5,16 +5,17 @@
   const RES_ICON = { food: 'i-food', wood: 'i-wood', gold: 'i-gold' };
   const costHtml = (cost, res) => Object.keys(cost).map((k) => `<span class="cost${res && res[k] < cost[k] ? ' short' : ''}"><i class="${RES_ICON[k]}"></i>${cost[k]}</span>`).join('');
   const KEYS = ['Q', 'W', 'E', 'R', 'D', 'F', 'G']; // T, A a S mají jinou práci
-  const BUILD = ['house', 'barracks', 'town', 'wall', 'gate', 'lookout', 'tower'];
 
   class UI {
     constructor(game, renderer, me, hooks) {
       this.game = game; this.r = renderer; this.me = me; this.hooks = hooks;
-      this.sel = []; this.placing = null; this.attackMode = false; this.groups = {}; this.keys = {};
+      this.sel = []; this.tab = 0; this.placing = null; this.attackMode = false; this.groups = {}; this.keys = {};
       this.mouse = { x: 0, y: 0, in: false }; this.pointers = new Map(); this.idleAt = 0; this.alertAt = -99;
       this.ac = new AbortController();
       this.bind();
       this.skills = new VV.SkillPanel(this);
+      // Nabídka je ve všech záložkách stejně široká, podle té nejplnější.
+      $('build').style.setProperty('--cols', Math.max(2, ...VV.BUILD_TABS.map((t) => Math.ceil(t.list.length / 2))));
     }
     get country() { return this.game.players[this.me].country; }
     on(el, type, fn, opt = {}) { el.addEventListener(type, fn, { signal: this.ac.signal, ...opt }); }
@@ -44,7 +45,7 @@
       };
       this.on(mini, 'pointerdown', (e) => { mini.setPointerCapture(e.pointerId); go(e, e.button === 2); });
       this.on(mini, 'pointermove', (e) => { if (e.buttons & 1) go(e); });
-      for (const [id, list] of [['commands', () => this.actions], ['build', () => this.builds]]) {
+      for (const [id, list] of [['commands', () => this.actions], ['tabs', () => this.tabs], ['build', () => this.builds]]) {
         this.on($(id), 'click', (e) => { const b = e.target.closest('button'); if (b) list()[+b.dataset.i].run(); });
         this.on($(id), 'pointerover', (e) => { const b = e.target.closest('button'); if (b && e.pointerType === 'mouse') this.tip(list()[+b.dataset.i]); });
         this.on($(id), 'pointerleave', () => { $('tip').hidden = true; });
@@ -192,9 +193,9 @@
         }
         return;
       }
-      const act = [...(this.actions || []), ...(this.builds || [])].find((a) => (a.key && 'Key' + a.key === e.code) || (a.code && a.code === e.code));
+      const act = [...(this.actions || []), ...(this.tabs || []), ...(this.builds || [])].find((a) => (a.key && 'Key' + a.key === e.code) || (a.code && a.code === e.code));
       if (act) act.run();
-      else if (e.code === 'KeyT') this.skills.toggle();
+      else if (e.code === 'KeyT') { if (this.skills.empty) this.toast('Tvoje země zatím strom vylepšení nemá.'); else this.skills.toggle(); }
       else if (e.code === 'KeyH') { const t = this.game.buildings.find((b) => b.owner === this.me && b.type === 'town'); if (t) { this.select([t]); this.r.centerOn(t.x + 2, t.y + 2); } } else if (e.code === 'Period' || e.code === 'KeyI') this.idleWorker();
       else if (e.code === 'KeyM') this.selectArmy();
       else if (e.code === 'Space' && this.sel[0]) { const c = this.game.center(this.sel[0]); this.r.centerOn(c.x, c.y); }
@@ -272,16 +273,24 @@
       if (own && !this.placing) acts.push({ label: b.kind === 'unit' ? 'Propustit' : 'Zbourat', code: 'Delete', keyLabel: 'Del', glyph: '☠', desc: b.kind === 'unit' ? 'Odstraní jednotku.' : this.lastTown(b) ? 'Zboří tvoje poslední městské centrum a tím prohraješ.' : 'Zboří budovu. Suroviny se nevrátí.', run: () => { if (this.arm === b.id && performance.now() - this.armT < 2500) this.order({ type: 'demolish', id: b.id }); else { this.arm = b.id; this.armT = performance.now(); this.toast(this.lastTown(b) ? 'Bez městského centra prohraješ. Pro potvrzení stiskni ještě jednou.' : 'Pro potvrzení stiskni ještě jednou.', this.lastTown(b)); } } });
       this.actions = acts;
       // Budovy jsou v nabídce pořád. Klávesu, kterou právě používá označená budova, jim nabídka nechá volnou.
-      this.builds = BUILD.map((t, i) => {
+      this.tabs = VV.BUILD_TABS.map((t, i) => ({ label: t.name, key: t.key, icon: t.icon, desc: t.desc, on: this.tab === i, run: () => this.openTab(i) }));
+      this.builds = VV.BUILD_TABS[this.tab].list.map((t, i) => {
         const d = VV.BUILDINGS[t], locked = g.townLevel(this.me) < (d.town || 0), need = `Nejdřív vylepši městské centrum na ${d.town}. úroveň.`;
         return { label: d.name, key: acts.some((a) => a.key === KEYS[i]) ? '' : KEYS[i], cost: d.cost, locked, on: this.placing === t, desc: locked ? `${d.desc} ${need}` : d.desc, pic: ['b', t], run: () => { if (locked) this.toast(need, true); else if (!g.canAfford(this.me, d.cost)) this.toast('Nemáš dost surovin.', true); else { this.attackMode = false; this.placing = t; this.dirty = true; if (t === 'wall') this.toast('Táhni po mapě, kudy mají hradby vést.'); if (t === 'gate') this.toast('Klikni na hradbu nebo na volné místo.'); } } };
       });
       if (this.buttons('commands', acts, p)) { $('tip').hidden = true; $('acts').scrollLeft = 0; }
+      this.buttons('tabs', this.tabs, p);
       this.buttons('build', this.builds, p);
+    }
+    openTab(i) {
+      this.tab = i; $('tip').hidden = true;
+      this.commands(this.game.players[this.me]);
+      // Na úzké obrazovce se řada posouvá do stran: ať jsou budovy ze záložky hned vidět.
+      const row = $('acts'); if (row.scrollWidth > row.clientWidth) row.scrollLeft += $('tabs').getBoundingClientRect().left - row.getBoundingClientRect().left;
     }
     buttons(id, acts, p) {
       const g = this.game;
-      const html = acts.map((a, i) => `<button data-i="${i}" class="${a.on ? 'on ' : ''}${a.locked || (a.cost && !g.canAfford(this.me, a.cost)) ? 'poor' : ''}" aria-label="${a.label}">${a.pic ? `<canvas width="112" height="88" data-pic="${a.pic.join('|')}"></canvas>` : `<b class="glyph">${a.glyph}</b>`}${a.keyLabel || a.key ? `<kbd>${a.keyLabel || a.key}</kbd>` : ''}<span>${a.label}</span></button>`).join('');
+      const html = acts.map((a, i) => `<button data-i="${i}" class="${a.on ? 'on ' : ''}${a.locked || (a.cost && !g.canAfford(this.me, a.cost)) ? 'poor' : ''}" aria-label="${a.label}"${a.icon ? ` aria-pressed="${a.on}"` : ''}>${a.icon ? `<i class="${a.icon}"></i>` : a.pic ? `<canvas width="112" height="88" data-pic="${a.pic.join('|')}"></canvas>` : `<b class="glyph">${a.glyph}</b>`}${a.keyLabel || a.key ? `<kbd>${a.keyLabel || a.key}</kbd>` : ''}<span>${a.label}</span></button>`).join('');
       if (!this.html(id, html)) return false;
       for (const c of $(id).querySelectorAll('canvas')) { const [k, t] = c.dataset.pic.split('|'); VV.portrait(c, k, t, p.country); }
       return true;

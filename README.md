@@ -21,7 +21,7 @@ Stáhni repozitář a otevři `index.html` v prohlížeči.
   | Japonské císařství | dřevo o 25 % rychleji | Samuraj | Kibamuša (nejlevnější) |
 
 - **Budovy**: Městské centrum (vesničané, sklad surovin, obrana), Dům (+5 obyvatel), Kasárna (vojáci).
-- **Stavění**: nabídka budov je v panelu pořád, i když nikdo není označený. Bez označených vesničanů vznikne jen staveniště a čeká, až na něj někoho pošleš pravým tlačítkem. Označení vesničané začnou stavět sami.
+- **Stavění**: nabídka budov má záložky Hospodářství, Vojsko a Obrana a je v panelu pořád, i když nikdo není označený. Bez označených vesničanů vznikne jen staveniště a čeká, až na něj někoho pošleš pravým tlačítkem. Označení vesničané začnou stavět sami.
 - **Hradby a brána**: hradby se stavějí tažením po mapě a samy se napojí. Brána pouští jen vlastní lidi a dá se vsadit i do hotových hradeb. Vojáci v útočném pochodu hradby prorazí, jen když jim stojí v cestě.
 - **Pozorovací věž**: pošli na ni pravým tlačítkem jednoho vojáka nebo vesničana a uvidíš daleko do okolí. Prázdná nevidí skoro nic. Hlídka je nahoře v bezpečí, dolů sleze tlačítkem nebo jakýmkoliv rozkazem.
 - **Druhá úroveň městského centra** (300 jídla, 200 dřeva, 150 zlata) odemkne **odstřelovací věž**, která sama střílí na nepřátele.
@@ -32,7 +32,7 @@ Stáhni repozitář a otevři `index.html` v prohlížeči.
 - Stavba po krocích: výkop, zdi v lešení, krov, krytina, každý kámen a taška zvlášť; u větších budov pracuje jeřáb.
 - Vesničané a vesničanky ve čtyřech podobách pro každou zemi, s nářadím a nákladem.
 - Tři suroviny: jídlo, dřevo a zlato.
-- **Strom vylepšení** (tlačítko nahoře nebo T): větve Hospodářství, Vojsko a Město. První vylepšení větve odemkne další dvě. Zkoumá se v městském centru, vždy jedno najednou, a platí pro celou zemi.
+- **Strom vylepšení** (tlačítko nahoře nebo T): každá země má mít vlastní, zatím ho má jen České království. Ostré krumpáče zrychlí těžbu zlata o 5 %. Na ně navazuje Bohatá žíla: za každý vytěžený kus zlata je šance 25 % na další, který z ložiska neubyde. Zkoumá se v městském centru, vždy jedno najednou, a platí pro celou zemi.
 - **Hra dvou hráčů přes internet** s lobby: kód hry, jména, výběr země, suroviny na začátku.
 - Počítačový protivník, který hraje podle stejných pravidel.
 - **Kdo přijde o městské centrum, prohrál**, i když mu zbývají jiné budovy a vojsko. Platí to pro hráče i počítač. Kdo má dostavěných center víc, prohraje až s posledním; rozestavěné se nepočítá.
@@ -57,9 +57,10 @@ Hru počítá prohlížeč zakladatele, druhý hráč posílá rozkazy a dostáv
 | Šipky, okraj obrazovky, prostřední tlačítko | posun mapy |
 | Kolečko | přiblížení |
 | Q W E R D F G | tlačítka v panelu (stavba, výcvik, vylepšení budovy); označená budova má přednost |
+| X C V | záložky budov: hospodářství, vojsko, obrana |
 | Tažení s vybranými hradbami | postaví hradby v čáře, Shift nechá stavbu hradeb zapnutou |
 | A / S | útočný pochod / zastavit |
-| T | strom vylepšení |
+| T | strom vylepšení (jen České království) |
 | H / I / M | městské centrum / nečinný vesničan / celé vojsko |
 | Shift + 1 až 9 | uložit skupinu, samotné číslo ji vyvolá |
 | Esc | pauza a nápověda |
