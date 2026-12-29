@@ -194,7 +194,7 @@
       }
       const act = [...(this.actions || []), ...(this.tabs || []), ...(this.builds || [])].find((a) => (a.key && 'Key' + a.key === e.code) || (a.code && a.code === e.code));
       if (act) act.run();
-      else if (e.code === 'KeyT') this.skills.toggle();
+      else if (e.code === 'KeyT') { if (this.skills.empty) this.toast('Tvoje země zatím strom vylepšení nemá.'); else this.skills.toggle(); }
       else if (e.code === 'KeyH') { const t = this.game.buildings.find((b) => b.owner === this.me && b.type === 'town'); if (t) { this.select([t]); this.r.centerOn(t.x + 2, t.y + 2); } } else if (e.code === 'Period' || e.code === 'KeyI') this.idleWorker();
       else if (e.code === 'KeyM') this.selectArmy();
       else if (e.code === 'Space' && this.sel[0]) { const c = this.game.center(this.sel[0]); this.r.centerOn(c.x, c.y); }

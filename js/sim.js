@@ -78,11 +78,13 @@
     // ---- strom vylepšení ----
     // Vlastnosti jednotek a budov se vylepšeními mění pro celou zemi, proto má každý hráč vlastní tabulku.
     applySkills(p) {
-      p.mods = { gather: 1, carry: 0, build: 1, train: 1 };
+      p.mods = { gather: {}, luck: {}, carry: 0, build: 1, train: 1 };
       p.defs = { units: {}, buildings: {} };
       for (const id of p.skills) {
         const m = VV.SKILLS[id].player || {};
-        for (const k in m) if (k === 'carry') p.mods[k] += m[k]; else p.mods[k] *= m[k];
+        for (const res in m.gather) p.mods.gather[res] = (p.mods.gather[res] || 1) * m.gather[res];
+        for (const res in m.luck) p.mods.luck[res] = (p.mods.luck[res] || 0) + m.luck[res];
+        p.mods.carry += m.carry || 0; p.mods.build *= m.build || 1; p.mods.train *= m.train || 1;
       }
       for (const u of this.units) if (u.owner === p.id) { u.def = this.unitDef(p.id, u.type); u.maxHp = u.def.hp; }
       for (const b of this.buildings) if (b.owner === p.id) { b.def = this.buildingDef(p.id, b.type); b.maxHp = b.def.hp; }
@@ -106,6 +108,7 @@
     // Proč vylepšení zkoumat nejde; null, když jde.
     studyError(p, id) {
       const pl = this.players[p], s = VV.SKILLS[id];
+      if (s.country !== pl.country) return 'Tohle vylepšení tvoje země nemá.';
       if (pl.skills.has(id)) return 'Tohle vylepšení už máš.';
       if (s.needs && !pl.skills.has(s.needs)) return `Nejdřív potřebuješ: ${VV.SKILLS[s.needs].name}.`;
       if (pl.study) return 'Zkoumat jde jen jedno vylepšení najednou.';
@@ -609,11 +612,13 @@
         this.lookAt(u, r);
         u.act = 'work';
         if (!u.carry || u.carry.res !== o.res) u.carry = { res: o.res, n: 0 };
-        const rate = VV.RES[o.res].rate * (VV.COUNTRIES[p.country].gather[o.res] || 1) * p.mods.gather, full = VV.CARRY_MAX + p.mods.carry;
-        const got = Math.min(rate * dt, r.amount, full - u.carry.n);
+        const rate = VV.RES[o.res].rate * (VV.COUNTRIES[p.country].gather[o.res] || 1) * (p.mods.gather[o.res] || 1), full = VV.CARRY_MAX + p.mods.carry;
+        const got = Math.min(rate * dt, r.amount, Math.max(0, full - u.carry.n)), whole = Math.floor(u.carry.n);
         r.amount -= got; u.carry.n += got;
         if (r.amount <= 0.001) this.removeResource(r);
-        if (u.carry.n >= full - 0.001) { u.carry.n = full; o.state = 'return'; }
+        if (u.carry.n >= full - 0.001) { u.carry.n = Math.max(full, u.carry.n); o.state = 'return'; }
+        // Kus navíc: losuje se za každý celý vytěžený kus a z ložiska neubyde. Poslední se vejde i do plné nůše.
+        if (Math.floor(u.carry.n) > whole && Math.random() < (p.mods.luck[o.res] || 0)) u.carry.n += 1;
         return;
       }
       if (!u.path) {

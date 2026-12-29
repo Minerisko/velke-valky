@@ -31,7 +31,7 @@ Stáhni repozitář a otevři `index.html` v prohlížeči.
 - Stavba po krocích: výkop, zdi v lešení, krov, krytina, každý kámen a taška zvlášť; u větších budov pracuje jeřáb.
 - Vesničané a vesničanky ve čtyřech podobách pro každou zemi, s nářadím a nákladem.
 - Tři suroviny: jídlo, dřevo a zlato.
-- **Strom vylepšení** (tlačítko nahoře nebo T): větve Hospodářství, Vojsko a Město. První vylepšení větve odemkne další dvě. Zkoumá se v městském centru, vždy jedno najednou, a platí pro celou zemi.
+- **Strom vylepšení** (tlačítko nahoře nebo T): každá země má mít vlastní, zatím ho má jen České království. Ostré krumpáče zrychlí těžbu zlata o 5 %. Na ně navazuje Bohatá žíla: za každý vytěžený kus zlata je šance 25 % na další, který z ložiska neubyde. Zkoumá se v městském centru, vždy jedno najednou, a platí pro celou zemi.
 - **Hra dvou hráčů přes internet** s lobby: kód hry, jména, výběr země, suroviny na začátku.
 - Počítačový protivník, který hraje podle stejných pravidel.
 - **Kdo přijde o městské centrum, prohrál**, i když mu zbývají jiné budovy a vojsko. Platí to pro hráče i počítač. Kdo má dostavěných center víc, prohraje až s posledním; rozestavěné se nepočítá.
@@ -59,7 +59,7 @@ Hru počítá prohlížeč zakladatele, druhý hráč posílá rozkazy a dostáv
 | X C V | záložky budov: hospodářství, vojsko, obrana |
 | Tažení s vybranými hradbami | postaví hradby v čáře, Shift nechá stavbu hradeb zapnutou |
 | A / S | útočný pochod / zastavit |
-| T | strom vylepšení |
+| T | strom vylepšení (jen České království) |
 | H / I / M | městské centrum / nečinný vesničan / celé vojsko |
 | Shift + 1 až 9 | uložit skupinu, samotné číslo ji vyvolá |
 | Esc | pauza a nápověda |
