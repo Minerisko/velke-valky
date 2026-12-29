@@ -302,8 +302,11 @@ test('neutrální vesnice a práci kněze vidí oba hráči stejně', () => {
   assert.deepEqual(guest.sites.map((s) => [s.x, s.y]), host.sites.map((s) => [s.x, s.y])); run(1); same(host, guest);
   const i = host.sites.findIndex((s) => s.kind === 'kemp'), s = host.sites[i], p = host.freeSpot({ x: s.x + 4, y: s.y + 2, w: 1 }, { x: s.x + 5, y: s.y + 2 }), k = host.addUnit('knez', 1, p.x, p.y), men = host.units.filter((u) => u.site === i);
   run(0.2); guest.order(1, { type: 'target', units: [k.id], target: men[0].id });
-  let seen = false; run(12, () => { const g = guest.byId.get(k.id); seen = seen || (g.act === 'pray' && g.charge > 0 && g.order.target === k.order.target); });
+  const old = Math.random; let roll = 0.9; Math.random = () => roll; // nejdřív dva neúspěchy, potom úspěch
+  let seen = false; run(11, () => { const g = guest.byId.get(k.id); seen = seen || (g.act === 'pray' && g.charge > 0 && g.order.target === k.order.target); });
   assert.ok(seen, 'je vidět, jak přesvědčuje'); same(host, guest);
+  assert.equal(host.sites[i].wary[1], 2); assert.equal(guest.risk(i, 1), host.risk(i, 1)); assert.equal(guest.events.filter((e) => e.type === 'sermon' && !e.revolt).length, 2);
+  roll = 0.1; run(6); Math.random = old; same(host, guest);
   assert.ok(men.some((u) => u.owner === 1)); assert.ok(guest.events.some((e) => e.type === 'join' && e.owner === 1));
   const gun = host.addUnit('slon', 0, p.x, p.y), camp = host.buildings.find((b) => b.site === i); host.attack(gun, camp); run(25); same(host, guest);
   const loot = guest.events.find((e) => e.type === 'loot'); assert.deepEqual([loot.owner, loot.victim], [0, 2]);

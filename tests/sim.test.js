@@ -733,7 +733,7 @@ test('testovací země umí všechno, co ostatní země dohromady, a slona má j
   const all = VV.trainsIn('tt', 'barracks');
   assert.equal(new Set(all).size, all.length);
   for (const c of LANDS) { for (const t of VV.trainsIn(c, 'barracks')) assert.ok(all.includes(t), t); assert.ok(!VV.trainsIn(c, 'barracks').includes('slon'), c); }
-  for (const t in VV.UNITS) assert.ok(all.includes(t) || VV.trainsIn('tt', 'town').includes(t) || Object.values(VV.BUILDINGS).some((b) => b.becomes === t), t);
+  for (const t in VV.UNITS) assert.ok(all.includes(t) || VV.trainsIn('tt', 'town').includes(t) || VV.trainsIn('tt', 'church').includes(t) || Object.values(VV.BUILDINGS).some((b) => b.becomes === t), t);
   for (const t in VV.BUILDINGS) assert.ok(VV.canBuild('tt', t), t);
   assert.deepEqual(VV.skillsOf('tt'), Object.keys(VV.SKILLS));
   const test = VV.COUNTRIES.tt; // bonusy jsou stejné jako nejlepší z ostatních zemí
@@ -809,12 +809,15 @@ test('napadený kemp se brání celý a za jeho dobytí je kořist', () => {
   assert.equal(g.winner, null);
 });
 
+// Podstrčí náhodu: hod pod šanci je úspěch, nad ni neúspěch.
+const luck = (v, fn) => { const old = Math.random; Math.random = typeof v === 'function' ? v : () => v; try { return fn(); } finally { Math.random = old; } };
+
 test('kněz přetáhne celou vesnici, zdraví zůstane a z vesničanů jsou normální vesničané', () => {
   const { g, i, us } = visit('knez', 'vesnice'), men = folk(g, i), town = g.buildings.find((b) => b.site === i);
   men[0].hp = 10; g.command(us, men[0]); let t = 0;
-  while (men[0].owner && t < 60) { g.tick(0.05); t += 0.05; }
+  luck(0.1, () => { while (men[0].owner && t < 60) { g.tick(0.05); t += 0.05; } });
   assert.ok(t > VV.UNITS.knez.converts.time && men[0].hp === 10, `${t} s`);
-  g.command(us, town); run(g, 110);
+  g.command(us, town); luck(0.1, () => run(g, 90));
   assert.ok(men.every((u) => u.owner === 0 && !g.isNeutral(u)), men.map((u) => u.owner).join()); assert.equal(us[0].order.type, 'idle');
   g.gather(men[0], g.nearestResource(men[0], 'wood')); run(g, 20); assert.equal(men[0].order.type, 'gather');
   assert.equal(town.owner, 2); assert.equal(g.players[0].res.wood, 200);
@@ -824,7 +827,8 @@ test('kněz nepřetáhne soupeře, vojáci s ním neútočí a cvičí ho jen te
   const { g, i, us } = visit('knez'), foe = g.units.find((u) => u.owner === 1), guard = g.addUnit('pesak', 0, us[0].x, us[0].y);
   g.command(us, foe); assert.equal(us[0].order.type, 'move');
   g.command([us[0], guard], folk(g, i)[0]); assert.deepEqual([us[0].order.type, guard.order.type], ['convert', 'move']);
-  for (const c of LANDS) assert.ok(!VV.trainsIn(c, 'town').includes('knez'), c);
+  for (const c of LANDS) assert.ok(!VV.canBuild(c, 'church') && !VV.trainsIn(c, 'church').length, c);
+  assert.ok(!VV.trainsIn('tt', 'town').includes('knez') && VV.trainsIn('tt', 'church').includes('knez'));
   const other = g.addUnit('knez', 0, us[0].x + 1, us[0].y); g.command([other], folk(g, i)[0]); assert.notEqual(other.order.target, us[0].order.target, 'dva kněží si práci rozdělí');
   g.command([us[0]], g.buildings.find((b) => b.owner === 1)); run(g, 1); assert.equal(foe.owner, 1);
 });
@@ -832,4 +836,34 @@ test('kněz nepřetáhne soupeře, vojáci s ním neútočí a cvičí ho jen te
 test('bojující přestane útočit na jednotku, kterou mu kněz přetáhl', () => {
   const { g, i, us } = visit('pesak'), t = folk(g, i)[0]; g.attack(us[0], t); g.tick(0.05); g.turn(t, 0); g.tick(0.05); g.tick(0.05);
   assert.notEqual(us[0].order.target, t.id);
+});
+
+test('kostel postaví testovací země a cvičí v něm kněze', () => {
+  const g = make(5, ['tt', 'cz']), s = new VV.AI(g, 0).findSpot('church', g.center(g.buildings[0]), 8, 30), r = g.order(0, { type: 'place', building: 'church', ...s, units: mine(g).map((u) => u.id) });
+  assert.ok(!r.error, r.error); run(g, 25); assert.equal(r.building.progress, 1);
+  assert.ok(!g.order(0, { type: 'train', id: r.building.id, unit: 'knez' }).error); run(g, 19); assert.equal(mine(g, 'knez').length, 1);
+  assert.ok(g.placeError('church', s.x, s.y, 1));
+});
+
+test('pokus kněze vyjde na 20 % a po neúspěších roste riziko, že zaútočí celá vesnice', () => {
+  let wins = 0; const n = 400;
+  for (let i = 0, { g, i: at, us } = visit('knez', 'vesnice'), t = folk(g, at)[0], seed = VV.rng(7); i < n; i++) luck(seed, () => { // stejný pokus pořád dokola
+    g.sites[at].wary = {}; g.sites[at].foes = {}; us[0].x = t.x + 1; us[0].y = t.y; us[0].hp = 35; us[0].act = 'pray'; us[0].order = { type: 'convert', target: t.id, site: at }; us[0].charge = 0.9999;
+    g.updateConvert(us[0], us[0].order, 0.05); if (t.owner === 0) { wins++; t.owner = 2; t.site = at; t.def = g.unitDef(2, t.type); }
+  });
+  assert.ok(wins > n * 0.14 && wins < n * 0.26, `${wins} z ${n}`);
+  const { g, i, us } = visit('knez', 'vesnice'), men = folk(g, i), risk = [];
+  g.command(us, men[0]);
+  luck(0.7, () => { for (let k = 0; k < 14; k++) { risk.push(g.risk(i, 0)); for (let w = us[0].charge, done = false; !done;) { g.tick(0.05); done = us[0].charge < w; w = us[0].charge; } } }); // 0,7 je nad největším rizikem
+  assert.ok(Math.abs(risk[1] - risk[0] - VV.NEUTRAL.wary) < 1e-9 && risk.every((r, k) => !k || r >= risk[k - 1]) && risk[13] === VV.NEUTRAL.waryMax, risk.join());
+  assert.ok(men.every((u) => u.order.type !== 'attack' && u.owner === 2), 'zatím klid');
+  luck(0.5, () => { for (let k = 0; k < 7 * 20 && !men.some((u) => u.order.type === 'attack'); k++) g.tick(0.05); });
+  assert.ok(men.every((u) => u.order.type === 'attack' && u.order.target === us[0].id), 'útočí i vesničané');
+  assert.equal(g.risk(i, 0), VV.NEUTRAL.wary, 'po vzpouře začíná riziko znovu');
+});
+
+test('vzpoura po čase skončí a vesnice se vrátí domů', () => {
+  const { g, i, us } = visit('knez', 'vesnice'), men = folk(g, i); us[0].hp = us[0].maxHp = 1e6; g.setOrder(us[0], { type: 'guard' });
+  g.rouse(i, us[0], true); run(g, 5); assert.ok(us[0].hp < 1e6); run(g, 35); const hp = us[0].hp; run(g, 10);
+  assert.equal(us[0].hp, hp); assert.ok(men.every((u) => u.order.type !== 'attack' && Math.hypot(u.x - u.home.x, u.y - u.home.y) < 7));
 });

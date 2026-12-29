@@ -16,7 +16,7 @@
         <canvas class="town" width="600" height="600"></canvas>
         <div class="who"><canvas class="shield" width="120" height="132"></canvas><h2>${c.name}</h2></div>
         <p class="motto">${c.motto}</p>
-        <ul><li>${c.bonus}</li>${c.everything ? `<li>Všechny jednotky, budovy a vylepšení ostatních zemí. Nic nestojí, čas výcviku a stavby zůstává.</li><li>Jen tady: <b>${VV.UNITS[c.beast].name}</b>. ${VV.UNITS[c.beast].desc}</li><li><b>${VV.UNITS[c.priest].name}</b> z městského centra. Na mapě jsou neutrální vesnice, kempy a skupinky: přetáhni jejich obyvatele knězem, nebo na ně zaútoč a získej část zásob.</li>` : `<li>Zvláštní jednotka: <b>${VV.UNITS[c.unique].name}</b>. ${VV.UNITS[c.unique].desc}</li>`}</ul>
+        <ul><li>${c.bonus}</li>${c.everything ? `<li>Všechny jednotky, budovy a vylepšení ostatních zemí. Nic nestojí, čas výcviku a stavby zůstává.</li><li>Jen tady: <b>${VV.UNITS[c.beast].name}</b>. ${VV.UNITS[c.beast].desc}</li><li><b>${VV.UNITS[c.priest].name}</b> z kostela. Na mapě jsou neutrální vesnice, kempy a skupinky: zkus jejich obyvatele přetáhnout knězem, nebo na ně zaútoč a získej část zásob.</li>` : `<li>Zvláštní jednotka: <b>${VV.UNITS[c.unique].name}</b>. ${VV.UNITS[c.unique].desc}</li>`}</ul>
       </label>`).join('');
     for (const el of box.children) {
       const k = el.querySelector('input').value;

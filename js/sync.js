@@ -21,7 +21,7 @@
     constructor(game, to) {
       this.game = game; this.to = to; // to = hráč, kterému se posílá
       this.sent = new Map(); // id -> naposledy poslaný řádek
-      this.loots = 0; // kolik záznamů o kořisti už odešlo
+      this.sermons = 0; this.loots = 0; // kolik záznamů o kořisti už odešlo
       for (const r of game.resources) this.sent.set(r.id, String(VV.RES[r.res].amount));
     }
 
@@ -48,9 +48,9 @@
         res: RES.map((k) => r2(p.res[k])), stats: { ...p.stats },
         skills: g.players.map((q) => [...q.skills].map((id) => SKILL.indexOf(id))), study: p.study ? [SKILL.indexOf(p.study.id), r3(p.study.t)] : 0,
         b: changed(g.buildings, (b) => this.building(b)), u: changed(g.units, (u) => this.unit(u)),
-        r: [], gone: [], shots: [], loot: g.loots.slice(this.loots),
+        r: [], gone: [], shots: [], loot: g.loots.slice(this.loots), sermon: g.sermons.slice(this.sermons),
       };
-      this.loots = g.loots.length;
+      this.loots = g.loots.length; this.sermons = g.sermons.length;
       for (const r of g.resources) { const n = Math.ceil(r.amount), s = String(n); if (this.sent.get(r.id) !== s) { this.sent.set(r.id, s); msg.r.push([r.id, n]); } }
       for (const id of this.sent.keys()) if (!g.byId.has(id)) { this.sent.delete(id); msg.gone.push(id); }
       for (const s of g.projectiles) if (!s.sent) { s.sent = true; msg.shots.push([r2(s.x), r2(s.y), s.z, r2(s.tx), r2(s.ty), s.tz, s.target, r3(s.dur), SHOT.indexOf(s.shot)]); }
@@ -121,6 +121,7 @@
       for (const [id, n] of m.r) { const r = this.byId.get(id); if (r) r.amount = n; }
       for (const [x, y, z, tx, ty, tz, target, dur, shot] of m.shots) this.projectiles.push({ x, y, z, tx, ty, tz, target, dur, t: SHOT[shot] === 'stone' ? -VV.HURL / dur : 0, shot: SHOT[shot] });
       for (const [owner, victim, from, ...got] of m.loot) this.events.push({ type: 'loot', owner, victim, from, got: unpackGoods(got) });
+      for (const [owner, site, revolt, target] of m.sermon) this.sermon(owner, site, !!revolt, target);
       if (m.winner !== null && this.winner === null) { this.winner = m.winner; this.events.push({ type: 'end', winner: m.winner }); }
     }
 
