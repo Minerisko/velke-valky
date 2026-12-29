@@ -680,7 +680,7 @@
       const p = this.players[b.owner];
       if (b.queue.length) {
         const q = b.queue[0], def = VV.UNITS[q.type];
-        q.t += (dt / def.time) * (def.worker ? 1 : VV.COUNTRIES[p.country].trainSpeed * p.mods.train * (b.level > 1 && b.def.upgrade.train || 1));
+        q.t += (dt / def.time) * (def.worker ? 1 : VV.COUNTRIES[p.country].trainSpeed * p.mods.train);
         if (q.t >= 1) {
           if (this.pop(b.owner) < this.popCap(b.owner)) { b.queue.shift(); this.spawn(b, q.type); } else q.t = 1;
         }

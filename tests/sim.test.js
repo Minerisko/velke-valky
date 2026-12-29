@@ -411,14 +411,14 @@ function camp(countries = ['cz', 'fr']) {
   return { g, w: g.addUnit('vagon', 0, 36.5, 36.5) };
 }
 
-test('kasárna na 2. úrovni cvičí rychleji a jen Česku odemknou vagón', () => {
+test('kasárna na 2. úrovni cvičí stejně rychle a jen Česku odemknou vagón', () => {
   for (const c of Object.keys(VV.COUNTRIES)) {
     const g = make(5, [c, c === 'fr' ? 'cz' : 'fr']), p = g.players[0], b = near(g, 'barracks');
     for (const k in p.res) p.res[k] = 1000;
     assert.match(g.train(b, 'vagon').error, c === 'cz' ? /2\. úroveň/ : /nejde/);
-    g.train(b, 'pesak'); run(g, 5); const slow = b.queue[0].t; g.cancelTrain(b, 0);
+    g.train(b, 'pesak'); run(g, 5); const before = b.queue[0].t; g.cancelTrain(b, 0);
     assert.ok(!g.upgrade(b).error); run(g, 41); assert.equal(b.level, 2);
-    g.train(b, 'pesak'); run(g, 5); assert.ok(Math.abs(b.queue[0].t / slow - 1.2) < 0.01, `${b.queue[0].t} ${slow}`); g.cancelTrain(b, 0);
+    g.train(b, 'pesak'); run(g, 5); assert.ok(Math.abs(b.queue[0].t - before) < 1e-9, `${b.queue[0].t} ${before}`); g.cancelTrain(b, 0);
     if (c !== 'cz') { assert.match(g.train(b, 'vagon').error, /nejde/); continue; }
     assert.ok(!g.train(b, 'vagon').error); run(g, 25); assert.equal(mine(g, 'vagon').length, 1);
   }
