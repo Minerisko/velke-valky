@@ -111,13 +111,14 @@
       const g = this.game, p = g.players[this.id];
       this.saving = false;
       if (p.study || g.time < this.nextStudy || workers.length < 12 || !barracks.some((b) => b.progress >= 1)) return;
-      // Po prvním vylepšení přijde na řadu druhá úroveň centra, aby mohl stavět odstřelovací věže.
-      if (town && town.level < 2 && p.skills.size) {
+      // Po prvním vylepšení (bez stromu hned) přijde na řadu druhá úroveň centra, aby mohl stavět odstřelovací věže.
+      const tree = VV.skillsOf(p.country);
+      if (town && town.level < 2 && (p.skills.size || !tree.length)) {
         if (town.up !== null) return;
         if (!g.upgrade(town).error) this.nextStudy = g.time + 90; else this.saving = !this.threat();
         return;
       }
-      const next = ['zbrane', 'nastroje', 'brneni', 'nuse', 'dril', 'boty', 'stavitele', 'zdi', 'strelci'].find((id) => !p.skills.has(id));
+      const next = tree.find((id) => !p.skills.has(id) && (!VV.SKILLS[id].needs || p.skills.has(VV.SKILLS[id].needs)));
       if (!next) return;
       if (!g.study(this.id, next).error) this.nextStudy = g.time + 90; else this.saving = g.hasTown(this.id) && !this.threat();
     }
