@@ -47,7 +47,7 @@
       };
       this.on(mini, 'pointerdown', (e) => { mini.setPointerCapture(e.pointerId); go(e, e.button === 2); });
       this.on(mini, 'pointermove', (e) => { if (e.buttons & 1) go(e); });
-      for (const [id, list] of [['commands', () => this.actions], ['tabs', () => this.tabs], ['build', () => this.builds]]) {
+      for (const [id, list] of [['commands', () => this.cmds], ['ups', () => this.ups], ['raze', () => this.raze], ['tabs', () => this.tabs], ['build', () => this.builds]]) {
         this.on($(id), 'click', (e) => { const b = e.target.closest('button'); if (b) list()[+b.dataset.i].run(); });
         this.on($(id), 'pointerover', (e) => { const b = e.target.closest('button'); if (b && e.pointerType === 'mouse') this.tip(list()[+b.dataset.i]); });
         this.on($(id), 'pointerleave', () => { $('tip').hidden = true; });
@@ -270,20 +270,23 @@
           acts.push({ label: d.name, key: KEYS[i], cost: d.cost, locked, desc: locked ? `${d.desc} Nejdřív vylepši kasárna na ${d.level}. úroveň.` : d.desc, pic: ['u', type], run: () => { const r = this.order({ type: 'train', id: b.id, unit: type }); if (r.error) this.toast(r.error, true); this.dirty = true; } });
         });
         const up = b.def.upgrade;
-        if (up && b.up !== null) acts.push({ label: 'Zrušit vylepšení', key: KEYS[trains.length + 1], glyph: '✕', desc: 'Suroviny se vrátí.', run: () => { this.order({ type: 'unupgrade', id: b.id }); this.dirty = true; } });
-        else if (up && b.level < 2) acts.push({ label: '2. úroveň', key: KEYS[trains.length], cost: up.cost, desc: `${up.name}. ${[up.desc, ...this.unlocks(b).map((d) => `Odemkne: ${d.name}.`)].filter(Boolean).join(' ') || 'Tvojí zemi zatím přinese jen nový vzhled.'}`, pic: ['b2', b.type], run: () => { const r = this.order({ type: 'upgrade', id: b.id }); if (r.error) this.toast(r.error, true); this.dirty = true; } });
+        if (up && b.up !== null) acts.push({ group: 'up', label: 'Zrušit vylepšení', key: KEYS[trains.length + 1], glyph: '✕', desc: 'Suroviny se vrátí.', run: () => { this.order({ type: 'unupgrade', id: b.id }); this.dirty = true; } });
+        else if (up && b.level < 2) acts.push({ group: 'up', label: '2. úroveň', key: KEYS[trains.length], cost: up.cost, desc: `${up.name}. ${[up.desc, ...this.unlocks(b).map((d) => `Odemkne: ${d.name}.`)].filter(Boolean).join(' ') || 'Tvojí zemi zatím přinese jen nový vzhled.'}`, pic: ['b2', b.type], run: () => { const r = this.order({ type: 'upgrade', id: b.id }); if (r.error) this.toast(r.error, true); this.dirty = true; } });
         if (g.crew(b)) acts.push({ label: 'Slézt z věže', key: 'Q', glyph: '↓', desc: 'Hlídka sleze dolů a věž přestane vidět do dálky.', run: () => { this.order({ type: 'leave', id: b.id }); this.dirty = true; } });
       }
       const own = this.sel.length === 1 && b.owner === this.me;
-      if (own && !b.def.fixed && !this.placing) acts.push({ label: b.kind === 'unit' ? 'Propustit' : 'Zbourat', code: 'Delete', keyLabel: 'Del', glyph: '☠', desc: b.kind === 'unit' ? 'Odstraní jednotku.' : b.def.store ? 'Zboří kemp. Suroviny, které v něm leží, propadnou.' : 'Zboří budovu. Suroviny se nevrátí.', run: () => { if (this.arm === b.id && performance.now() - this.armT < 2500) this.order({ type: 'demolish', id: b.id }); else { this.arm = b.id; this.armT = performance.now(); this.toast('Pro potvrzení stiskni ještě jednou.'); } } });
+      if (own && !b.def.fixed && !this.placing) acts.push({ group: 'raze', label: b.kind === 'unit' ? 'Propustit' : 'Zbourat', code: 'Delete', keyLabel: 'Del', glyph: '☠', desc: b.kind === 'unit' ? 'Odstraní jednotku.' : b.def.store ? 'Zboří kemp. Suroviny, které v něm leží, propadnou.' : 'Zboří budovu. Suroviny se nevrátí.', run: () => { if (this.arm === b.id && performance.now() - this.armT < 2500) this.order({ type: 'demolish', id: b.id }); else { this.arm = b.id; this.armT = performance.now(); this.toast('Pro potvrzení stiskni ještě jednou.'); } } });
       this.actions = acts;
+      // Vylepšení má vlastní sloupec a bourání je stranou u popisu, ať se nepletou s výcvikem.
+      this.cmds = acts.filter((a) => !a.group); this.ups = acts.filter((a) => a.group === 'up'); this.raze = acts.filter((a) => a.group === 'raze');
       // Budovy jsou v nabídce pořád. Klávesu, kterou právě používá označená budova, jim nabídka nechá volnou.
       this.tabs = VV.BUILD_TABS.map((t, i) => ({ label: t.name, key: t.key, icon: t.icon, desc: t.desc, on: this.tab === i, run: () => this.openTab(i) }));
       this.builds = VV.BUILD_TABS[this.tab].list.map((t, i) => {
         const d = VV.BUILDINGS[t], locked = g.townLevel(this.me) < (d.town || 0), need = `Nejdřív vylepši městské centrum na ${d.town}. úroveň.`;
         return { label: d.name, key: acts.some((a) => a.key === KEYS[i]) ? '' : KEYS[i], cost: d.cost, locked, on: this.placing === t, desc: locked ? `${d.desc} ${need}` : d.desc, pic: ['b', t], run: () => { if (locked) this.toast(need, true); else if (!g.canAfford(this.me, d.cost)) this.toast('Nemáš dost surovin.', true); else { this.attackMode = false; this.placing = t; this.dirty = true; if (t === 'wall') this.toast('Táhni po mapě, kudy mají hradby vést.'); if (t === 'gate') this.toast('Klikni na hradbu nebo na volné místo.'); } } };
       });
-      if (this.buttons('commands', acts, p)) { $('tip').hidden = true; $('acts').scrollLeft = 0; }
+      const fresh = ['commands', 'ups', 'raze'].filter((id, i) => this.buttons(id, [this.cmds, this.ups, this.raze][i], p));
+      if (fresh.length) { $('tip').hidden = true; $('acts').scrollLeft = 0; }
       this.buttons('tabs', this.tabs, p);
       this.buttons('build', this.builds, p);
     }
@@ -300,7 +303,7 @@
       for (const c of $(id).querySelectorAll('canvas')) { const [k, t] = c.dataset.pic.split('|'); VV.portrait(c, k, t, p.country); }
       return true;
     }
-    tip(a) { const t = $('tip'); this.html('tip', `<b>${a.label}</b> ${a.cost ? costHtml(a.cost, this.game.players[this.me].res) : ''}<p>${a.desc}</p>`); t.hidden = false; }
+    tip(a) { const t = $('tip'); this.html('tip', `<b>${a.label}</b> ${a.cost ? costHtml(a.cost, this.game.players[this.me].res) : ''}<p>${a.desc}</p>`); t.classList.toggle('right', a.group === 'raze'); t.hidden = false; }
 
     info() {
       const s = this.sel, e = s[0], g = this.game;
