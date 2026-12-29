@@ -233,7 +233,7 @@ test('kasárna 2. úrovně, vagón, jeho posádku i krytí vidí oba hráči ste
 });
 
 test('kanon, jeho obsluhu a střely vidí oba hráči stejně', () => {
-  const { host, guest, run } = pair(5, ['cz', 'fr']), t = host.buildings[1], k = host.addUnit('kanon', 1, t.x - 2, t.y - 2);
+  const { host, guest, run } = pair(5, ['cz', 'os']), t = host.buildings[1], k = host.addUnit('kanon', 1, t.x - 2, t.y - 2);
   const men = [0, 1].map((i) => { const u = host.addUnit('pesak', 1, k.x, k.y); host.setOrder(u, { type: 'guard' }); u.post = k.id; return u; });
   const foe = host.addUnit('pesak', 0, k.x - 7, k.y); foe.hp = 500; host.setOrder(foe, { type: 'guard' });
   const shots = new Set(); run(1); const g = guest.byId.get(k.id);
