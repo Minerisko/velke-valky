@@ -11,12 +11,12 @@
   function cards(id, pick) {
     const box = $(id);
     box.innerHTML = Object.entries(VV.COUNTRIES).map(([k, c]) => `
-      <label class="card" style="--c:${c.color};--d:${c.dark}">
+      <label class="card${c.everything ? ' wide' : ''}" style="--c:${c.color};--d:${c.dark}">
         <input type="radio" name="${id}" value="${k}">
         <canvas class="town" width="600" height="600"></canvas>
         <div class="who"><canvas class="shield" width="120" height="132"></canvas><h2>${c.name}</h2></div>
         <p class="motto">${c.motto}</p>
-        <ul><li>${c.bonus}</li><li>Zvláštní jednotka: <b>${VV.UNITS[c.unique].name}</b>. ${VV.UNITS[c.unique].desc}</li></ul>
+        <ul><li>${c.bonus}</li>${c.everything ? `<li>Všechny jednotky, budovy a vylepšení ostatních zemí. Nic nestojí, čas výcviku a stavby zůstává.</li><li>Jen tady: <b>${VV.UNITS[c.beast].name}</b>. ${VV.UNITS[c.beast].desc}</li>` : `<li>Zvláštní jednotka: <b>${VV.UNITS[c.unique].name}</b>. ${VV.UNITS[c.unique].desc}</li>`}</ul>
       </label>`).join('');
     for (const el of box.children) {
       const k = el.querySelector('input').value;
@@ -35,7 +35,7 @@
   const randomSeed = () => Math.floor(Math.random() * 1e6);
 
   function start(seed) {
-    const others = Object.keys(VV.COUNTRIES).filter((k) => k !== chosen);
+    const others = LANDS.filter((k) => k !== chosen && !VV.COUNTRIES[k].everything);
     const enemy = others[Math.floor(Math.random() * others.length)];
     const g = new VV.Game({ countries: [chosen, enemy], seed: seed || randomSeed() });
     g.players[1].ai = new VV.AI(g, 1);

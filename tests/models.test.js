@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 globalThis.THREE = new Function(fs.readFileSync(path.join(__dirname, '../js/vendor/three.min.js'), 'utf8') + '\nreturn THREE;')();
-for (const f of ['data', 'map', 'gfx', 'buildings', 'towns', 'nature', 'trebuchet', 'people', 'skills']) require('../js/' + f + '.js');
+for (const f of ['data', 'map', 'gfx', 'buildings', 'towns', 'nature', 'trebuchet', 'elephant', 'people', 'skills']) require('../js/' + f + '.js');
 const VV = globalThis.VV;
 
 function check(geo, name, max) {
@@ -58,7 +58,7 @@ test('každé vylepšení má platnou ikonu, která se vejde do obrázku', () =>
 
 test('postavy mají platný model i kostru při všech činnostech', () => {
   for (const country in VV.COUNTRIES) for (const type in VV.UNITS) for (let look = 0; look < (type === 'vesnican' ? 4 : 1); look++) {
-    const f = new VV.Figure(type, country, look), loads = type === 'vesnican' ? ['', 'wood', 'gold', 'food'] : ['']; check(f.body.geometry, type + country, 9000);
+    const f = new VV.Figure(type, country, look), loads = type === 'vesnican' ? ['', 'wood', 'gold', 'food'] : ['']; check(f.body.geometry, type + country, type === 'slon' ? 14000 : 9000);
     for (const act of ['stand', 'walk', 'attack', 'work', 'build']) for (const tool of loads) for (const cargo of loads) for (let t = 0; t < 1; t += 0.17) {
       f.pose({ act, t, time: t * 3, tool, cargo, reload: 2 });
       for (const m of f.m) assert.ok(m.elements.every(Number.isFinite), `${type} ${act} ${tool} ${cargo}`);

@@ -25,6 +25,11 @@
         g.fillRect(-10, 7, 20, 4); g.beginPath(); g.moveTo(-2, 11); g.lineTo(2, 11); g.lineTo(0, 23); g.fill(); g.restore();
       };
       lily(-18, -22, 0.85); lily(18, -22, 0.85); lily(0, 19, 0.95);
+    } else if (VV.COUNTRIES[country].everything) { // barvy všech zemí a uprostřed hvězda
+      ['cz', 'fr', 'os', 'jp'].forEach((k, i) => { g.fillStyle = VV.COUNTRIES[k].color; g.fillRect(i % 2 ? 0 : -50, i > 1 ? 0 : -60, 50, 60); });
+      g.fillStyle = '#f0cf62'; g.fillRect(-2, -60, 4, 120); g.fillRect(-50, -2, 100, 4);
+      g.fillStyle = c.color; g.strokeStyle = '#f0cf62'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 21, 0, 7); g.fill(); g.stroke();
+      g.fillStyle = '#fff2cc'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 6 : 15; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill();
     } else if (country === 'jp') { // květ sakury
       g.fillStyle = '#fbe9ee'; g.strokeStyle = c.dark; g.lineWidth = 2; g.lineJoin = 'round';
       for (let i = 0; i < 5; i++) { g.save(); g.rotate((i * Math.PI * 2) / 5); g.beginPath(); g.moveTo(0, -3); g.bezierCurveTo(-17, -12, -14, -30, -5, -33); g.lineTo(0, -27); g.lineTo(5, -33); g.bezierCurveTo(14, -30, 17, -12, 0, -3); g.fill(); g.stroke(); g.restore(); }

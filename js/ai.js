@@ -101,7 +101,7 @@
       else if (barracks.length === 1 && workers.length >= 14) type = 'barracks';
       else if (barracks.length && workers.length >= 9 && mine.filter((b) => b.def.store).length < 3 && (spot = this.campSpot())) type = 'camp';
       else if (g.townLevel(id) >= 2 && mine.filter((b) => b.type === 'tower').length < 2) type = 'tower';
-      if (!town || !type || !g.canAfford(id, VV.BUILDINGS[type].cost)) return;
+      if (!town || !type || !g.canAfford(id, g.price(id, VV.BUILDINGS[type].cost))) return;
       spot = spot || this.findSpot(type, g.center(town));
       if (!spot) return;
       const c = { x: spot.x + 1, y: spot.y + 1 };
@@ -132,7 +132,7 @@
       if (this.saving) return;
       for (const b of barracks) {
         if (b.progress < 1 || b.queue.length >= 2 || p.res.food < saving) continue;
-        const { unique, rider } = VV.COUNTRIES[p.country];
+        const any = (slot) => { const l = VV.unitTypes(p.country, slot); return l[Math.floor(Math.random() * l.length)]; }, unique = any('unique'), rider = any('rider');
         if (Math.random() < 0.15 && !g.train(b, rider).error) continue;
         if (Math.random() < 0.55) { if (g.train(b, unique).error) g.train(b, 'pesak'); } else g.train(b, 'pesak');
       }

@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 for (const f of ['data', 'map', 'sim', 'orders', 'ai']) require('../js/' + f + '.js');
 const VV = globalThis.VV;
+const LANDS = Object.keys(VV.COUNTRIES).filter((c) => !VV.COUNTRIES[c].everything); // bez testovací země, která umí všechno
 
 const make = (seed = 5, countries = ['cz', 'fr']) => new VV.Game({ countries, seed });
 const run = (g, s) => { for (let i = 0; i < s * 20; i++) g.tick(0.05); };
@@ -201,7 +202,7 @@ test('výcvik hlídá limit obyvatel a zrušení vrátí suroviny', () => {
 });
 
 test('každá země cvičí v kasárnách svou zvláštní jednotku', () => {
-  for (const c of Object.keys(VV.COUNTRIES)) {
+  for (const c of LANDS) {
     const g = make(5, [c, c === 'cz' ? 'fr' : 'cz']);
     g.players[0].res.gold = g.players[0].res.food = 500;
     const spot = new VV.AI(g, 0).findSpot('barracks', g.center(g.buildings[0]));
@@ -223,9 +224,9 @@ test('Japonsko kácí dřevo rychleji a samuraj porazí pěšáka, ale na budovy
 });
 
 test('každá země cvičí svého jezdce, který je rychlejší a slabší než pěšák', () => {
-  const foot = VV.UNITS.pesak, riders = Object.values(VV.COUNTRIES).map((c) => c.rider);
+  const foot = VV.UNITS.pesak, riders = LANDS.map((c) => VV.COUNTRIES[c].rider);
   assert.equal(new Set(riders).size, riders.length);
-  for (const c of Object.keys(VV.COUNTRIES)) {
+  for (const c of LANDS) {
     const type = VV.COUNTRIES[c].rider, def = VV.UNITS[type], g = make(5, [c, c === 'cz' ? 'fr' : 'cz']);
     assert.ok(def.speed > foot.speed * 1.5 && def.attack < foot.attack && def.vision > foot.vision, type);
     const spot = new VV.AI(g, 0).findSpot('barracks', g.center(g.buildings[0]));
@@ -294,7 +295,7 @@ test('vylepšení stojí suroviny, trvá a hlídá pořadí i zemi', () => {
 });
 
 test('strom vylepšení má zatím jen České království a políčka navazují uvnitř země', () => {
-  for (const c in VV.COUNTRIES) assert.equal(VV.skillsOf(c).length, c === 'cz' ? 2 : 0, c);
+  for (const c of LANDS) assert.equal(VV.skillsOf(c).length, c === 'cz' ? 2 : 0, c);
   for (const s of Object.values(VV.SKILLS)) { assert.ok(VV.COUNTRIES[s.country]); if (s.needs) assert.equal(VV.SKILLS[s.needs].country, s.country); }
 });
 
@@ -426,7 +427,7 @@ function camp(countries = ['cz', 'fr']) {
 }
 
 test('kasárna na 2. úrovni cvičí stejně rychle a jen Česku odemknou vagón', () => {
-  for (const c of Object.keys(VV.COUNTRIES)) {
+  for (const c of LANDS) {
     const g = make(5, [c, c === 'fr' ? 'cz' : 'fr']), p = g.players[0], b = near(g, 'barracks');
     for (const k in p.res) p.res[k] = 1000;
     assert.match(g.train(b, 'vagon').error, c === 'cz' ? /2\. úroveň/ : /nejde/);
@@ -485,7 +486,7 @@ function battery() {
 }
 
 test('kanon odemkne Osmanům druhá úroveň kasáren, nikdo jiný ho nemá', () => {
-  for (const c of Object.keys(VV.COUNTRIES)) {
+  for (const c of LANDS) {
     const g = make(5, [c, c === 'cz' ? 'fr' : 'cz']), b = near(g, 'barracks'); for (const k in g.players[0].res) g.players[0].res[k] = 1000;
     assert.match(g.train(b, 'kanon').error, c === 'os' ? /2\. úroveň/ : /nejde/); b.level = 2;
     if (c !== 'os') { assert.match(g.train(b, 'kanon').error, /nejde/); continue; }
@@ -664,7 +665,7 @@ function yard(crew = 1) {
 }
 
 test('trebuchet postaví jen Češi, bez jakékoliv podmínky, a stane se z něj stroj', () => {
-  for (const c of Object.keys(VV.COUNTRIES)) {
+  for (const c of LANDS) {
     const g = make(5, [c, c === 'cz' ? 'fr' : 'cz']), s = new VV.AI(g, 0).findSpot('trebuchet', g.center(g.buildings[0])); for (const k in g.players[0].res) g.players[0].res[k] = 1000;
     const r = g.order(0, { type: 'place', building: 'trebuchet', ...s, units: mine(g).map((u) => u.id) });
     if (c !== 'cz') { assert.match(r.error, /neumí/); continue; }
@@ -699,7 +700,7 @@ test('trebuchet střílí jen na povel, zasáhne okolí místa a vlastním neubl
 });
 
 test('rytířskou jízdu odemkne Francii druhá úroveň kasáren, nikdo jiný ji nemá', () => {
-  for (const c of Object.keys(VV.COUNTRIES)) {
+  for (const c of LANDS) {
     const g = make(5, [c, c === 'cz' ? 'fr' : 'cz']), b = near(g, 'barracks'); for (const k in g.players[0].res) g.players[0].res[k] = 1000;
     assert.match(g.train(b, 'rytir').error, c === 'fr' ? /2\. úroveň/ : /nejde/); b.level = 2;
     if (c !== 'fr') { assert.match(g.train(b, 'rytir').error, /nejde/); continue; }
@@ -710,7 +711,7 @@ test('rytířskou jízdu odemkne Francii druhá úroveň kasáren, nikdo jiný j
 test('rytíř porazí zblízka každého pěšáka i lehkého jezdce, je mezi nimi rychlostí', () => {
   const k = VV.UNITS.rytir;
   for (const [type, d] of Object.entries(VV.UNITS)) {
-    if (d.worker || d.crew || type === 'rytir') continue;
+    if (d.worker || d.crew || d.huge || type === 'rytir') continue;
     assert.ok(d.mounted ? d.speed > k.speed : d.speed < k.speed, type);
     const g = make(5, ['fr', 'cz']), a = g.addUnit('rytir', 0, 36, 36), m = g.addUnit(type, 1, 36.8, 36);
     g.attack(a, m); g.attack(m, a); run(g, 30);
@@ -726,4 +727,47 @@ test('trebuchet má tím větší rozptyl, čím dál střílí', () => {
   };
   const near = widest(3), mid = widest(7), far = widest(14);
   assert.ok(near < 0.54 && mid > 0.9 && mid <= 1.25 && far > 1.9 && far <= 2.5, [near, mid, far].join());
+});
+
+test('testovací země umí všechno, co ostatní země dohromady, a slona má jen ona', () => {
+  const all = VV.trainsIn('tt', 'barracks');
+  assert.equal(new Set(all).size, all.length);
+  for (const c of LANDS) { for (const t of VV.trainsIn(c, 'barracks')) assert.ok(all.includes(t), t); assert.ok(!VV.trainsIn(c, 'barracks').includes('slon'), c); }
+  for (const t in VV.UNITS) assert.ok(all.includes(t) || VV.BUILDINGS.town.trains.includes(t) || Object.values(VV.BUILDINGS).some((b) => b.becomes === t), t);
+  for (const t in VV.BUILDINGS) assert.ok(VV.canBuild('tt', t), t);
+  assert.deepEqual(VV.skillsOf('tt'), Object.keys(VV.SKILLS));
+  const test = VV.COUNTRIES.tt; // bonusy jsou stejné jako nejlepší z ostatních zemí
+  for (const res in VV.RES) assert.equal(test.gather[res], Math.max(...LANDS.map((c) => VV.COUNTRIES[c].gather[res] || 1)), res);
+  assert.equal(test.trainSpeed, Math.max(...LANDS.map((c) => VV.COUNTRIES[c].trainSpeed)));
+});
+
+test('testovací země za nic neplatí a zrušením nic nezíská', () => {
+  const g = make(5, ['tt', 'cz']), p = g.players[0], town = g.buildings[0], b = near(g, 'barracks'), men = mine(g).map((u) => u.id);
+  for (const k in p.res) p.res[k] = 0;
+  const free = () => assert.deepEqual(p.res, { food: 0, wood: 0, gold: 0 }), ai = new VV.AI(g, 0), c = g.center(town);
+  for (const id of ['krumpace', 'zila']) { assert.ok(!g.study(0, id).error); g.cancelStudy(0); assert.ok(!g.study(0, id).error); run(g, 36); assert.ok(p.skills.has(id)); }
+  for (const x of [town, b]) { assert.ok(!g.upgrade(x).error); g.cancelUpgrade(x); assert.ok(!g.upgrade(x).error); } run(g, 46); assert.deepEqual([town.level, b.level], [2, 2]); free();
+  for (const type of VV.BUILD_TABS.flatMap((t) => t.list).filter((t) => t !== 'gate')) { const s = ai.findSpot(type, c, 8, 30), r = g.order(0, { type: 'place', building: type, ...s, units: [] }); assert.ok(!r.error, type + r.error); }
+  assert.ok(!g.order(0, { type: 'wall', x: town.x - 2, y: town.y - 3, x2: town.x + 3, y2: town.y - 3, units: [] }).error); free();
+  for (let i = 0; i < 3; i++) { const s = ai.findSpot('house', c, 8, 30); g.addBuilding('house', 0, s.x, s.y, true); }
+  for (const type of VV.trainsIn('tt', 'barracks')) { assert.ok(!g.train(b, type).error, type); g.cancelTrain(b, 0); assert.ok(!g.train(b, type).error); run(g, 31); assert.equal(mine(g, type).length, 1, type); }
+  const h = g.buildings.find((x) => x.owner === 0 && x.type === 'house' && x.progress >= 1); h.hp = 100; g.command([g.byId.get(men[0])], h); run(g, 60); assert.equal(h.hp, h.maxHp); free();
+  assert.ok(g.train(near(g, 'barracks', 1), 'pesak').error === undefined && g.players[1].res.food === 140, 'soupeř platí dál');
+});
+
+test('bojový slon porazí každého jednotlivce, zraní víc nepřátel naráz a nevleze na věž ani do posádky', () => {
+  for (const [type, d] of Object.entries(VV.UNITS)) {
+    if (d.crew || type === 'slon') continue;
+    const g = belt(0), a = g.addUnit('slon', 0, 36, 36), m = g.addUnit(type, 1, 37, 36); g.attack(a, m); g.attack(m, a); run(g, 40); assert.ok(a.hp > 0 && m.hp <= 0, type);
+  }
+  const g = belt(0), a = g.addUnit('slon', 0, 36, 36), foes = [[37, 36], [37, 37], [37, 39]].map(([x, y]) => g.addUnit('vesnican', 1, x, y)), own = g.addUnit('vesnican', 0, 37, 35.2);
+  for (const u of [...foes, own]) { u.hp = u.maxHp = 500; g.setOrder(u, { type: 'guard' }); }
+  g.attack(a, foes[0]); g.tick(0.05); assert.deepEqual([...foes, own].map((u) => u.hp), [480, 490, 500, 500]);
+  const gun = g.addUnit('kanon', 0, 30, 36), post = g.addBuilding('lookout', 0, 30, 40, true); assert.ok(!g.canEnter(a, gun) && !g.canEnter(a, post));
+  assert.ok(VV.UNITS.slon.speed < VV.UNITS.pesak.speed);
+});
+
+test('počítač umí hrát i za testovací zemi', () => {
+  const g = make(3, ['tt', 'cz']); g.players[0].ai = new VV.AI(g, 0); for (let i = 0; i < 400 * 10 && g.winner === null; i++) g.tick(0.1);
+  assert.ok(mine(g).length > 10);
 });

@@ -117,6 +117,13 @@ h1 { font-size: clamp(40px, 7vw, 74px); line-height: 1.05; font-weight: 700; col
 .big.alt { background: linear-gradient(#3f6a9c, #213f66); } .big.alt:hover { background: linear-gradient(#4f7db3, #2a4d7a); }
 #menu .row { justify-content: center; margin-top: 0; } #b-home { padding: 10px 24px; font-size: 18px; }
 
+/* Testovací země: široká karta pod ostatními */
+@media (min-width: 561px) {
+  .wide { grid-column: 1 / -1; min-height: 172px; padding-left: 25%; }
+  .card.wide .town { position: absolute; left: 0; top: 0; width: 25%; height: 100%; aspect-ratio: auto; border-bottom: 0; border-right: 5px solid var(--c); }
+}
+@media (min-width: 1101px) and (max-height: 960px) { .screen:has(.cards) { padding-top: 14px; } #menu h1 { font-size: 52px; } .lead { margin-bottom: 12px; } .cards { margin-bottom: 14px; } .card .town { aspect-ratio: 1.9; } }
+
 /* Hra po síti */
 #lobby .sheet > div > p { margin: 8px 0 14px; }
 #f-join { margin-top: 22px; padding-top: 16px; border-top: 1px solid rgba(240, 204, 106, .3); } #f-join .row { margin-top: 8px; }
@@ -141,6 +148,9 @@ h1 { font-size: clamp(40px, 7vw, 74px); line-height: 1.05; font-weight: 700; col
 .row { display: flex; gap: 12px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
 
 @media (max-width: 1100px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 760px; } .card .town { aspect-ratio: 2; } }
+@media (min-width: 1281px) {
+  #commands.dense { grid-template-rows: repeat(3, 45px); grid-auto-columns: 76px; } #commands.dense canvas { width: 44px; height: 35px; } #commands.dense span { font-size: 10.5px; line-height: 13px; }
+}
 /* Úzká obrazovka: jedna řada tlačítek, která se posouvá do stran. Napřed rozkazy, za nimi budovy. */
 @media (max-width: 1280px) {
   :root { --panel: 206px; }

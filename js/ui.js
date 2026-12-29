@@ -3,7 +3,7 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   const RES_ICON = { food: 'i-food', wood: 'i-wood', gold: 'i-gold' };
-  const costHtml = (cost, res) => Object.keys(cost).map((k) => `<span class="cost${res && res[k] < cost[k] ? ' short' : ''}"><i class="${RES_ICON[k]}"></i>${cost[k]}</span>`).join('');
+  const costHtml = (cost, res) => (!Object.keys(cost).length ? '<span class="cost">zdarma</span>' : Object.keys(cost).map((k) => `<span class="cost${res && res[k] < cost[k] ? ' short' : ''}"><i class="${RES_ICON[k]}"></i>${cost[k]}</span>`).join(''));
   const GOODS = { food: 'jídla', wood: 'dřeva', gold: 'zlata' };
   const goodsHtml = (g) => Object.keys(g).map((k) => `<i class="${RES_ICON[k]}"></i> ${Math.floor(g[k])}`).join(' &nbsp; ');
 
@@ -196,7 +196,7 @@
       if (!this.placing) return null;
       if (this.placing === 'wall') {
         const b = this.spotFor(this.mouse), a = this.drag && this.drag.mode === 'wall' ? this.drag.from : b;
-        const tiles = this.game.wallPlan(a.x, a.y, b.x, b.y, this.me), n = tiles.filter((t) => t.ok).length, { cost } = VV.BUILDINGS.wall;
+        const tiles = this.game.wallPlan(a.x, a.y, b.x, b.y, this.me), n = tiles.filter((t) => t.ok).length, cost = this.game.price(this.me, VV.BUILDINGS.wall.cost);
         if (a !== b) { $('tip').hidden = false; this.html('tip', `<b>Hradby: ${n} ${n === 1 ? 'díl' : n > 1 && n < 5 ? 'díly' : 'dílů'}</b> ${costHtml(Object.fromEntries(Object.keys(cost).map((k) => [k, cost[k] * n])))}`); }
         return { type: 'wall', tiles };
       }
@@ -278,11 +278,11 @@
         const trains = VV.trainsIn(p.country, b.type);
         trains.forEach((type) => {
           const d = VV.UNITS[type], locked = b.level < (d.level || 1);
-          acts.push({ label: d.name, cost: d.cost, locked, desc: locked ? `${d.desc} Nejdřív vylepši kasárna na ${d.level}. úroveň.` : d.desc, pic: ['u', type], run: () => { const r = this.order({ type: 'train', id: b.id, unit: type }); if (r.error) this.toast(r.error, true); this.dirty = true; } });
+          acts.push({ label: d.name, cost: g.price(this.me, d.cost), locked, desc: locked ? `${d.desc} Nejdřív vylepši kasárna na ${d.level}. úroveň.` : d.desc, pic: ['u', type], run: () => { const r = this.order({ type: 'train', id: b.id, unit: type }); if (r.error) this.toast(r.error, true); this.dirty = true; } });
         });
         const up = b.def.upgrade;
         if (up && b.up !== null) acts.push({ group: 'up', label: 'Zrušit vylepšení', glyph: '✕', desc: 'Suroviny se vrátí.', run: () => { this.order({ type: 'unupgrade', id: b.id }); this.dirty = true; } });
-        else if (up && b.level < 2) acts.push({ group: 'up', label: '2. úroveň', cost: up.cost, desc: `${up.name}. ${[up.desc, ...this.unlocks(b).map((d) => `Odemkne: ${d.name}.`)].filter(Boolean).join(' ') || 'Tvojí zemi zatím přinese jen nový vzhled.'}`, pic: ['b2', b.type], run: () => { const r = this.order({ type: 'upgrade', id: b.id }); if (r.error) this.toast(r.error, true); this.dirty = true; } });
+        else if (up && b.level < 2) acts.push({ group: 'up', label: '2. úroveň', cost: g.price(this.me, up.cost), desc: `${up.name}. ${[up.desc, ...this.unlocks(b).map((d) => `Odemkne: ${d.name}.`)].filter(Boolean).join(' ') || 'Tvojí zemi zatím přinese jen nový vzhled.'}`, pic: ['b2', b.type], run: () => { const r = this.order({ type: 'upgrade', id: b.id }); if (r.error) this.toast(r.error, true); this.dirty = true; } });
         if (g.crew(b)) acts.push({ label: 'Slézt z věže', glyph: '↓', desc: 'Hlídka sleze dolů a věž přestane vidět do dálky.', run: () => { this.order({ type: 'leave', id: b.id }); this.dirty = true; } });
       }
       const own = this.sel.length === 1 && b.owner === this.me;
@@ -291,11 +291,13 @@
       this.cmds = acts.filter((a) => !a.group); this.ups = acts.filter((a) => a.group === 'up'); this.raze = acts.filter((a) => a.group === 'raze');
       // Budovy jsou v nabídce pořád.
       this.tabs = VV.BUILD_TABS.map((t, i) => ({ label: t.name, icon: t.icon, desc: t.desc, on: this.tab === i, run: () => this.openTab(i) }));
-      this.builds = VV.BUILD_TABS[this.tab].list.filter((t) => !VV.BUILDINGS[t].country || VV.BUILDINGS[t].country === p.country).map((t) => {
+      this.builds = VV.BUILD_TABS[this.tab].list.filter((t) => VV.canBuild(p.country, t)).map((t) => {
         const d = VV.BUILDINGS[t], locked = g.townLevel(this.me) < (d.town || 0), need = `Nejdřív vylepši městské centrum na ${d.town}. úroveň.`;
-        return { label: d.name, cost: d.cost, locked, on: this.placing === t, desc: locked ? `${d.desc} ${need}` : d.desc, pic: d.becomes ? ['u', d.becomes] : ['b', t], run: () => { if (locked) this.toast(need, true); else if (!g.canAfford(this.me, d.cost)) this.toast('Nemáš dost surovin.', true); else { this.attackMode = false; this.placing = t; this.dirty = true; if (t === 'wall') this.toast('Táhni po mapě, kudy mají hradby vést.'); if (t === 'gate') this.toast('Klikni na hradbu nebo na volné místo.'); } } };
+        const cost = g.price(this.me, d.cost);
+        return { label: d.name, cost, locked, on: this.placing === t, desc: locked ? `${d.desc} ${need}` : d.desc, pic: d.becomes ? ['u', d.becomes] : ['b', t], run: () => { if (locked) this.toast(need, true); else if (!g.canAfford(this.me, cost)) this.toast('Nemáš dost surovin.', true); else { this.attackMode = false; this.placing = t; this.dirty = true; if (t === 'wall') this.toast('Táhni po mapě, kudy mají hradby vést.'); if (t === 'gate') this.toast('Klikni na hradbu nebo na volné místo.'); } } };
       });
       const fresh = ['commands', 'ups', 'raze'].filter((id, i) => this.buttons(id, [this.cmds, this.ups, this.raze][i], p));
+      $('commands').classList.toggle('dense', this.cmds.length > 8); // tolik tlačítek se vejde jen menších, ve třech řadách
       if (fresh.length) { $('tip').hidden = true; $('acts').scrollLeft = 0; }
       this.buttons('tabs', this.tabs, p);
       this.buttons('build', this.builds, p);

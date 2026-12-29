@@ -64,10 +64,10 @@
       put($('skills-note'), !town ? 'K vylepšování potřebuješ městské centrum.' : s ? `Zkoumá se ${VV.SKILLS[s.id].name}, zbývá ${left} s.` : Object.keys(this.nodes).every((id) => p.skills.has(id)) ? 'Všechna vylepšení máš hotová.' : 'Vyber vylepšení. Zkoumá se vždy jen jedno a platí pro celou zemi.');
       for (const id in this.nodes) {
         const el = this.nodes[id], k = VV.SKILLS[id], done = p.skills.has(id), now = !!s && s.id === id, locked = !done && !!k.needs && !p.skills.has(k.needs);
-        el.className = 'skill' + (done ? ' got' : now ? ' now' : locked ? ' locked' : s || !town ? ' later' : game.canAfford(me, k.cost) ? ' ready' : '');
+        el.className = 'skill' + (done ? ' got' : now ? ' now' : locked ? ' locked' : s || !town ? ' later' : game.canAfford(me, game.price(me, k.cost)) ? ' ready' : '');
         el.style.setProperty('--t', now ? s.t : 0);
         el.title = now ? 'Kliknutím zrušíš, suroviny se vrátí.' : locked ? `Nejdřív potřebuješ: ${VV.SKILLS[k.needs].name}.` : '';
-        put(el.querySelector('.state'), done ? 'Hotovo' : now ? 'Zrušit' : VV.costHtml(k.cost, p.res));
+        put(el.querySelector('.state'), done ? 'Hotovo' : now ? 'Zrušit' : VV.costHtml(game.price(me, k.cost), p.res));
       }
     }
   }

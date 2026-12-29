@@ -83,7 +83,7 @@ test('hra s Japonskem vyjde oběma hráčům stejně', () => {
 });
 
 test('jezdci všech zemí se u připojeného hráče cvičí a jezdí stejně', () => {
-  for (const c of Object.keys(VV.COUNTRIES)) {
+  for (const c of Object.keys(VV.COUNTRIES).filter((k) => !VV.COUNTRIES[k].everything)) {
     const { host, guest, run } = pair(5, [c === 'cz' ? 'fr' : 'cz', c]), type = VV.COUNTRIES[c].rider;
     const spot = new VV.AI(host, 1).findSpot('barracks', host.center(host.buildings[1])), b = host.addBuilding('barracks', 1, spot.x, spot.y, true);
     run(1);
@@ -284,4 +284,15 @@ test('rytířskou jízdu z kasáren 2. úrovně vidí oba hráči stejně', () =
   assert.ok(!guest.order(1, { type: 'train', id: b.id, unit: 'rytir' }).error); run(24);
   const u = guest.units.find((x) => x.type === 'rytir'); assert.ok(u && u.owner === 1);
   guest.order(1, { type: 'move', units: [u.id], x: 36, y: 36 }); run(4); same(host, guest);
+});
+
+test('testovací zemi se slonem vidí oba hráči stejně', () => {
+  const { host, guest, run } = pair(5, ['cz', 'tt']), spot = new VV.AI(host, 1).findSpot('barracks', host.center(host.buildings[1])), b = host.addBuilding('barracks', 1, spot.x, spot.y, true);
+  for (const k in host.players[1].res) host.players[1].res[k] = 0;
+  b.level = 2; run(1);
+  assert.ok(!guest.order(1, { type: 'train', id: b.id, unit: 'slon' }).error); run(25);
+  const u = guest.units.find((x) => x.type === 'slon'); assert.ok(u && u.owner === 1);
+  const foes = [0, 0.7].map((d) => host.addUnit('pesak', 0, u.x + 3, u.y + d)); run(1); guest.order(1, { type: 'target', units: [u.id], target: foes[0].id }); run(12); same(host, guest);
+  assert.ok(foes.every((f) => f.hp <= 0) && u.strikes > 1);
+  assert.ok(!guest.order(1, { type: 'study', skill: 'krumpace' }).error); run(26); same(host, guest); assert.ok(guest.players[1].skills.has('krumpace'));
 });

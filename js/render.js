@@ -167,7 +167,7 @@
       let best = null, bd = 1;
       for (const u of g.units) {
         if (!this.shown(u) || this.cart(u)) continue; // místo posádky se označí vagón
-        const p = this.upos(u), [ux, uy] = this.world(p.x, p.y), big = u.def.hauler ? 8 : u.def.hurl ? 16 : u.def.crew ? 12 : u.def.mounted && !u.post ? 6 : 0, d = Math.hypot((wx - ux) / (10 + big + slack), (wy - uy + (u.post ? VV.DECK * VV.RISE : 0) + 15 + big) / (20 + big + slack));
+        const p = this.upos(u), [ux, uy] = this.world(p.x, p.y), big = u.def.hauler ? 8 : u.def.hurl ? 16 : u.def.crew ? 12 : u.def.huge ? 18 : u.def.mounted && !u.post ? 6 : 0, d = Math.hypot((wx - ux) / (10 + big + slack), (wy - uy + (u.post ? VV.DECK * VV.RISE : 0) + 15 + big) / (20 + big + slack));
         if (d < bd) { bd = d; best = u; }
       }
       if (best) return best;
@@ -345,7 +345,7 @@
         if (!f) f = this.figure(u, u.def.worker ? u.id % 4 : 0, type);
         f.root.visible = true;
         const cart = this.cart(u);
-        let d = (u.post && !cart ? Math.PI / 4 + Math.sin(this.time * 0.5 + u.id) * 1.3 : u.face) - f.face; d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2; f.face += d * Math.min(1, dt * ((cart || u).def.hauler ? 6 : cart || u.def.crew ? 4 : 14));
+        let d = (u.post && !cart ? Math.PI / 4 + Math.sin(this.time * 0.5 + u.id) * 1.3 : u.face) - f.face; d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2; f.face += d * Math.min(1, dt * ((cart || u).def.hauler ? 6 : cart || u.def.crew || u.def.huge ? 4 : 14));
         if (cart && cart.def.hauler) { // vozka sedí na lavici vozu
           f.root.position.set(p.x - Math.cos(f.face) * 0.124, 0.115, p.y - Math.sin(f.face) * 0.124);
         } else if (cart) { // posádka tlačí vagón zezadu, každý na jedné straně
@@ -358,8 +358,8 @@
         f.seen = true; f.root.rotation.y = -f.face;
         const worker = u.def.worker, tool = worker && u.act === 'work' ? u.order.res || '' : '', cargo = worker && u.carry && u.carry.n > 3 && (u.act === 'walk' || u.act === 'stand') ? u.carry.res : '', drive = !!cart && !!cart.def.hauler, push = !!cart && !drive && (u.act === 'walk' || cart.act === 'attack' || (cart.def.hurl && cart.charge < 1));
         let t = (u.actT * 0.28 + u.id * 0.37) % 1;
-        if (u.act === 'walk') t = (u.actT * (cart ? 1 : u.def.mounted ? 2.1 : 1.6) + u.id * 0.13) % 1;
-        else if (u.act === 'attack') { t = Math.min(0.999, u.actT / Math.min(1.2, u.def.reload)); if (!u.def.range) t = (t + 0.62) % 1; } else if (u.act !== 'stand') t = (u.actT * 0.9 + u.id * 0.17) % 1; // úder dopadne ve chvíli zásahu
+        if (u.act === 'walk') t = (u.actT * (cart ? 1 : u.def.huge ? 1.4 : u.def.mounted ? 2.1 : 1.6) + u.id * 0.13) % 1;
+        else if (u.act === 'attack') { t = Math.min(0.999, u.actT / Math.min(u.def.huge ? 2 : 1.2, u.def.reload)); if (!u.def.range) t = (t + 0.62) % 1; } else if (u.act !== 'stand') t = (u.actT * 0.9 + u.id * 0.17) % 1; // úder dopadne ve chvíli zásahu
         const hit = (u.act === 'work' && tool !== 'food') || u.act === 'build';
         if (hit && f.t < 0.68 && t >= 0.68) this.chips(p, f.face, tool);
         // Zpětný ráz kanonu: prudce couvne a pomalu se vrátí
@@ -385,7 +385,7 @@
         if (!f) f = this.figure(k, k.type === 'vesnican' ? k.id % 4 : 0);
         const cart = VV.UNITS[k.type].crew, a = Math.min(1, k.t * 2.6) ** 2, side = k.id % 2 ? 1 : -1; f.root.visible = true; // vagón se převrátí
         f.pose({ act: 'stand', t: 0, time: 9, tool: '', cargo: '', reload: 1, load: k.load, charge: f.charge || 0 }); const horse = VV.UNITS[k.type].mounted || VV.UNITS[k.type].hauler || cart; // kůň padne na bok
-        f.root.rotation.set(side * a * (horse ? 1.42 : 0.35), -f.face, horse ? 0 : a * 1.5, 'YXZ'); f.root.position.set(k.x, (cart ? 0.3 : 0.1) * a - Math.max(0, k.t - 6) * 0.16, k.y);
+        f.root.rotation.set(side * a * (horse ? 1.42 : 0.35), -f.face, horse ? 0 : a * 1.5, 'YXZ'); f.root.position.set(k.x, (cart || VV.UNITS[k.type].huge ? 0.3 : 0.1) * a - Math.max(0, k.t - 6) * 0.16, k.y);
       }
       for (const [key, h] of this.wrecks) if (!live.has(key)) { this.dropHome(h); this.wrecks.delete(key); }
     }
@@ -393,7 +393,7 @@
       if (h) { const q = Math.min(1, k.t / 1.5); h.root.visible = vis && q < 1; h.pad.visible = vis; h.root.position.y = -h.model.h * q * q; h.root.rotation.z = Math.sin(k.t * 34) * 0.012 * (1 - q) + q * 0.08; h.root.rotation.x = -q * 0.05; }
       if (!vis) return;
       if (k.t < 1.4 && Math.random() < dt * 60) this.dust(k.x + Math.random() * k.w, 0.2 + Math.random() * 0.6, k.y + Math.random() * k.w, 0.16 + Math.random() * 0.22);
-      const st = VV.STYLE[this.game.players[k.owner].country], r = VV.rng(k.x * 71 + k.y), up = ease((k.t - 0.5) / 0.8), sink = Math.max(0, k.t - 6.2) * 0.32, cols = [st.stone, st.wall, '#6d6352', st.roof];
+      const st = VV.STYLE[VV.styleOf(this.game.players[k.owner].country, k.building)], r = VV.rng(k.x * 71 + k.y), up = ease((k.t - 0.5) / 0.8), sink = Math.max(0, k.t - 6.2) * 0.32, cols = [st.stone, st.wall, '#6d6352', st.roof];
       for (let i = 0; i < k.w * k.w * 9; i++) {
         const x = 0.15 + r() * (k.w - 0.3), z = 0.15 + r() * (k.w - 0.3), pile = Math.min(x, z, k.w - x, k.w - z) * 0.3, s = 0.1 + r() * 0.16, kind = r(), y = r() * pile * up - sink - (1 - up) * 0.4;
         M.compose(V.set(k.x + x, y, k.y + z), Q.setFromEuler(new T.Euler(r() * 1.2, r() * 6, r() * 1.2)), kind > 0.86 ? S3.set(0.5 + s * 2, 1, 1) : S3.set(s * 1.3, s, s)); if (kind > 0.86) { M.elements[13] += 0.08; this.beamB.add(M); } else this.rubbleB.add(M, C.set(cols[Math.floor(kind * 4.6) % 4]).multiplyScalar(0.8));
@@ -478,7 +478,7 @@
       const line = (x0, z0, x1, z1, color, gap, lift = 0.03) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / gap)), a = -Math.atan2(z1 - z0, x1 - x0); for (let i = 0; i < n; i++) { const k = (i + 0.5) / n; this.dashB.add(place(x0 + (x1 - x0) * k, lift, z0 + (z1 - z0) * k, a, gap < 0.2 ? (len / n) * 6.4 : 1, 1, 1), C.set(color)); } };
       for (const e of sel) {
         if (!this.shown(e)) continue;
-        if (e.kind === 'unit') { const p = this.upos(e), color = e.owner === this.me ? '#ffffff' : foe; this.ringB.add(place(p.x, (e.post ? VV.DECK : 0) + 0.03, p.y, 0, e.def.hauler ? 0.56 : e.def.hurl ? 0.85 : e.def.crew ? 0.68 : e.def.mounted && !e.post ? 0.44 : 0.29), C.set(color));
+        if (e.kind === 'unit') { const p = this.upos(e), color = e.owner === this.me ? '#ffffff' : foe; this.ringB.add(place(p.x, (e.post ? VV.DECK : 0) + 0.03, p.y, 0, e.def.hauler ? 0.56 : e.def.hurl ? 0.85 : e.def.crew ? 0.68 : e.def.huge ? 0.74 : e.def.mounted && !e.post ? 0.44 : 0.29), C.set(color));
           const camp = e.owner === this.me && e.camp && this.game.byId.get(e.camp); if (camp) line(p.x, p.y, camp.x + camp.w / 2, camp.y + camp.w / 2, '#ffe28a', 0.34); // přidělený kemp
           if (e.def.hurl && e.owner === this.me) for (let i = 0, r = e.def.hurl.range, n = 96; i < n; i++) { const a = (i / n) * Math.PI * 2; this.dashB.add(place(p.x + Math.cos(a) * r, 0.04, p.y + Math.sin(a) * r, -a - Math.PI / 2, 2, 1, 1.4), C.set('#ffb02e')); } // dostřel
           if (e.def.cover) for (let i = 0, n = 48, r = e.def.cover.range; i < n; i++) { const a = (i / n) * Math.PI * 2; this.dashB.add(place(p.x + Math.cos(a) * r, 0.04, p.y + Math.sin(a) * r, -a - Math.PI / 2, 1.5, 1, 1.4), C.set(e.owner === this.me ? '#ffd45e' : foe)); } // okruh, ve kterém vagón kryje
@@ -533,7 +533,7 @@
         if (!(selected.has(e) || (e.hitT !== undefined && game.time - e.hitT < 3)) || !this.shown(e)) continue;
         if (e.kind === 'unit') { const p = this.upos(e), [x, y] = this.toScreen(p.x, p.y);
           if (e.def.hurl && e.owner === this.me) { const w = 20 * Math.max(0.8, z), top = y - 92 * z + 7; g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(x - w / 2 - 1, top - 1, w + 2, 5.5); g.fillStyle = '#ffb02e'; g.fillRect(x - w / 2, top, w * e.charge, 3.5); } // nabití
-          bar(x, y - (this.cart(e) ? 45 : e.post ? 45 + VV.DECK * VV.RISE : e.def.hurl ? 92 : e.def.mounted || e.def.crew ? 58 : 45) * z, 20 * Math.max(0.8, z), e.hp / e.maxHp, e.owner); } else { const [x, y] = this.toScreen(e.x + e.w / 2, e.y + e.w / 2), h = VV.buildingModel(e.type, game.players[e.owner].country, this.look(e)).h; bar(x, Math.max(48, y - (1 + (h * (e.def.post ? 1 : 0.72) - 1) * e.progress) * VV.RISE * z), (24 + e.w * 14) * z, e.hp / e.maxHp, e.owner); }
+          bar(x, y - (this.cart(e) ? 45 : e.post ? 45 + VV.DECK * VV.RISE : e.def.hurl ? 92 : e.def.huge ? 96 : e.def.mounted || e.def.crew ? 58 : 45) * z, 20 * Math.max(0.8, z), e.hp / e.maxHp, e.owner); } else { const [x, y] = this.toScreen(e.x + e.w / 2, e.y + e.w / 2), h = VV.buildingModel(e.type, game.players[e.owner].country, this.look(e)).h; bar(x, Math.max(48, y - (1 + (h * (e.def.post ? 1 : 0.72) - 1) * e.progress) * VV.RISE * z), (24 + e.w * 14) * z, e.hp / e.maxHp, e.owner); }
       }
     }
 
