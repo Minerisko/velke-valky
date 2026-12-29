@@ -154,13 +154,13 @@
     }
     cancelUpgrade(b) { if (b.up !== null) { this.pay(b.owner, b.def.upgrade.cost, 1); b.up = null; } }
 
-    // ---- pozorovací věž a vagón ----
+    // ---- pozorovací věž, vagón a kanon ----
     // Kdo stojí na věži nebo veze vagón, zůstává obyčejnou jednotkou, jen má v `post` id věže nebo vagónu.
     crewOf(e) { return this.units.filter((u) => u.post === e.id); }
     crew(b) { return (b.def.post && this.units.find((u) => u.post === b.id)) || null; }
     room(e) { return e.kind === 'resource' || (e.kind === 'building' && e.progress < 1) ? 0 : Math.max(0, (e.kind === 'unit' ? e.def.crew || 0 : e.def.post ? 1 : 0) - this.crewOf(e).length); }
-    canEnter(u, e) { return e.owner === u.owner && !u.def.crew && u.post !== e.id && this.room(e) > 0; }
-    // Vagón bez plné posádky nikam nejede.
+    canEnter(u, e) { return e.owner === u.owner && !u.def.crew && (!e.def.soldiers || (!u.def.worker && !!u.def.attack)) && u.post !== e.id && this.room(e) > 0; }
+    // Vagón bez plné posádky nikam nejede a kanon ani nestřílí.
     manned(u) { return !u.def.crew || !this.room(u); }
     // Kolik zranění ze střely projde: v okolí vlastního vagónu jen část. Víc vagónů se nesčítá.
     cover(t) {
@@ -387,7 +387,7 @@
     moveCrews() {
       for (const u of this.units) {
         const w = u.post && this.byId.get(u.post);
-        if (w && w.kind === 'unit') { u.x = w.x; u.y = w.y; u.face = w.face; u.act = w.act; }
+        if (w && w.kind === 'unit') { u.x = w.x; u.y = w.y; u.face = w.face; u.act = w.act === 'walk' ? 'walk' : 'stand'; }
       }
     }
 
@@ -513,7 +513,7 @@
       if (this.dist(u, t) <= reach) {
         u.path = null;
         this.lookAt(u, t);
-        if (u.act !== 'attack') { u.act = 'attack'; u.actT = 0; }
+        if (u.act !== 'attack') { u.act = 'attack'; u.actT = 0; if (u.def.aim) u.cd = Math.max(u.cd, u.def.aim); }
         if (u.cd <= 0) { u.cd = u.def.reload; u.actT = 0; u.strikes = (u.strikes || 0) + 1; this.strike(u, t); }
         return;
       }
@@ -535,12 +535,12 @@
 
     strike(a, t) {
       const def = a.def;
-      const dmg = t.kind === 'building' ? def.attack * (def.siege || 1) : Math.max(1, def.attack - t.def.armor);
+      const dmg = t.kind === 'building' ? def.attack * ((t.def.barrier && def.breach) || def.siege || 1) : Math.max(1, def.attack - t.def.armor);
       if (def.range) {
         const s = this.center(a), c = this.center(t);
         this.projectiles.push({
           x: s.x, y: s.y, z: a.kind === 'building' ? 90 : 18, tx: c.x, ty: c.y, target: t.id, tz: t.kind === 'building' ? 30 : 12,
-          t: 0, dur: Math.max(0.12, Math.hypot(c.x - s.x, c.y - s.y) / (def.shot === 'bullet' ? 22 : 10)), dmg, by: a.id, owner: a.owner, shot: def.shot || 'arrow',
+          t: 0, dur: Math.max(0.12, Math.hypot(c.x - s.x, c.y - s.y) / ({ bullet: 22, ball: 16 }[def.shot] || 10)), dmg, by: a.id, owner: a.owner, shot: def.shot || 'arrow',
         });
       } else this.damage(t, dmg, a);
     }

@@ -5,6 +5,7 @@
   const UNIT = Object.keys(VV.UNITS), BUILDING = Object.keys(VV.BUILDINGS), RES = Object.keys(VV.RES), SKILL = Object.keys(VV.SKILLS);
   const ACT = ['stand', 'walk', 'attack', 'work', 'build'];
   const ORDER = ['idle', 'move', 'amove', 'attack', 'gather', 'build', 'enter', 'guard'];
+  const SHOT = ['arrow', 'bullet', 'ball'];
   const r2 = (v) => Math.round(v * 100) / 100;
   const r3 = (v) => Math.round(v * 1000) / 1000;
 
@@ -49,7 +50,7 @@
       };
       for (const r of g.resources) { const n = Math.ceil(r.amount), s = String(n); if (this.sent.get(r.id) !== s) { this.sent.set(r.id, s); msg.r.push([r.id, n]); } }
       for (const id of this.sent.keys()) if (!g.byId.has(id)) { this.sent.delete(id); msg.gone.push(id); }
-      for (const s of g.projectiles) if (!s.sent) { s.sent = true; msg.shots.push([r2(s.x), r2(s.y), s.z, r2(s.tx), r2(s.ty), s.tz, s.target, r3(s.dur), s.shot === 'bullet' ? 1 : 0]); }
+      for (const s of g.projectiles) if (!s.sent) { s.sent = true; msg.shots.push([r2(s.x), r2(s.y), s.z, r2(s.tx), r2(s.ty), s.tz, s.target, r3(s.dur), SHOT.indexOf(s.shot)]); }
       return msg;
     }
   }
@@ -114,7 +115,7 @@
       for (const r of m.b) this.applyBuilding(r);
       for (const r of m.u) this.applyUnit(r);
       for (const [id, n] of m.r) { const r = this.byId.get(id); if (r) r.amount = n; }
-      for (const [x, y, z, tx, ty, tz, target, dur, shot] of m.shots) this.projectiles.push({ x, y, z, tx, ty, tz, target, dur, t: 0, shot: shot ? 'bullet' : 'arrow' });
+      for (const [x, y, z, tx, ty, tz, target, dur, shot] of m.shots) this.projectiles.push({ x, y, z, tx, ty, tz, target, dur, t: 0, shot: SHOT[shot] });
       if (m.winner !== null && this.winner === null) { this.winner = m.winner; this.events.push({ type: 'end', winner: m.winner }); }
     }
 

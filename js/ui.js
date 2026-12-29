@@ -137,7 +137,8 @@
       if (us.length) {
         const ok = hit && (!us.includes(hit) || us.some((u) => this.game.canEnter(u, hit))) && (!attack || (hit.owner !== undefined && hit.owner !== this.me));
         if (ok && hit.owner === this.me && hit.kind === 'building' && this.game.crew(hit) && hit.hp >= hit.maxHp) this.toast('Na věži už někdo hlídá.');
-        const idle = us.find((u) => !this.game.manned(u)); if (idle && us.length === 1) { this.toast(`${idle.def.name} potřebuje posádku. Označ ${idle.def.crew} vojáky nebo vesničany a klikni na něj pravým tlačítkem.`, true); return; }
+        if (hit && hit.owner === this.me && hit.def.soldiers && this.game.room(hit) && !us.includes(hit) && us.every((u) => u.def.worker)) { this.toast(`${hit.def.name} obslouží jen vojáci.`, true); return; }
+        const idle = us.find((u) => !this.game.manned(u)); if (idle && us.length === 1) { this.toast(`${idle.def.name} potřebuje posádku. Označ ${idle.def.crew} vojáky${idle.def.soldiers ? '' : ' nebo vesničany'} a klikni na něj pravým tlačítkem.`, true); return; }
         if (ok) { this.order({ type: 'target', units: us.map((u) => u.id), target: hit.id }); const c = this.game.center(hit); this.marker(hit.kind === 'resource' ? { x: hit.x + 0.5, y: hit.y + 0.5 } : c, hit.owner !== undefined && hit.owner !== this.me ? '#ff5a48' : '#ffe28a'); } else { this.order({ type: 'move', units: us.map((u) => u.id), x: t.x, y: t.y, attack }); this.marker(t, attack ? '#ff5a48' : '#7dff6a'); }
       } else if (b && b.kind === 'building' && b.owner === this.me && b.def.trains.length) {
         this.order({ type: 'rally', id: b.id, x: t.x, y: t.y, target: hit && hit.kind === 'resource' ? hit.id : 0 }); this.marker(t, '#ffffff');
@@ -255,7 +256,7 @@
       else if (us.length) {
         if (us.some((u) => !u.def.worker && u.def.attack)) acts.push({ label: 'Útočný pochod', key: 'A', glyph: '⚔', desc: 'Vojáci půjdou na místo a cestou zaútočí na vše nepřátelské.', run: () => { this.attackMode = true; this.dirty = true; } });
         acts.push({ label: 'Zastavit', key: 'S', glyph: '■', desc: 'Jednotky nechají práce a zůstanou stát.', run: () => this.order({ type: 'stop', units: us.map((u) => u.id) }) });
-        if (us.length === 1 && g.crewOf(us[0]).length) acts.push({ label: 'Uvolnit posádku', key: 'Q', glyph: '↓', desc: 'Posádka od vagónu odejde. Vagón zůstane stát a dál kryje okolí.', run: () => { this.order({ type: 'leave', id: us[0].id }); this.dirty = true; } });
+        if (us.length === 1 && g.crewOf(us[0]).length) acts.push({ label: 'Uvolnit posádku', key: 'Q', glyph: '↓', desc: us[0].def.cover ? 'Posádka od vagónu odejde. Vagón zůstane stát a dál kryje okolí.' : 'Obsluha od kanonu odejde. Kanon zůstane stát a přestane střílet.', run: () => { this.order({ type: 'leave', id: us[0].id }); this.dirty = true; } });
       } else if (b && b.kind === 'building' && b.owner === this.me && b.progress >= 1) {
         const trains = VV.trainsIn(p.country, b.type);
         trains.forEach((type, i) => {
@@ -299,7 +300,7 @@
           + `<div class="hp"><i style="width:${Math.round((e.hp / e.maxHp) * 100)}%"></i><b>${Math.ceil(e.hp)} / ${e.maxHp}</b></div>`;
         if (e.kind === 'unit') {
           h += `<p>${d.attack ? `Útok ${d.attack} · ` : ''}Zbroj ${d.armor}${d.range ? ` · Dostřel ${String(d.range).replace('.', ',')}` : ''}</p>`;
-          if (d.crew && mine) { const n = g.crewOf(e).length; h += `<p>Posádka ${n} z ${d.crew}. ${n < d.crew ? 'Pošli k němu vojáky nebo vesničany, jinak nepojede.' : 'Kryje okolí před střelbou.'}</p>`; } else if (mine && g.cover(e) < 1) h += '<p>Před střelbou ho kryje vagón.</p>';
+          if (d.crew && mine) { const n = g.crewOf(e).length; h += `<p>Posádka ${n} z ${d.crew}. ${n < d.crew ? d.soldiers ? 'Pošli k němu vojáky, jinak nepojede ani nevystřelí.' : 'Pošli k němu vojáky nebo vesničany, jinak nepojede.' : d.cover ? 'Kryje okolí před střelbou.' : 'Je připravený střílet.'}</p>`; } else if (mine && g.cover(e) < 1) h += '<p>Před střelbou ho kryje vagón.</p>';
           if (mine && e.carry && e.carry.n >= 1) h += `<p>Nese <i class="${RES_ICON[e.carry.res]}"></i> ${Math.floor(e.carry.n)}</p>`;
         } else if (e.progress < 1) h += mine && !e.progress ? '<p>Staveniště čeká. Označ vesničany a pošli je sem.</p>' : `<p>Staví se: ${Math.floor(e.progress * 100)} %</p>`;
         else if (mine && e.queue.length) h += `<div class="queue">${e.queue.map((q, i) => `<button data-cancel="${i}" title="Zrušit: ${VV.UNITS[q.type].name}"><canvas width="72" height="72" data-pic="u|${q.type}|${c}"></canvas></button>`).join('')}</div><div class="bar"><i style="width:${Math.round(e.queue[0].t * 50) * 2}%"></i></div>`;

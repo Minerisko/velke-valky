@@ -227,3 +227,13 @@ test('kasárna 2. úrovně, vagón, jeho posádku i krytí vidí oba hráči ste
   host.order(0, { type: 'leave', id: w.id }); run(1); assert.equal(guest.crewOf(w).length, 2); // soupeř posádku nevyžene
   guest.order(1, { type: 'leave', id: w.id }); run(1); same(host, guest); assert.equal(guest.crewOf(w).length, 0);
 });
+
+test('kanon, jeho obsluhu a střely vidí oba hráči stejně', () => {
+  const { host, guest, run } = pair(5, ['cz', 'fr']), t = host.buildings[1], k = host.addUnit('kanon', 1, t.x - 2, t.y - 2);
+  const men = [0, 1].map((i) => { const u = host.addUnit('pesak', 1, k.x, k.y); host.setOrder(u, { type: 'guard' }); u.post = k.id; return u; });
+  const foe = host.addUnit('pesak', 0, k.x - 7, k.y); foe.hp = 500; host.setOrder(foe, { type: 'guard' });
+  const shots = new Set(); run(1); const g = guest.byId.get(k.id);
+  guest.order(1, { type: 'target', units: [k.id], target: foe.id });
+  run(8, () => { same(host, guest); for (const s of guest.projectiles) shots.add(s.shot); });
+  assert.ok(shots.has('ball')); assert.ok(g.strikes >= 1 && men.every((u) => guest.byId.get(u.id).post === k.id));
+});

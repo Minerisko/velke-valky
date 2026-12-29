@@ -464,3 +464,49 @@ test('vagón neútočí ani s ostrými zbraněmi a nejezdí lesem', () => {
   for (let i = 0; i < 1200; i++) { f.tick(0.05); assert.notEqual(f.ground(v.x, v.y), VV.FOREST); }
   assert.ok(Math.hypot(v.x - 50.5, v.y - 40.5) < 1, `${v.x} ${v.y}`);
 });
+
+// Louka s kanonem a jeho obsluhou
+function battery() {
+  const { g, w } = camp(['fr', 'cz']); g.demolish(w);
+  const k = g.addUnit('kanon', 0, 36.5, 36.5), men = [0, 1].map((i) => g.addUnit('pesak', 0, 35, 36 + i));
+  return { g, k, men };
+}
+
+test('kanon odemkne Francii druhá úroveň kasáren, nikdo jiný ho nemá', () => {
+  for (const c of Object.keys(VV.COUNTRIES)) {
+    const g = make(5, [c, c === 'fr' ? 'cz' : 'fr']), b = near(g, 'barracks'); for (const k in g.players[0].res) g.players[0].res[k] = 1000;
+    assert.match(g.train(b, 'kanon').error, c === 'fr' ? /2\. úroveň/ : /nejde/); b.level = 2;
+    if (c !== 'fr') { assert.match(g.train(b, 'kanon').error, /nejde/); continue; }
+    assert.ok(!g.train(b, 'kanon').error); run(g, 31); assert.equal(mine(g, 'kanon').length, 1);
+  }
+  assert.deepEqual(VV.UNITS.kusnik.cost, { food: 30, gold: 40 });
+});
+
+test('kanon obslouží jen dva vojáci, bez nich nejede ani nestřílí', () => {
+  const { g, k, men } = battery(), peasant = g.addUnit('vesnican', 0, 35, 35), foe = g.addUnit('vesnican', 1, 44, 36.5);
+  foe.hp = foe.maxHp = 1000; g.setOrder(foe, { type: 'guard' });
+  assert.ok(!g.canEnter(peasant, k)); g.command([peasant, men[0]], k); run(g, 5);
+  assert.deepEqual(g.crewOf(k), [men[0]]);
+  g.attack(k, foe); run(g, 6); assert.deepEqual([k.x, foe.hp], [36.5, 1000]);
+  g.command([men[1]], k); run(g, 5); assert.equal(g.crewOf(k).length, 2);
+  g.leave(k); foe.hp = 1000; run(g, 6); assert.equal(foe.hp, 1000);
+});
+
+test('kanon střílí na 9 políček, jednou za 5 sekund a za 40', () => {
+  const { g, k, men } = battery(), foe = g.addUnit('vesnican', 1, 46.5, 36.5);
+  foe.hp = foe.maxHp = 1000; g.setOrder(foe, { type: 'guard' });
+  for (const u of men) { g.setOrder(u, { type: 'guard' }); u.post = k.id; }
+  g.attack(k, foe); const hits = []; let hp = 1000;
+  for (let i = 0; i < 500; i++) { g.tick(0.05); if (foe.hp < hp) { hits.push(g.time); assert.equal(hp - foe.hp, 40); hp = foe.hp; } }
+  assert.ok(hits.length >= 4, String(hits)); for (let i = 1; i < hits.length; i++) assert.ok(Math.abs(hits[i] - hits[i - 1] - 5) < 0.11, String(hits));
+  assert.ok(g.dist(k, foe) <= 9 && g.dist(k, foe) > 7.9, String(g.dist(k, foe)));
+  assert.ok(men.every((u) => u.act === 'stand' && u.x === k.x));
+});
+
+test('kanon boří hradby dvakrát účinněji než jiné budovy a prorazí si cestu', () => {
+  const shot = (type) => { const { g, k, men } = battery(), b = g.addBuilding(type, 1, 42, 36, true); for (const u of men) { g.setOrder(u, { type: 'guard' }); u.post = k.id; } g.attack(k, b); run(g, 2); return b.maxHp - b.hp; };
+  assert.deepEqual([shot('house'), shot('wall'), shot('gate')], [100, 200, 200]);
+  const g = walled(), k = g.addUnit('kanon', 0, 35.5, 50.5); for (let i = 0; i < 2; i++) { const u = g.addUnit('pesak', 0, 35, 50); g.setOrder(u, { type: 'guard' }); u.post = k.id; }
+  g.move([k], 35.5, 24.5, true); run(g, 90);
+  assert.ok(k.y < 36, String(k.y)); assert.ok(g.buildings.filter((b) => b.type === 'wall').length < 72);
+});
