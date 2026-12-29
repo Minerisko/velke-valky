@@ -28,7 +28,7 @@
     unit(u) {
       const o = u.order;
       return [u.id, UNIT.indexOf(u.type), u.owner, r2(u.x), r2(u.y), r2(u.hp), r2(u.face), ACT.indexOf(u.act), u.strikes || 0,
-        ORDER.indexOf(o.type), o.type === 'gather' ? RES.indexOf(o.res) : -1, u.carry ? RES.indexOf(u.carry.res) : -1, u.carry ? Math.floor(u.carry.n) : 0, u.post || 0, goods(u.load)];
+        ORDER.indexOf(o.type), o.type === 'gather' ? RES.indexOf(o.res) : -1, u.carry ? RES.indexOf(u.carry.res) : -1, u.carry ? Math.floor(u.carry.n) : 0, u.post || 0, goods(u.load), u.camp || 0];
     }
     building(b) {
       const mine = b.owner === this.to;
@@ -135,7 +135,7 @@
       e.hp = hp;
     }
 
-    applyUnit([id, type, owner, x, y, hp, face, act, strikes, order, res, carry, n, post, load]) {
+    applyUnit([id, type, owner, x, y, hp, face, act, strikes, order, res, carry, n, post, load, camp]) {
       let u = this.byId.get(id);
       if (!u) { this.nextId = id; u = this.addUnit(UNIT[type], owner, x, y); }
       u.x = x; u.y = y; u.face = face;
@@ -145,7 +145,7 @@
       u.strikes = strikes;
       u.order = { type: ORDER[order], res: RES[res] };
       u.carry = carry < 0 ? null : { res: RES[carry], n };
-      if (load) u.load = unpackGoods(load);
+      if (load) { u.load = unpackGoods(load); u.camp = camp; }
     }
 
     applyBuilding([id, type, owner, x, y, hp, progress, queue, rally, level, up, store]) {

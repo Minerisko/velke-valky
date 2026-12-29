@@ -531,14 +531,16 @@ function outpost() {
 }
 
 test('suroviny odnesené do kempu jdou utrácet, až je vůz doveze do centra', () => {
-  const { g, camp, res } = outpost(), u = g.addUnit('vesnican', 0, camp.x + 3, camp.y - 1), before = res.gold;
+  const { g, camp, town, res } = outpost(), u = g.addUnit('vesnican', 0, camp.x + 3, camp.y - 1), before = res.gold;
   g.gather(u, g.resources[0]);
   run(g, 60);
   assert.ok(camp.store.gold >= 20 && res.gold === before, `v kempu ${camp.store.gold}, doma ${res.gold}`);
   res.wood = 500; g.addBuilding('house', 0, camp.x - 6, camp.y + 8, true);
-  assert.equal(g.train(camp, 'vuz').error, undefined);
-  run(g, 60);
+  assert.ok(g.train(camp, 'vuz').error, 'v kempu se vůz nekupuje');
+  assert.equal(g.train(town, 'vuz').error, undefined);
+  run(g, 15);
   const cart = mine(g, 'vuz')[0];
+  g.command([cart], camp); run(g, 60);
   assert.equal(cart.order.type, 'haul');
   assert.ok(res.gold >= before + 20, `doma ${res.gold}`);
   assert.ok(Math.abs(res.gold - before + camp.store.gold + cart.load.gold + (u.carry ? u.carry.n : 0) - (VV.RES.gold.amount - g.resources[0].amount)) < 0.01, 'nic se neztratilo');
@@ -555,7 +557,7 @@ test('vůz je rychlejší než vesničan, uveze víc a neutočí', () => {
   assert.equal(cart.order.type, 'move');
 });
 
-test('vůz s nedoloženým nákladem chvíli počká a odjede, zbylé kempy najde sám', () => {
+test('vůz s nedoloženým nákladem chvíli počká a odjede, po pádu kempu si jiný sám nevybere', () => {
   const { g, camp, res } = outpost(), cart = g.addUnit('vuz', 0, camp.x + 1, camp.y + 2.5), food = res.food;
   g.command([cart], camp); run(g, 20);
   assert.ok(g.dist(cart, camp) < 1, 'u prázdného kempu čeká');
@@ -563,10 +565,11 @@ test('vůz s nedoloženým nákladem chvíli počká a odjede, zbylé kempy najd
   assert.ok(g.dist(cart, camp) < 1);
   run(g, 14); assert.equal(res.food, food + 15);
   const other = g.addBuilding('camp', 0, camp.x, camp.y + 8, true); other.store.food = 60;
+  cart.load.gold = 5; const gold = res.gold;
   g.demolish(camp); run(g, 40);
+  assert.equal(cart.order.type, 'idle'); assert.equal(res.gold, gold + 5); assert.equal(res.food, food + 15);
+  g.command([cart], other); run(g, 40);
   assert.equal(res.food, food + 75);
-  g.demolish(other); run(g, 5);
-  assert.equal(cart.order.type, 'idle');
 });
 
 test('vesničan odnese náklad tam, kam ho hráč pošle, jinak do nejbližší budovy', () => {
@@ -615,23 +618,14 @@ test('každá budova je v nabídce právě v jedné záložce', () => {
   assert.ok(VV.BUILD_TABS.every((t) => t.list.length <= 7), 'na budovy v záložce je jen 7 kláves');
 });
 
-test('vůz se kupuje i v městském centru a sám si najde kemp', () => {
-  const { g, camp, town, res } = outpost(); res.wood = 500; g.addBuilding('house', 0, camp.x - 6, camp.y + 8, true); camp.store.gold = 60;
-  const gold = res.gold;
-  assert.equal(g.train(town, 'vuz').error, undefined); assert.equal(res.wood, 420);
-  run(g, 60);
-  assert.equal(mine(g, 'vuz')[0].order.type, 'haul'); assert.equal(res.gold, gold + 60);
-  // Další kemp bez vozu má přednost před bližším, který už vůz má.
-  const far = g.addBuilding('camp', 0, camp.x + 10, camp.y + 6, true);
-  g.train(town, 'vuz'); run(g, 15);
-  assert.equal(mine(g, 'vuz')[1].camp, far.id);
-});
-
-test('vůz koupený bez kempu počká a začne vozit, jakmile kemp stojí', () => {
-  const { g, camp, town, res } = outpost(); g.demolish(camp); res.wood = 500; g.addBuilding('house', 0, camp.x - 6, camp.y + 8, true);
-  g.train(town, 'vuz'); run(g, 16);
-  const cart = mine(g, 'vuz')[0]; assert.equal(cart.order.type, 'idle');
-  const site = g.addBuilding('camp', 0, camp.x, camp.y), u = g.addUnit('vesnican', 0, camp.x - 1, camp.y); g.build(u, site);
-  run(g, 20);
-  assert.equal(site.progress, 1); assert.equal(cart.order.type, 'haul'); assert.equal(cart.order.target, site.id);
+test('koupený vůz stojí, dokud mu hráč nepřidělí kemp, a pak vozí jen z něj', () => {
+  const { g, camp, town, res } = outpost(); res.wood = 500; g.addBuilding('house', 0, camp.x - 6, camp.y + 8, true);
+  camp.store.gold = 60; const other = g.addBuilding('camp', 0, camp.x, camp.y + 6, true), gold = res.gold; other.store.gold = 60;
+  g.train(town, 'vuz'); run(g, 30);
+  const cart = mine(g, 'vuz')[0]; assert.equal(cart.order.type, 'idle'); assert.equal(res.gold, gold);
+  g.command([cart], other); run(g, 60);
+  assert.equal(cart.camp, other.id); assert.equal(res.gold, gold + 60); assert.equal(camp.store.gold, 60);
+  // Kemp jde přidělit i předem, shromaždištěm městského centra.
+  town.rally = { x: camp.x + 1, y: camp.y + 1, target: camp.id }; g.train(town, 'vuz'); run(g, 15);
+  assert.equal(mine(g, 'vuz')[1].camp, camp.id);
 });

@@ -74,7 +74,7 @@
     // store = odložené suroviny tu zůstanou ležet, utrácet jdou, až je vůz doveze do městského centra
     camp: {
       name: 'Kemp', size: 2, hp: 500, time: 16, pop: 0, vision: 5,
-      cost: { wood: 60 }, trains: ['vuz'], dropoff: true, store: true,
+      cost: { wood: 60 }, trains: [], dropoff: true, store: true,
       desc: 'Vesničané sem odnášejí suroviny, když je blíž než městské centrum. Utrácet je můžeš, až je odveze vůz s oslem. Kdo kemp dobyje, získá 30 % surovin, které v něm leží.',
     },
     // post = dohled, když na věži někdo stojí; prázdná vidí jen kolem sebe
@@ -126,7 +126,7 @@
     vuz: {
       name: 'Vůz s oslem', hp: 80, attack: 0, armor: 0, range: 0, reload: 1, speed: 2.5,
       vision: 5, time: 14, cost: { wood: 80 }, siege: 0, hauler: 60,
-      desc: 'Sám vozí suroviny z kempu do městského centra. Je rychlejší než vesničan a uveze 60 surovin. Bez kempu nemá co vozit. Lesem neprojede. Kdo ho zničí, získá 65 % nákladu.',
+      desc: 'Vozí suroviny z kempu do městského centra. Kemp mu přiděl pravým tlačítkem. Je rychlejší než vesničan a uveze 60 surovin. Lesem neprojede. Kdo ho zničí, získá 65 % nákladu.',
     },
     pesak: {
       name: 'Pěšák', hp: 55, attack: 7, armor: 1, range: 0, reload: 1.3, speed: 1.9,

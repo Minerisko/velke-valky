@@ -268,7 +268,7 @@
     returnCargo(u, drop) {
       if (u.carry) this.setOrder(u, { type: 'gather', target: 0, res: u.carry.res, x: u.x, y: u.y, state: 'return', once: true, drop: drop ? drop.id : 0 });
     }
-    // Vůz: do kempu jede nakládat, do městského centra vyložit. Potom jezdí mezi nimi sám.
+    // Vůz: do kempu jede nakládat, do městského centra vyložit. Kemp mu přidělí hráč (camp), potom mezi nimi jezdí sám.
     haul(u, b) {
       this.setOrder(u, b.def.store ? { type: 'haul', target: b.id, state: 'load', wait: 0 } : { type: 'haul', target: u.camp || 0, drop: b.id, state: 'unload', wait: 0 });
       if (b.def.store) u.camp = b.id;
@@ -660,21 +660,16 @@
       this.follow(u, dt);
     }
 
-    // Kemp pro nový vůz: nejbližší, který ještě žádný vůz nemá, jinak prostě nejbližší.
-    campFor(u) {
-      const mine = (b) => b.owner === u.owner && b.def.store && b.progress >= 1, free = (b) => !this.units.some((c) => c.owner === u.owner && c.order.type === 'haul' && c.camp === b.id);
-      return this.nearest(this.buildings, u, (b) => mine(b) && free(b)) || this.nearest(this.buildings, u, mine);
-    }
     updateHaul(u, o, dt) {
       const ready = (b, store) => !!b && b.owner === u.owner && b.def.dropoff && !!b.def.store === store && b.progress >= 1;
-      const pick = (id, store) => { const b = this.byId.get(id); return ready(b, store) ? b : this.nearest(this.buildings, u, (x) => ready(x, store)); };
+      const pick = (id, store) => { const b = this.byId.get(id); return ready(b, store) ? b : store ? null : this.nearest(this.buildings, u, (x) => ready(x, store)); };
       const loading = o.state === 'load', b = pick(loading ? o.target : o.drop, loading);
       if (!b) {
-        // Kemp je pryč: co veze, to ještě doručí.
+        // Bez přiděleného kempu (nebo když padl) doručí, co veze, a zastaví. Jiný kemp si sám nevybírá.
         if (loading && VV.total(u.load) >= 1) { o.state = 'unload'; u.path = null; } else this.stop(u);
         return;
       }
-      if (loading ? o.target !== b.id : o.drop !== b.id) { if (loading) o.target = u.camp = b.id; else o.drop = b.id; u.path = null; }
+      if (!loading && o.drop !== b.id) { o.drop = b.id; u.path = null; }
       if (this.dist(u, b) > REACH) {
         if (!u.path && !this.goTo(u, this.rect(b), 0.75) && !u.path.length) { this.stop(u); return; }
         this.follow(u, dt);
@@ -722,8 +717,6 @@
           b.progress = 1;
           this.players[b.owner].stats.built++;
           this.events.push({ type: 'built', owner: b.owner, building: b });
-          // Vozy koupené dřív, než stál nějaký kemp, se dají do práce.
-          if (b.def.store) for (const c of this.units) if (c.owner === b.owner && c.def.hauler && c.order.type === 'idle' && !this.byId.has(c.camp)) this.haul(c, b);
         }
       } else {
         const wood = this.players[u.owner].res;
@@ -784,11 +777,10 @@
       const best = this.freeSpot(b, b.rally || { x: b.x + b.w + 1, y: b.y + b.w + 1 }) || this.center(b);
       const u = this.addUnit(type, b.owner, best.x, best.y);
       this.players[b.owner].stats.trained++;
-      const camp = u.def.hauler && (b.def.store ? b : this.campFor(u));
-      if (camp) this.haul(u, camp);
-      else if (b.rally) {
+      if (b.rally) {
         const t = b.rally.target && this.byId.get(b.rally.target);
         if (t && t.kind === 'resource' && u.def.worker) this.gather(u, t);
+        else if (t && t.def && t.def.store && t.owner === u.owner && t.progress >= 1 && u.def.hauler) this.haul(u, t);
         else this.move([u], b.rally.x, b.rally.y);
       }
       return u;
