@@ -430,6 +430,7 @@
       for (const e of sel) {
         if (!this.shown(e)) continue;
         if (e.kind === 'unit') { const p = this.upos(e), color = e.owner === this.me ? '#ffffff' : foe; this.ringB.add(place(p.x, (e.post ? VV.DECK : 0) + 0.03, p.y, 0, e.def.crew ? 0.68 : e.def.hauler ? 0.56 : e.def.mounted && !e.post ? 0.44 : 0.29), C.set(color));
+          const camp = e.owner === this.me && e.camp && this.game.byId.get(e.camp); if (camp) line(p.x, p.y, camp.x + camp.w / 2, camp.y + camp.w / 2, '#ffe28a', 0.34); // přidělený kemp
           if (e.def.cover) for (let i = 0, n = 48, r = e.def.cover.range; i < n; i++) { const a = (i / n) * Math.PI * 2; this.dashB.add(place(p.x + Math.cos(a) * r, 0.04, p.y + Math.sin(a) * r, -a - Math.PI / 2, 1.5, 1, 1.4), C.set(e.owner === this.me ? '#ffd45e' : foe)); } // okruh, ve kterém vagón kryje
           continue;
         }

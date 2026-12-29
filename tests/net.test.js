@@ -243,7 +243,9 @@ test('kanon, jeho obsluhu a střely vidí oba hráči stejně', () => {
 test('kemp, vůz, jeho náklad i kořist vidí oba hráči stejně', () => {
   const { host, guest, run } = pair(), town = host.buildings[1], spot = new VV.AI(host, 1).findSpot('camp', host.center(town));
   const camp = host.addBuilding('camp', 1, spot.x, spot.y, true); camp.store.gold = 100; host.players[1].res.wood = 500;
-  run(0.2); assert.equal(guest.order(1, { type: 'train', id: camp.id, unit: 'vuz' }).error, undefined);
+  run(0.2); assert.equal(guest.order(1, { type: 'train', id: town.id, unit: 'vuz' }).error, undefined);
+  run(16); const bought = guest.units.find((u) => u.load); assert.equal(bought.order.type, 'idle');
+  guest.order(1, { type: 'target', units: [bought.id], target: camp.id }); run(0.2); assert.equal(guest.byId.get(bought.id).camp, camp.id);
   const goods = () => { for (const e of [...host.units, ...host.buildings]) { const a = e.load || e.store, q = guest.byId.get(e.id), b = q.load || q.store; assert.equal(!!a, !!b); for (const k in a) assert.ok(Math.abs(a[k] - b[k]) < 0.02); } };
   let full = false;
   for (let i = 0; i < 40; i++) { run(1); same(host, guest); goods(); full = full || guest.units.some((u) => u.load && u.load.gold === 60); }

@@ -75,11 +75,12 @@
     }
     // Každý kemp potřebuje svůj vůz, jinak by v něm suroviny zůstaly ležet. Když se hromadí, přidá další.
     carts(mine) {
-      const g = this.game, carts = g.units.filter((u) => u.owner === this.id && u.def.hauler);
+      const g = this.game, carts = g.units.filter((u) => u.owner === this.id && u.def.hauler), town = mine.find((b) => b.type === 'town' && b.progress >= 1);
+      if (!town || town.queue.some((q) => VV.UNITS[q.type].hauler)) return;
       for (const camp of mine) {
-        if (!camp.def.store || camp.progress < 1 || camp.queue.length || carts.filter((u) => u.order.type === 'haul' && u.order.target === camp.id).length >= Math.min(3, 1 + Math.floor(VV.total(camp.store) / 150))) continue;
+        if (!camp.def.store || camp.progress < 1 || carts.filter((u) => u.order.type === 'haul' && u.order.target === camp.id).length >= Math.min(3, 1 + Math.floor(VV.total(camp.store) / 150))) continue;
         const idle = carts.find((u) => u.order.type === 'idle');
-        if (idle) g.haul(idle, camp); else g.train(camp, 'vuz');
+        if (idle) g.haul(idle, camp); else { g.train(town, 'vuz'); return; }
       }
     }
 
