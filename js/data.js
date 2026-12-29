@@ -55,9 +55,9 @@
   VV.BUILDINGS = {
     town: {
       name: 'Městské centrum', size: 4, hp: 2000, time: 80, pop: 5, vision: 9,
-      cost: { wood: 275, gold: 100 }, trains: ['vesnican'], dropoff: true,
+      cost: { wood: 275, gold: 100 }, trains: ['vesnican', 'vuz'], dropoff: true,
       attack: 6, range: 6, reload: 1.6,
-      desc: 'Cvičí vesničany, odnášejí se sem suroviny a střílí na nepřátele. Kdo o něj přijde, prohrál.',
+      desc: 'Cvičí vesničany a vozy s oslem, odnášejí se sem suroviny a střílí na nepřátele. Kdo o něj přijde, prohrál.',
       upgrade: { name: 'Vylepšit na 2. úroveň', time: 45, cost: { food: 300, wood: 200, gold: 150 }, desc: 'Odemkne stavbu odstřelovací věže.', done: 'Můžeš stavět odstřelovací věže.' },
     },
     house: {
@@ -126,7 +126,7 @@
     vuz: {
       name: 'Vůz s oslem', hp: 80, attack: 0, armor: 0, range: 0, reload: 1, speed: 2.5,
       vision: 5, time: 14, cost: { wood: 80 }, siege: 0, hauler: 60,
-      desc: 'Sám vozí suroviny z kempu do městského centra. Je rychlejší než vesničan a uveze 60 surovin. Lesem neprojede. Kdo ho zničí, získá 65 % nákladu.',
+      desc: 'Sám vozí suroviny z kempu do městského centra. Je rychlejší než vesničan a uveze 60 surovin. Bez kempu nemá co vozit. Lesem neprojede. Kdo ho zničí, získá 65 % nákladu.',
     },
     pesak: {
       name: 'Pěšák', hp: 55, attack: 7, armor: 1, range: 0, reload: 1.3, speed: 1.9,

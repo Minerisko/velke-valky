@@ -614,3 +614,24 @@ test('každá budova je v nabídce právě v jedné záložce', () => {
   assert.deepEqual([...listed].sort(), Object.keys(VV.BUILDINGS).sort());
   assert.ok(VV.BUILD_TABS.every((t) => t.list.length <= 7), 'na budovy v záložce je jen 7 kláves');
 });
+
+test('vůz se kupuje i v městském centru a sám si najde kemp', () => {
+  const { g, camp, town, res } = outpost(); res.wood = 500; g.addBuilding('house', 0, camp.x - 6, camp.y + 8, true); camp.store.gold = 60;
+  const gold = res.gold;
+  assert.equal(g.train(town, 'vuz').error, undefined); assert.equal(res.wood, 420);
+  run(g, 60);
+  assert.equal(mine(g, 'vuz')[0].order.type, 'haul'); assert.equal(res.gold, gold + 60);
+  // Další kemp bez vozu má přednost před bližším, který už vůz má.
+  const far = g.addBuilding('camp', 0, camp.x + 10, camp.y + 6, true);
+  g.train(town, 'vuz'); run(g, 15);
+  assert.equal(mine(g, 'vuz')[1].camp, far.id);
+});
+
+test('vůz koupený bez kempu počká a začne vozit, jakmile kemp stojí', () => {
+  const { g, camp, town, res } = outpost(); g.demolish(camp); res.wood = 500; g.addBuilding('house', 0, camp.x - 6, camp.y + 8, true);
+  g.train(town, 'vuz'); run(g, 16);
+  const cart = mine(g, 'vuz')[0]; assert.equal(cart.order.type, 'idle');
+  const site = g.addBuilding('camp', 0, camp.x, camp.y), u = g.addUnit('vesnican', 0, camp.x - 1, camp.y); g.build(u, site);
+  run(g, 20);
+  assert.equal(site.progress, 1); assert.equal(cart.order.type, 'haul'); assert.equal(cart.order.target, site.id);
+});

@@ -660,6 +660,11 @@
       this.follow(u, dt);
     }
 
+    // Kemp pro nový vůz: nejbližší, který ještě žádný vůz nemá, jinak prostě nejbližší.
+    campFor(u) {
+      const mine = (b) => b.owner === u.owner && b.def.store && b.progress >= 1, free = (b) => !this.units.some((c) => c.owner === u.owner && c.order.type === 'haul' && c.camp === b.id);
+      return this.nearest(this.buildings, u, (b) => mine(b) && free(b)) || this.nearest(this.buildings, u, mine);
+    }
     updateHaul(u, o, dt) {
       const ready = (b, store) => !!b && b.owner === u.owner && b.def.dropoff && !!b.def.store === store && b.progress >= 1;
       const pick = (id, store) => { const b = this.byId.get(id); return ready(b, store) ? b : this.nearest(this.buildings, u, (x) => ready(x, store)); };
@@ -717,6 +722,8 @@
           b.progress = 1;
           this.players[b.owner].stats.built++;
           this.events.push({ type: 'built', owner: b.owner, building: b });
+          // Vozy koupené dřív, než stál nějaký kemp, se dají do práce.
+          if (b.def.store) for (const c of this.units) if (c.owner === b.owner && c.def.hauler && c.order.type === 'idle' && !this.byId.has(c.camp)) this.haul(c, b);
         }
       } else {
         const wood = this.players[u.owner].res;
@@ -777,7 +784,8 @@
       const best = this.freeSpot(b, b.rally || { x: b.x + b.w + 1, y: b.y + b.w + 1 }) || this.center(b);
       const u = this.addUnit(type, b.owner, best.x, best.y);
       this.players[b.owner].stats.trained++;
-      if (b.def.store) this.haul(u, b);
+      const camp = u.def.hauler && (b.def.store ? b : this.campFor(u));
+      if (camp) this.haul(u, camp);
       else if (b.rally) {
         const t = b.rally.target && this.byId.get(b.rally.target);
         if (t && t.kind === 'resource' && u.def.worker) this.gather(u, t);
