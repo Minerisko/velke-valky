@@ -66,18 +66,18 @@
     }
 
     ground(seed, soil) {
-      const C = 6, W = N / C, R = 3, n = W * R, h = new Float32Array((N * R + 3) ** 2), L = N * R + 3;
+      const C = Math.round(N / 12), R = 3, cut = (c) => Math.round((N * R * c) / C), h = new Float32Array((N * R + 3) ** 2), L = N * R + 3;
       for (let j = 0; j < L; j++) for (let i = 0; i < L; i++) h[j * L + i] = bed(VV.waterLevel((i - 1) / R, (j - 1) / R, seed));
       const at = (i, j) => h[(j + 1) * L + i + 1];
       for (let cj = 0; cj < C; cj++) for (let ci = 0; ci < C; ci++) {
-        const pos = [], nor = [], idx = [];
-        for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
-          const a = ci * n + i, b = cj * n + j, dx = (at(a - 1, b) - at(a + 1, b)) * R * 0.5, dz = (at(a, b - 1) - at(a, b + 1)) * R * 0.5, l = Math.hypot(dx, 1, dz);
+        const pos = [], nor = [], idx = [], x0 = cut(ci), z0 = cut(cj), n = cut(ci + 1) - x0, m = cut(cj + 1) - z0; // díly nemusí být stejně velké
+        for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) {
+          const a = x0 + i, b = z0 + j, dx = (at(a - 1, b) - at(a + 1, b)) * R * 0.5, dz = (at(a, b - 1) - at(a, b + 1)) * R * 0.5, l = Math.hypot(dx, 1, dz);
           pos.push(a / R, at(a, b), b / R); nor.push(dx / l, 1 / l, dz / l);
-          if (i < n && j < n) { const q = j * (n + 1) + i; idx.push(q, q + n + 1, q + 1, q + 1, q + n + 1, q + n + 2); }
+          if (i < n && j < m) { const q = j * (n + 1) + i; idx.push(q, q + n + 1, q + 1, q + 1, q + n + 1, q + n + 2); }
         }
         const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(nor), 3)); g.setIndex(idx); g.computeBoundingSphere();
-        const m = new T.Mesh(g, soil); m.receiveShadow = true; m.matrixAutoUpdate = false; this.group.add(m); this.owned.push(g);
+        const tile = new T.Mesh(g, soil); tile.receiveShadow = true; tile.matrixAutoUpdate = false; this.group.add(tile); this.owned.push(g);
       }
     }
 
@@ -103,7 +103,7 @@
     }
 
     plants(seed, p) {
-      const rnd = VV.rng(seed + 5), models = VV.natureModels(), C = 4, W = N / C, sets = new Map(), mat = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), c = new T.Color();
+      const rnd = VV.rng(seed + 5), models = VV.natureModels(), C = Math.round(N / 18), W = N / C, sets = new Map(), mat = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), c = new T.Color();
       const put = (key, geo, m, x, z, s, color) => { let l = sets.get(key); if (!l) sets.set(key, (l = { geo, m, list: [] })); l.list.push([x, z, s, rnd() * 6.28, color]); };
       for (let i = 0; i < N * N * 2.1; i++) {
         const x = rnd() * N, z = rnd() * N, w = VV.waterLevel(x, z, seed), k = (Math.floor(z * Q) * M + Math.floor(x * Q)) * 4, r = p.data[k], g = p.data[k + 1], b = p.data[k + 2], green = g - r, kind = rnd();

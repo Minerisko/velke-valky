@@ -99,7 +99,7 @@ test('hradby zastaví všechny, brána pustí jen vlastní lidi', () => {
 
 test('hradby a brána jdou postavit až na okraj mapy a nedají se tam obejít', () => {
   const N = VV.MAP_SIZE, last = N - 1;
-  for (const [line, from, to] of [[[0, 36, last, 36], [1.5, 40.5], [2, 30]], [[36, 0, 36, last], [40.5, 1.5], [30, 2]], [[last, 36, 0, 36], [69.5, 40.5], [69, 30]], [[36, last, 36, 0], [40.5, 69.5], [30, 69]]]) {
+  for (const [line, from, to] of [[[0, 36, last, 36], [1.5, 40.5], [2, 30]], [[36, 0, 36, last], [40.5, 1.5], [30, 2]], [[last, 36, 0, 36], [N - 2.5, 40.5], [N - 3, 30]], [[36, last, 36, 0], [40.5, N - 2.5], [30, N - 3]]]) {
     const g = belt(0), p = g.players[1]; p.fog.fill(1); p.res.wood = 1000;
     assert.equal(g.placeWall(...line, 1, []).buildings.length, N);
     for (const b of g.buildings) { b.progress = 1; b.hp = b.maxHp; }
@@ -126,12 +126,13 @@ test('šikmé hradby nemají mezi rohy škvíru', () => {
 });
 
 test('útočný pochod i útok na cíl za hradbami hradby prorazí, obyčejný pochod ne', () => {
+  const N = VV.MAP_SIZE;
   for (const how of ['amove', 'attack', 'move']) {
     const g = walled(), us = squad(g, 0, 8, 34.5, 45.5), house = g.addBuilding('house', 1, 35, 20, true);
     if (how === 'attack') for (const u of us) g.attack(u, house); else g.move(us, 36, 21, how === 'amove');
     run(g, 120);
     const walls = g.buildings.filter((b) => b.type === 'wall').length;
-    if (how === 'move') { assert.equal(walls, 72); assert.ok(house.hp === house.maxHp); } else { assert.ok(walls < 72 && walls >= 69, `${how}: ${walls}`); assert.ok(house.hp <= 0, how); }
+    if (how === 'move') { assert.equal(walls, N); assert.ok(house.hp === house.maxHp); } else { assert.ok(walls < N && walls >= N - 3, `${how}: ${walls}`); assert.ok(house.hp <= 0, how); }
   }
 });
 
@@ -278,56 +279,69 @@ test('když padnou obě centra naráz, prohrává to, které spadlo dřív', () 
   assert.equal(g.events.filter((e) => e.type === 'end').length, 1);
 });
 
-test('vylepšení stojí suroviny, trvá, hlídá pořadí a platí pro celou zemi', () => {
-  const g = make(), p = g.players[0], u = mine(g)[0], soldier = g.addUnit('pesak', 0, u.x, u.y), town = g.buildings[0];
-  for (const k in p.res) p.res[k] = 1000;
-  assert.match(g.study(0, 'brneni').error, /Ostré zbraně/);
-  assert.ok(!g.study(0, 'zbrane').error);
-  assert.equal(p.res.gold, 940);
-  assert.ok(g.study(0, 'nastroje').error);
-  run(g, 29); assert.equal(soldier.def.attack, 7);
-  run(g, 2); assert.equal(soldier.def.attack, 8);
-  assert.equal(g.addUnit('pesak', 0, 5, 5).def.attack, 8);
-  assert.equal(u.def.attack, 3); assert.equal(VV.UNITS.pesak.attack, 7);
-  const rider = VV.unitType('cz', 'rider'); assert.equal(g.addUnit(rider, 0, 6, 5).def.attack, VV.UNITS[rider].attack + 1);
-  assert.equal(g.addUnit('pesak', 1, 60, 60).def.attack, 7);
-  assert.ok(g.study(0, 'zbrane').error);
-  town.hp = 1000;
-  for (const id of ['stavitele', 'zdi']) { assert.ok(!g.study(0, id).error); run(g, 41); }
-  assert.equal(town.maxHp, 2500); assert.ok(Math.abs(town.hp - 1250) < 0.01);
+test('vylepšení stojí suroviny, trvá a hlídá pořadí i zemi', () => {
+  const g = make(), p = g.players[0];
+  for (const q of g.players) for (const k in q.res) q.res[k] = 1000;
+  assert.match(g.study(0, 'zila').error, /Ostré krumpáče/);
+  assert.ok(!g.study(0, 'krumpace').error);
+  assert.deepEqual(p.res, { food: 900, wood: 950, gold: 1000 });
+  assert.ok(g.study(0, 'krumpace').error);
+  run(g, 24); assert.equal(p.skills.size, 0); run(g, 2); assert.ok(p.skills.has('krumpace'));
+  assert.ok(g.study(0, 'krumpace').error);
+  assert.ok(!g.study(0, 'zila').error); run(g, 36); assert.ok(p.skills.has('zila'));
+  for (const id in VV.SKILLS) assert.match(g.study(1, id).error, /země nemá/);
+  assert.equal(g.players[1].study, null);
 });
 
-test('každé vylepšení jde vyzkoumat a něco změní', () => {
-  for (const id in VV.SKILLS) {
-    const g = make(), p = g.players[0], s = VV.SKILLS[id], state = () => JSON.stringify([p.mods, ...Object.keys(VV.UNITS).map((t) => g.unitDef(0, t)), ...Object.keys(VV.BUILDINGS).map((t) => g.buildingDef(0, t))]);
-    for (const k in p.res) p.res[k] = 1000;
-    if (s.needs) p.skills.add(s.needs);
-    g.applySkills(p);
-    const before = state();
-    assert.ok(!g.study(0, id).error, id); run(g, s.time + 1);
-    assert.ok(p.skills.has(id)); assert.notEqual(state(), before, id);
-  }
+test('strom vylepšení má zatím jen České království a políčka navazují uvnitř země', () => {
+  for (const c in VV.COUNTRIES) assert.equal(VV.skillsOf(c).length, c === 'cz' ? 2 : 0, c);
+  for (const s of Object.values(VV.SKILLS)) { assert.ok(VV.COUNTRIES[s.country]); if (s.needs) assert.equal(VV.SKILLS[s.needs].country, s.country); }
 });
 
 test('zrušené zkoumání vrátí suroviny a bez centra se nezkoumá', () => {
-  const g = make(), p = g.players[0];
-  p.res.gold = 200;
-  const before = { ...p.res };
-  g.study(0, 'nastroje'); run(g, 5); g.cancelStudy(0); g.cancelStudy(0);
+  const g = make(), p = g.players[0], before = { ...p.res };
+  g.study(0, 'krumpace'); run(g, 5); g.cancelStudy(0); g.cancelStudy(0);
   assert.deepEqual(p.res, before); assert.equal(p.study, null);
-  g.study(0, 'nastroje'); g.buildings[0].progress = 0.5; run(g, 30);
+  g.study(0, 'krumpace'); g.buildings[0].progress = 0.5; run(g, 30);
   assert.equal(p.skills.size, 0);
-  g.cancelStudy(0); assert.match(g.study(0, 'nastroje').error, /centrum/);
+  g.cancelStudy(0); assert.match(g.study(0, 'krumpace').error, /centrum/);
 });
 
-test('větší nůše a lepší nástroje zrychlí sběr', () => {
-  const total = (skills) => {
-    const g = make(), p = g.players[0]; for (const id of skills) p.skills.add(id); g.applySkills(p);
-    for (const u of mine(g)) g.gather(u, g.nearestResource(u, 'wood'));
-    run(g, 120); return p.stats.gathered;
-  };
-  const base = total([]), tools = total(['nastroje']), all = total(['nastroje', 'nuse', 'boty']);
-  assert.ok(tools > base && all > tools, `${base} ${tools} ${all}`);
+// Jeden vesničan těží, dokud nemá plno. Vrací dobu, náklad a úbytek ložiska.
+const load = (skills, res, random) => {
+  const g = make(), u = mine(g)[0], r = g.nearestResource(u, res), was = Math.random;
+  for (const id of skills) g.players[0].skills.add(id); g.applySkills(g.players[0]);
+  g.gather(u, r); let steps = 0; const had = r.amount;
+  Math.random = random;
+  try { while (u.order.state !== 'return') { g.tick(0.01); if (u.carry) steps++; assert.ok(steps < 1e4); } } finally { Math.random = was; }
+  return { steps, n: u.carry.n, taken: had - r.amount };
+};
+test('ostré krumpáče zrychlí těžbu zlata o 5 % a nic jiného', () => {
+  const never = () => 0.99, ratio = (res) => load([], res, never).steps / load(['krumpace'], res, never).steps;
+  assert.ok(Math.abs(ratio('gold') - 1.05) < 0.01, `${ratio('gold')}`); assert.equal(ratio('wood'), 1); assert.equal(ratio('food'), 1);
+});
+
+test('bohatá žíla dá se šancí 25 % kus zlata navíc, který z ložiska neubyde', () => {
+  const both = ['krumpace', 'zila'], near0 = (a, b) => assert.ok(Math.abs(a - b) < 0.02, `${a} ${b}`);
+  let l = load(both, 'gold', () => 0.26); near0(l.n, 10); near0(l.taken, 10);
+  l = load(both, 'gold', () => 0.24); near0(l.n, 10); near0(l.taken, 5);
+  l = load(both, 'wood', () => 0); near0(l.n, 10); near0(l.taken, 10);
+  let n = 0, taken = 0; for (let i = 0; i < 150; i++) { l = load(both, 'gold', Math.random); n += l.n; taken += l.taken; assert.ok(l.n < 11.01); }
+  assert.ok(Math.abs(n / taken - 1.25) < 0.06, `${n / taken}`);
+});
+
+test('stromy dalších zemí můžou měnit i jednotky, budovy, nůši, stavbu a výcvik', () => {
+  Object.assign(VV.SKILLS, {
+    x1: { country: 'cz', units: { who: 'soldier', add: { attack: 1 }, mul: { speed: 2 } } }, x2: { country: 'cz', buildings: { who: 'armed', mul: { hp: 1.25 } } },
+    x3: { country: 'cz', player: { carry: 5, build: 1.3, train: 1.25 } },
+  });
+  try {
+    const g = make(), p = g.players[0]; for (const id of ['x1', 'x2', 'x3']) p.skills.add(id); g.applySkills(p);
+    assert.equal(g.unitDef(0, 'pesak').attack, 8); assert.equal(g.unitDef(0, 'pesak').speed, 3.8); assert.equal(g.unitDef(0, 'vagon').attack, 0);
+    assert.equal(g.unitDef(0, 'vesnican').attack, 3); assert.equal(g.unitDef(1, 'pesak').attack, 7); assert.equal(VV.UNITS.pesak.attack, 7);
+    assert.equal(g.buildings[0].maxHp, 2500); assert.equal(g.buildingDef(0, 'house').hp, 500);
+    assert.deepEqual([p.mods.carry, p.mods.build, p.mods.train], [5, 1.3, 1.25]);
+  } finally { for (const id of ['x1', 'x2', 'x3']) delete VV.SKILLS[id]; }
 });
 
 test('protivník rozvíjí hospodářství a porazí nečinného hráče', () => {
@@ -453,10 +467,8 @@ test('vagón kryje před střelbou jen vlastní lidi v okruhu a jen před střel
   assert.equal(lost(2, 0, 'pesak'), lost(2, 0, 'pesak', 0));
 });
 
-test('vagón neútočí ani s ostrými zbraněmi a nejezdí lesem', () => {
+test('vagón neútočí a nejezdí lesem', () => {
   const { g, w } = camp(), foe = g.addUnit('vesnican', 1, 38, 36.5);
-  g.players[0].skills.add('zbrane').add('brneni'); g.applySkills(g.players[0]);
-  assert.deepEqual([w.def.attack, w.def.armor], [0, 3]);
   g.attack(foe, w); run(g, 5); assert.equal(foe.hp, 30); assert.ok(w.hp < 300);
   const f = belt(4, 60), v = f.addUnit('vagon', 0, 50.5, 26.5); for (let i = 0; i < 2; i++) f.setOrder(f.addUnit('pesak', 0, 50, 26), { type: 'guard' });
   f.units.slice(-2).forEach((u) => { u.post = v.id; });
@@ -488,7 +500,7 @@ test('suroviny odnesené do kempu jdou utrácet, až je vůz doveze do centra', 
 
 test('vůz je rychlejší než vesničan, uveze víc a neutočí', () => {
   const { vuz, vesnican } = VV.UNITS;
-  assert.ok(vuz.speed > vesnican.speed * VV.SKILLS.boty.units.mul.speed && vuz.hauler > VV.CARRY_MAX + VV.SKILLS.nuse.player.carry && !vuz.attack);
+  assert.ok(vuz.speed > vesnican.speed && vuz.hauler > VV.CARRY_MAX && !vuz.attack);
   const { g, camp } = outpost(); camp.store.wood = 200;
   const cart = g.addUnit('vuz', 0, camp.x + 1, camp.y + 2.5), foe = g.addUnit('vesnican', 1, camp.x + 3, camp.y + 3);
   g.command([cart], camp); run(g, 1);
@@ -549,4 +561,10 @@ test('počítač si u vzdálené suroviny postaví kemp a vozí z něj', () => {
   let camp = false, hauled = false;
   for (let i = 0; i < 900 * 20 && !hauled; i++) { g.tick(0.05); camp = camp || g.buildings.some((b) => b.store); hauled = g.units.some((u) => u.load && VV.total(u.load) > 0 && u.order.state === 'unload'); }
   assert.ok(camp && hauled);
+});
+
+test('každá budova je v nabídce právě v jedné záložce', () => {
+  const listed = VV.BUILD_TABS.flatMap((t) => t.list);
+  assert.deepEqual([...listed].sort(), Object.keys(VV.BUILDINGS).sort());
+  assert.ok(VV.BUILD_TABS.every((t) => t.list.length <= 7), 'na budovy v záložce je jen 7 kláves');
 });

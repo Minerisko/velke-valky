@@ -2,7 +2,7 @@
 (function (VV) {
   'use strict';
 
-  VV.MAP_SIZE = 72;
+  VV.MAP_SIZE = 101; // strana mapy v políčkách
   VV.POP_MAX = 60;
   VV.CARRY_MAX = 10;
   VV.FOREST_SPEED = 0.5; // rychlost chůze mezi stromy proti volné zemi
@@ -103,6 +103,13 @@
     },
   };
 
+  // Záložky nabídky budov. Každá budova musí být právě v jedné, pořadí určuje klávesy Q W E R D F G.
+  VV.BUILD_TABS = [
+    { name: 'Hospodářství', key: 'X', icon: 'i-eco', desc: 'Domy, sklady a městské centrum.', list: ['house', 'camp', 'town'] },
+    { name: 'Vojsko', key: 'C', icon: 'i-war', desc: 'Budovy, kde se cvičí vojáci.', list: ['barracks'] },
+    { name: 'Obrana', key: 'V', icon: 'i-def', desc: 'Hradby, brána a věže.', list: ['wall', 'gate', 'lookout', 'tower'] },
+  ];
+
   // Lehký jezdec: rychlý a daleko vidí, ale v boji je slabší než pěšák. Každá země má vlastní podobu s drobnou výhodou.
   const RIDER = {
     hp: 50, attack: 5, armor: 0, range: 0, reload: 1.3, speed: 3.1,
@@ -158,47 +165,22 @@
     kibamusa: { ...RIDER, name: 'Kibamuša', cost: { food: 65 }, desc: 'Lehký jezdec s kopím a praporcem na zádech. Slabší v boji, ale levnější než jezdci jiných zemí.' },
   };
 
-  // Strom vylepšení. needs = co musí být hotové dřív, time = sekundy zkoumání v městském centru.
-  // player mění čísla celé země (násobí se, carry se přičítá), units a buildings vlastnosti jednotek a budov.
-  VV.BRANCHES = { eco: 'Hospodářství', army: 'Vojsko', town: 'Město' };
+  // Stromy vylepšení: každá země má vlastní, zatím jen České království. country = čí strom to je,
+  // needs = políčko, na které navazuje (musí být hotové dřív), time = sekundy zkoumání v městském centru.
+  // player mění čísla celé země: gather násobí rychlost sběru suroviny, luck je šance na kus navíc z každého
+  // vytěženého kusu (z ložiska neubyde), build a train násobí rychlost stavby a výcviku, carry přidává do nůše.
+  // units a buildings mění vlastnosti jednotek a budov: { who, mul, add }.
   VV.SKILLS = {
-    nastroje: {
-      name: 'Lepší nástroje', branch: 'eco', needs: null, time: 25, cost: { food: 100, wood: 50 },
-      desc: 'Vesničané sbírají o 15 % rychleji', player: { gather: 1.15 },
+    krumpace: {
+      name: 'Ostré krumpáče', country: 'cz', needs: null, time: 25, cost: { food: 100, wood: 50 },
+      desc: 'Zlato se těží o 5 % rychleji', player: { gather: { gold: 1.05 } },
     },
-    nuse: {
-      name: 'Velké nůše', branch: 'eco', needs: 'nastroje', time: 30, cost: { food: 50, wood: 120 },
-      desc: 'Vesničan unese 15 místo 10', player: { carry: 5 },
-    },
-    boty: {
-      name: 'Pevné boty', branch: 'eco', needs: 'nastroje', time: 30, cost: { food: 120, gold: 30 },
-      desc: 'Vesničané chodí o 20 % rychleji', units: { who: 'worker', mul: { speed: 1.2 } },
-    },
-    zbrane: {
-      name: 'Ostré zbraně', branch: 'army', needs: null, time: 30, cost: { food: 100, gold: 60 },
-      desc: 'Vojáci mají útok +1', units: { who: 'soldier', add: { attack: 1 } },
-    },
-    brneni: {
-      name: 'Pevné brnění', branch: 'army', needs: 'zbrane', time: 40, cost: { food: 120, gold: 100 },
-      desc: 'Vojáci mají zbroj +1', units: { who: 'soldier', add: { armor: 1 } },
-    },
-    dril: {
-      name: 'Vojenský dril', branch: 'army', needs: 'zbrane', time: 35, cost: { food: 150, gold: 50 },
-      desc: 'Vojáci se cvičí o 25 % rychleji', player: { train: 1.25 },
-    },
-    stavitele: {
-      name: 'Zkušení stavitelé', branch: 'town', needs: null, time: 25, cost: { food: 50, wood: 100 },
-      desc: 'Stavby rostou o 30 % rychleji', player: { build: 1.3 },
-    },
-    zdi: {
-      name: 'Silné zdi', branch: 'town', needs: 'stavitele', time: 40, cost: { wood: 200, gold: 50 },
-      desc: 'Budovy vydrží o 25 % víc', buildings: { who: 'all', mul: { hp: 1.25 } },
-    },
-    strelci: {
-      name: 'Hradní střelci', branch: 'town', needs: 'stavitele', time: 35, cost: { wood: 100, gold: 100 },
-      desc: 'Centrum a věže střílí silněji a dál', buildings: { who: 'armed', add: { attack: 4, range: 1.5 } },
+    zila: {
+      name: 'Bohatá žíla', country: 'cz', needs: 'krumpace', time: 35, cost: { food: 120, wood: 100 },
+      desc: 'Z každého kusu zlata má vesničan šanci 25 % na další zadarmo', player: { luck: { gold: 0.25 } },
     },
   };
+  VV.skillsOf = (country) => Object.keys(VV.SKILLS).filter((id) => VV.SKILLS[id].country === country);
 
   // 'unique', 'rider' a 'wagon' znamenají jednotku podle země; undefined, když ji země nemá
   VV.unitType = (country, t) => (t === 'unique' || t === 'rider' || t === 'wagon' ? VV.COUNTRIES[country][t] : t);
